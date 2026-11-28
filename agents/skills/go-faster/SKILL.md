@@ -26,7 +26,7 @@ Also fix these:
 
 - **Copies.** Keep one canonical copy, in the repository that owns the code or ops. Elsewhere, leave a one-line pointer only where readers would not otherwise load the canonical file.
 - **Rules that contradict each other, or read as if they do.** Reword them into one.
-- **Scheduled audits.** Remove an audit whose premise the user never set, such as hunting for sabotage. Also remove one that restates rules enforced elsewhere. Keep any real work the audit does, such as queue triage.
+- **Scheduled audits.** Never remove an audit's mandate or checks; the user sets those up. Only trim the rules an audit prompt copies from elsewhere, and replace them with a pointer.
 - **Gates that fire on every edit** when the incident behind them needed one check per change set.
 
 ## Apply
