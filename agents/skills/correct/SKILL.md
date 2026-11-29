@@ -1,43 +1,42 @@
 ---
 name: correct
-description: Find the mistakes agents keep repeating in the current repository and make each one impossible, preferring architecture, then types, then a lint or check whose error names the fix, then a behavior test, and agent instructions last. Use when the user invokes $correct or /correct. Use `reflect` for lessons about skills and workflow instead of the repository.
+description: Find mistakes agents keep repeating in a repository or workflow and enforce durable fixes—preferring architecture, types, lints/checks, and behavior tests over prose rules. Use when the user invokes $correct or /correct, or asks to reflect on repeated loops and prevent recurrences.
 disable-model-invocation: true
 ---
 
 # Correct
 
-The user keeps correcting agents in this repository for the same mistakes. Change the repository so the next agent cannot make them.
+Find the mistakes agents keep repeating and prevent them at the highest level that works. Do not turn one-off issues into permanent rules.
 
-Assume every contributor is an agent that sees only the files it opened, copies the nearest example, and takes the shortest path that compiles. Make a change that looks right from one file be right for the whole repository.
+Assume every future contributor is an agent that sees only the files it opened, copies the nearest example, and takes the shortest path that compiles.
 
 ## Find the mistake classes
 
-Read the evidence before choosing fixes:
+Inspect the evidence before proposing fixes:
 
-- the user's corrections in local agent history for this workspace: Claude Code transcripts under `~/.claude/projects/` and Codex sessions under `~/.codex/sessions/`; confirm each session's working directory matches before using it
-- recent commits, reverts, and review comments
-- project `AGENTS.md`, `CLAUDE.md`, and skill rules, especially rules the user restated after they were already written down
-- comments that explain workarounds
+- current conversation, artifacts, and recent commits, reverts, and review comments
+- local agent history for this workspace: Claude Code transcripts (`~/.claude/projects/`), Codex sessions (`~/.codex/sessions/`), and T3/Antigravity thread history (confirm the workspace matches before using a session)
+- project `AGENTS.md`/`CLAUDE.md` and skill rules, especially rules the user had to restate after they were already written down
+- comments explaining workarounds
 
-Group the mistakes into classes. A class counts once it has happened twice. Rules that already exist and are still violated are the strongest signal: written instructions are not enforcing them.
+Group mistakes into classes (a class counts once it happened twice, or once when an existing rule was violated). Repeated symptoms with one cause produce one fix; don't preserve a workaround when the underlying model or abstraction is wrong.
 
 ## Fix each class at the highest level that works
 
-1. **Remove it with architecture.** Give each piece of state one owner and each task one supported way. Hide internals so the wrong import fails. Replace hand-synced lists with one source of truth. Delete old paths and dead code an agent would copy.
-2. **Enforce it with types** so the bad state cannot be written. If bad code still compiles, add a lint, clippy rule, or CI check whose error names the file, type, or function to use instead. If the pattern is already common, fail only when a change adds more.
-3. **Test the behavior.** Fix or delete any test that would still pass if every function it calls returned nothing.
-4. **Write agent instructions last,** only for judgment calls. Nothing fails when an agent skips them.
+1. **Architecture:** Give state one owner and each task one supported way. Hide internals so the wrong import fails; replace hand-synced lists with one source of truth; delete dead paths an agent would copy.
+2. **Types, lints, or checks:** Make invalid state unrepresentable, or add a lint/clippy/CI check whose error names the right API or file.
+3. **Behavior tests:** Cover the failure with a concrete test (delete or rewrite any test that still passes if the called functions return nothing).
+4. **Instructions/skills last:** Only for judgment calls nothing in code can enforce. Remove stale guidance that the new fix replaces.
 
-## Fix and prove
+## Apply and prove
 
-Fix the most frequent classes now, one logical change each. Prove each new check fails on a real past mistake by running it against that mistake. Run the same command locally that CI runs. An exception goes on the offending line with a reason, an expiry date, and the user's approval.
-
-Follow the repository's formatter, linter, and test commands. Commit only when the user asked for commits, one commit per class.
-
-## Keep the rule table
-
-Keep a table in the repository's agent instruction file that pairs each rule with what enforces it. When the user corrects an agent later, fix the mistake and add the rule. If the rule was already there with nothing enforcing it, that is a repeat: fix it at the highest level in the same change. Drop a rule once its mistake can no longer happen.
+- For repository fixes: fix the highest-impact classes now (one logical change each), prove each new check fails against a real past mistake, and run the repo's formatter, linter, and tests. Commit only when asked.
+- For global skills or instructions: unless already authorized to edit them, present a compact proposal first. Remember global `CLAUDE.md`, `AGENTS.md`, and `GEMINI.md` are generated from `~/code/dotfiles/agents/instructions/` via `cmd instructions render`.
 
 ## Reply
 
-List each class with its evidence, the level you chose, why a higher level did not work, and the proof that the new check fails on the past mistake.
+Report:
+
+- **Keep / Fixed:** each mistake class with evidence, the enforcement level chosen (and why a higher level didn't apply), and proof that the new check catches the past mistake
+- **Drop:** one-off or already-covered issues intentionally not encoded
+- **Next:** any remaining proposed changes needing approval

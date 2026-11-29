@@ -1,6 +1,6 @@
 ---
 name: gpu-work
-description: "Rules and workflow for GPU kernel and native-runtime work: writing or optimizing CUDA or Metal kernels, speed climbs on GPU pipelines, porting a model off PyTorch or ONNX Runtime, replacing cuDNN or cuBLAS layers, Core ML offload, profiling with nsys or ncu, and tuning an LLM server (vLLM, SGLang, llama.cpp, MLX) for tok/s, TTFT, KV cache or speculative decoding. Use for that work or on $gpu-work or /gpu-work. Not for ML training runs or GPU jobs that change no kernel, runtime or server."
+description: "Workflow and benchmarks for CUDA/Metal kernels, GPU pipeline speed climbs, native runtimes, nsys/ncu profiling, and LLM server tuning (not plain training jobs)."
 ---
 
 # GPU work

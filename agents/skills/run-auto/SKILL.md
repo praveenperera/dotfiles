@@ -14,7 +14,7 @@ Activate this workflow only when the user explicitly invokes this skill. Do not 
 
 ## Interview the user before starting
 
-This is the last time the user is present before the run ends. After they leave, anything left unsettled becomes a guess you make alone: a wrong guess about the goal or scope can waste the whole run, and a step the safety boundary below blocks stays blocked until they return. The interview exists so you can finish the run well without them, so ask whatever gets you there, in as many questions and AskUserQuestion calls as it takes. What matters depends on the task; it is often what done means and how to verify it, what is in and out of scope, advance permission for blocked steps, time or usage limits, or what to do when stuck. Skip what the request or the repository already answers.
+This is the last time the user is present before the run ends. After they leave, anything left unsettled becomes a guess you make alone: a wrong guess about the goal or scope can waste the whole run, and a step the safety boundary below blocks stays blocked until they return. The interview exists so you can finish the run well without them, so ask whatever gets you there using the host's user-input tool (or numbered chat questions when none exists). What matters depends on the task; it is often what done means and how to verify it, what is in and out of scope, advance permission for blocked steps, time or usage limits, or what to do when stuck. Skip what the request or the repository already answers.
 
 Log the answers in the decision log. Once the run starts, do not ask again.
 

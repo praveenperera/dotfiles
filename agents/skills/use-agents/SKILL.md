@@ -35,7 +35,7 @@ The root thread keeps scope, design decisions, integration, and acceptance. The 
 | Claude Sonnet 5.5 (`claude-sonnet-5-5`)            | Optional, at the root's discretion. Well-scoped work where Opus would be more than the task needs, such as bounded implementation with a cheap check, investigation, or verification                                                        | Claude Agent tool with `model: sonnet`, or [claude-cli.md](references/claude-cli.md) with `claude-sonnet-5-5`                              |
 | Grok 4.5 (`grok-4.5`) at `high`                    | Reading X posts only. Never analysis, review, or implementation                                                                                                                                                                             | `ask-grok` skill                                                                                                                           |
 
-Do not use these unless the user names them: Claude Fable (any version) and Sol for implementation or exploration (the `use-sol` skill covers that when the user asks for it).
+Do not use these unless the user names them: Claude Fable (any version), GPT-6 Luna, GPT-5.6 Sol, or Sol for implementation/exploration. When the user explicitly asks for Sol implementation, decompose into bounded passes after the root decides the design, default Sol to `low` reasoning (never ask Sol to discover architecture), and inspect its diff + run checks in the root. When the user explicitly asks to consult Fable outside T3, run `claude -p --model fable --effort high --permission-mode plan --no-session-persistence` without steering it.
 
 Outside T3, run Claude agents as workers through the Claude CLI with `homebased` by default; see [Choose the runner](#choose-the-runner). The CLI also sets an explicit effort. The Claude Agent tool selects the model but inherits the session effort, so keep it for short tasks where the session effort is acceptable.
 
@@ -56,11 +56,11 @@ A common split: the root decides the design (with an Astra second opinion only o
 ## Route inside one provider
 
 - **Claude only:** the default routing with no Sol, Astra, or Grok. Reviews go to a fresh Opus at `high`; keep big design decisions in the root
-- **OpenAI only:** Sol for implementation through the `use-sol` skill and for reviews at `xhigh`, Astra for second opinions. Say that this draws on the single Codex plan
+- **OpenAI only:** Sol for implementation (bounded passes at `low` reasoning) and for reviews at `xhigh`, Astra for second opinions. Say that this draws on the single Codex plan
 
 ## Opus 5.5 effort levels
 
-Use mostly `medium` and `high` for Opus 5.5. Use `low` and `xhigh` only where the table below says. Never use `max`. The default is `medium`. A level spends more thinking on Opus 5.5 than the same level did on Opus 5, so do not carry over Opus 5 habits.
+Use `medium` and `high` for Opus 5.5 (`medium` is the default). Use `low` where the table below says. Never run Opus at `xhigh` unless the user asks for it, and never use `max`.
 
 Effort controls how much the model verifies, tests edge cases, and uses its own judgment. It is not a general quality dial. Higher effort reduces failures from missed edge cases, untested bugs, and incomplete fixes. It does not fix a wrong approach or a misread requirement; fix the prompt, spec, or model choice instead.
 
@@ -69,7 +69,7 @@ Effort controls how much the model verifies, tests edge cases, and uses its own 
 | `low`    | Fast work where the user stays in the loop: brainstorming, sketches, easy or mechanical changes, and a first implementation of a detailed spec that the root will review |
 | `medium` | Feature implementation with a clear spec, tests, migrations, fix passes, cleanups, and docs                                                                              |
 | `high`   | Work where verification or edge cases matter: brownfield bug fixes, investigation and root-cause analysis, triage, verification, computer use, and Claude-only reviews   |
-| `xhigh`  | Rare. Hard problems with many hidden edge cases, such as storage engines, parsers, sanitizers, concurrency, and performance work, when `high` clearly falls short        |
+| `xhigh`  | User-requested only. Hard problems with many hidden edge cases (storage engines, parsers, sanitizers, concurrency, performance) when `high` clearly falls short          |
 
 Guidance for delegation:
 
@@ -87,7 +87,7 @@ Use Sonnet at `medium` for implementation and `high` for investigation and revie
 
 Pick the runner from the agent terms in your instructions:
 
-- **In-session subagent** (Claude Agent tool, Codex native spawn): only when the scope is narrow and the root checks and integrates the result in the same turn, such as a focused lookup or a small edit, or when non-overlapping owned scopes can run at the same time. Do not spawn when the child would reload the same large context, the scopes overlap, the current thread already has the needed files, or a nested agent would review or edit the same work
+- **In-session subagent** (Claude `Agent` tool, Codex native spawn, Antigravity `invoke_subagent`): only when the scope is narrow and the root checks and integrates the result in the same turn, such as a focused lookup or a small edit, or when non-overlapping owned scopes can run at the same time. Do not spawn when the child would reload the same large context, the scopes overlap, the current thread already has the needed files, or a nested agent would review or edit the same work
 - **T3 subagent** (`delegate_task`, in a T3 Code thread): short work on any model, such as a lookup, review, quick edit, or check, that finishes in about an hour or less and waits on no long work. T3 shows it under the thread
 - **Child thread** (`homebased t3 launch --child`, in a T3 Code thread): a phase, an experiment, a long run, or any agent work that waits on long work. Launch it only this way, never with `t3_thread_launch`. The `homebased` skill's T3 reference has the child-thread recipe
 - **Worker** (a `homebased` agent task): outside T3, the default for implementation with verification, investigation, review, audits, research, and any fan-out; anywhere, for unattended headless agent work

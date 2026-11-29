@@ -73,4 +73,4 @@ Keep a running list of decisions you made without asking, each with a one-line r
 
 The session ends when the frontier is empty and every material decision is settled by evidence, by the user, or by an accepted assumption, or when the user ends it.
 
-Then give a short closing summary: the decisions, the assumptions the user has not vetoed, the open risks, and any deferred follow-ups. When a plan or spec file exists, write the result into it. Do not start implementing until the user confirms that the summary matches their understanding.
+Then give a short closing summary: the decisions, the assumptions the user has not vetoed, the open risks, and any deferred follow-ups. When editing a plan or spec file, write the result into it, preserve YAML frontmatter with `status: refining` while active and `status: refined` when done, and put valuable non-blocking follow-ups in `next.md` beside it. Do not start implementing until the user confirms that the summary matches their understanding.

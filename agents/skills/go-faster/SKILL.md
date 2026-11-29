@@ -1,6 +1,7 @@
 ---
 name: go-faster
-description: "Prune the standing rules that agents wrote for themselves during a long run, in instruction files, run state files and scheduled prompts. Keep only rules the user asked for, rules backed by a real incident, and pointers to code that enforces a rule; delete the rest. Use when the user invokes $go-faster or /go-faster, when a scheduled prune pass names this skill, or when a long orchestrator run has piled up rules. Never adds rules."
+description: "Prune agent-added rules from instruction files, run state files, and scheduled prompts—keeping only user-requested rules, incident-backed rules, and pointers to code checks. Use on $go-faster, /go-faster, or scheduled prune passes."
+disable-model-invocation: true
 ---
 
 # Go faster

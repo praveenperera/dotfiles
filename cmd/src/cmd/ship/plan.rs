@@ -561,7 +561,7 @@ impl Plan {
             lines.push(if t3 {
                 "sol via: delegate_task with the Codex provider and model gpt-6.2-sol from orchestrator_capabilities"
             } else {
-                "sol via: the Codex review command in review-fix-loop's providers.md#codex-review, through homebased when it will run long"
+                "sol via: the Codex review command in use-agents/references/codex-cli.md, through homebased when it will run long"
             });
         }
 

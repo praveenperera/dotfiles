@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: "Run a long coordinating thread that drives several subagents, child threads, PRs, PR stacks, or queued jobs, with a state file that survives compaction. Use when this thread coordinates three or more agents, PRs, or queue jobs over a run that may outlast a compaction, when a brief names this skill, or when the user invokes $orchestrate or /orchestrate. Do not use for one subagent whose result the root integrates in the same turn, or for fanout hand-offs."
+description: "Coordinate 3+ subagents, child threads, PRs, PR stacks, or queued jobs across a long run with a compaction-safe state file. Not for single-turn subagents or fanout hand-offs."
 ---
 
 # Orchestrate
@@ -94,7 +94,7 @@ Send a status at phase boundaries, on any schedule the user sets, and when asked
 
   Why these numbers (from six weeks of usage data in `~/code/research/agents/context-size-vs-token-cost-2026-11.md`): cache reads are almost all input tokens, so each extra 100K adds about $0.02 to every Opus call. A compaction costs about $0.50 and pays for itself within 10 to 15 calls. A fresh agent costs about $1.27 before its first edit. Compacting at 250K is cheaper than both handing off at 150K and running to 400K. The data shows little loss of quality at these sizes.
 
-  Each model's ceiling is its Claude Code auto-compact window in `~/.claude/settings.json`: 325K for Opus 5.5, and 256K for Sonnet 5.5 and Haiku 5.5. Claude Code compacts a thread mid-turn when it reaches that size, so a watch at or above it never fires. Keep every watch below the ceiling of the thread's model. A homebased watch compacts a thread only while it is idle or waiting, so it compacts at a turn boundary before the ceiling forces a compaction mid-turn.
+  Each model's ceiling is its Claude Code auto-compact window in `~/.claude/settings.json`: 375K for Opus 5.5, and 256K for Sonnet 5.5 and Haiku 5.5. Claude Code compacts a thread mid-turn when it reaches that size, so a watch at or above it never fires. Keep every watch below the ceiling of the thread's model. A homebased watch compacts a thread only while it is idle or waiting, so it compacts at a turn boundary before the ceiling forces a compaction mid-turn.
 
   Reviews and other subagents that a T3 subagent or child thread starts itself get no context watch, because the root does not learn their thread ids. That is deliberate. They are usually Codex, and Claude reviews rarely grow large enough to compact.
 

@@ -21,15 +21,7 @@
       "WebFetch(domain:doc.rust-lang.org)",
       "WebFetch(domain:docs.rs)",
       "WebSearch",
-      "Skill(spec)",
-      "Skill(pr-review-toolkit)",
       "Skill(btx:*)",
-      "Skill(feature-dev:feature-dev)",
-      "Skill(pr-review-toolkit:review-pr)",
-      "Skill(code-review:code-review)",
-      "Skill(commit-commands:commit-push-pr)",
-      "Skill(commit-commands:clean_gone)",
-      "Skill(commit-commands:commit)",
       "Skill(frontend-design:frontend-design)",
       "Bash(gh pr list)",
       "Bash(gh pr diff:*)",
@@ -39,7 +31,6 @@
       "Bash(gh api:*)",
       "Bash(gh project list)",
       "Bash(awk:*)",
-      "Skill(review-fix-loop)",
       "Bash(tee:*)",
       "Bash(jj:*)",
       "Bash(find:*)",
@@ -194,8 +185,5 @@
   "switchModelsOnFlag": true,
   "crossSessionInbound": "accept",
   "agentPushNotifEnabled": true,
-  "voiceEnabled": true,
-  "feedbackSurveyState": {
-    "lastShownTime": 1754075865483
-  }
+  "voiceEnabled": true
 }

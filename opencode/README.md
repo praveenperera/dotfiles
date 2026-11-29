@@ -33,21 +33,3 @@ The configuration needs no package manager. Local plugins are `.ts` files under
 
 `codemode` is the local codemode-mcp gateway, the same server Claude Code and
 Codex use.
-
-## Agents Configured
-
-| Agent | Model | Source |
-|-------|-------|--------|
-| **OmO** | Claude Opus 4.5 | Claude Pro/Max (default) |
-| **oracle** | GPT 5.2 | ChatGPT Plus/Pro |
-| **librarian** | Claude Sonnet 4.5 | Claude Pro/Max (default) |
-| **explore** | Grok Code | OpenCode Zen (default) |
-| **frontend-ui-ux-engineer** | Gemini 3 Pro | OpenCode Zen |
-| **document-writer** | Gemini 3 Pro | OpenCode Zen |
-| **multimodal-looker** | Gemini 2.5 Flash | OpenCode Zen |
-
-## Model Sources
-
-- **Claude models** (Opus 4.5, Sonnet 4.5): Uses Claude Pro/Max subscription
-- **GPT models** (GPT 5.2): Uses ChatGPT Plus/Pro subscription  
-- **Gemini & Other models**: Uses OpenCode Zen API (`opencode/` prefix)

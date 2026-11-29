@@ -81,8 +81,8 @@ The pin and crate layout are in SKILL.md "Kernels".
 
 ## Checks on every build
 
-- `~/.claude/skills/gpu-work/scripts/sass_mix.sh REF.ptx NEW.ptx [ARCH] [KERNEL...]` (CPU only): calls left in each PTX, then per kernel the registers, stack, spills, SASS instruction count and trap opcodes (generic `LD`, `FSETP`+`FSEL`, `LDL`/`STL`). With no kernels, every kernel whose registers or spills changed.
-- `~/.claude/skills/gpu-work/scripts/nsys_kernel_diff.py CTL.sqlite[,...] EXP.sqlite[,...] [N]`: per-kernel GPU time of two builds from nsys SQLite exports, both profiled through the queue with the same command, interleaved.
+- `~/.agents/skills/gpu-work/scripts/sass_mix.sh REF.ptx NEW.ptx [ARCH] [KERNEL...]` (CPU only): calls left in each PTX, then per kernel the registers, stack, spills, SASS instruction count and trap opcodes (generic `LD`, `FSETP`+`FSEL`, `LDL`/`STL`). With no kernels, every kernel whose registers or spills changed.
+- `~/.agents/skills/gpu-work/scripts/nsys_kernel_diff.py CTL.sqlite[,...] EXP.sqlite[,...] [N]`: per-kernel GPU time of two builds from nsys SQLite exports, both profiled through the queue with the same command, interleaved.
 - No `call` in the PTX; fail the build on one. Check PTX, not SASS: ptxas adds SASS `CALL`s for the IEEE f32 division slow path (`1/x`, `x/n`) even when everything is inlined. Other SASS `CALL`s are real: integer divides or divergent-shuffle fallbacks.
 - ptxas `-v`: fail the build on any frame or spill not on a committed allowlist that gives its reason (a 32-byte frame with `sinf`/`cosf` is libdevice's slow path, as with nvcc). Reading the log isn't enough: inkrs shipped a 192 B frame and an 8 B spill nobody explained.
 - Build every tier on every branch, not only after merge, and fail on tier-gated intrinsics (above) used outside the tier shim; inkrs's sm_75 tier broke three times this way.

@@ -3,4 +3,4 @@ interface:
   short_description: "Teach a topic to mastery through Socratic questioning"
   default_prompt: "Use $socratic-tutor to teach me this topic until I master it."
 policy:
-  allow_implicit_invocation: true
+  allow_implicit_invocation: false

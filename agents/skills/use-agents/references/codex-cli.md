@@ -1,6 +1,6 @@
 # Codex CLI delegation reference
 
-Use `codex exec` for read-only runs only: GPT-6.2 Sol (`gpt-6.2-sol`) at `xhigh` for reviews, and GPT-6.2 Astra (`gpt-6.2-astra`) for rare second opinions. Both draw on the single Codex plan, so do not send implementation or exploration here unless the user asks for Sol through the `use-sol` skill.
+Use `codex exec` for read-only runs only: GPT-6.2 Sol (`gpt-6.2-sol`) at `xhigh` for reviews, and GPT-6.2 Astra (`gpt-6.2-astra`) for rare second opinions. Both draw on the single Codex plan, so do not send implementation or exploration here unless the user explicitly asks for Sol.
 
 ## Preflight
 

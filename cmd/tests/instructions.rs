@@ -78,10 +78,10 @@ fn fragment_edit_fails_check_until_rerendered() {
     let common = root.join("agents/instructions/common.md");
     let text = fs::read_to_string(&common).unwrap();
     let edited = text.replace(
-        "# Testing\n\n",
-        "# Testing\n\n- Shared rule from the test.\n",
+        "# Verification\n\n",
+        "# Verification\n\n- Shared rule from the test.\n",
     );
-    assert_ne!(edited, text, "common.md lost its Testing section");
+    assert_ne!(edited, text, "common.md lost its Verification section");
     fs::write(&common, edited).unwrap();
 
     let codex = root.join("agents/instructions/codex.md");
@@ -106,9 +106,9 @@ fn fragment_edit_fails_check_until_rerendered() {
     let claude = read(root, "claude/CLAUDE.md");
     let agents = read(root, "agents/AGENTS.md");
     let gemini = read(root, "agents/GEMINI.md");
-    assert!(claude.contains("# Testing\n\n- Shared rule from the test.\n"));
-    assert!(agents.contains("# Testing\n\n- Shared rule from the test.\n"));
-    assert!(gemini.contains("# Testing\n\n- Shared rule from the test.\n"));
+    assert!(claude.contains("# Verification\n\n- Shared rule from the test.\n"));
+    assert!(agents.contains("# Verification\n\n- Shared rule from the test.\n"));
+    assert!(gemini.contains("# Verification\n\n- Shared rule from the test.\n"));
     assert!(agents.contains("# Codex Only\n\n- Codex rule from the test.\n"));
     assert!(!claude.contains("Codex rule from the test"));
     assert!(!gemini.contains("Codex rule from the test"));

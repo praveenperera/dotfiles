@@ -1,6 +1,6 @@
 ---
 name: rb
-description: Route container image builds between local Docker and rb on macOS, and manage rb builders. Use only when the task builds or pushes a container image or operates rb itself. Do not use for verification that builds no image, notifications, image runs, compose-only tasks, or Dockerfile-only edits.
+description: Route container image builds between local Docker and rb on macOS, and manage rb builders (only when building/pushing images or operating rb).
 ---
 
 # rb - Container image builds

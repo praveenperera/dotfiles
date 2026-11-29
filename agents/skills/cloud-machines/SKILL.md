@@ -1,6 +1,7 @@
 ---
 name: cloud-machines
-description: Run CPU batch work on temporary cloud machines through homebased pools and cloudlease, and choose the provider and machine class by effective cost. Use when many independent CPU jobs cannot finish in time on Praveen's Fleet machines, when an agent considers renting cloud machines, or when choosing between DigitalOcean, phoenixNAP, Latitude.sh, and AWS spot. Do not use for GPU work (homebased GPU queue), for builds and tests that fit the Fleet's CI classes, for container image builds (rb), or for work the Fleet can finish by its deadline.
+description: Run CPU batch jobs on temporary cloud machines via homebased pools and cloudlease when Fleet machines cannot finish by the deadline.
+disable-model-invocation: true
 ---
 
 # Cloud machines
