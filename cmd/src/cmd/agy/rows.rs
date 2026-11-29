@@ -6,7 +6,9 @@
 //! encoder, so the same message could hash differently in the two; that costs nothing here,
 //! since Antigravity's messages never pass through the proxy
 
-use std::collections::HashSet;
+use std::collections::hash_map::DefaultHasher;
+use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 
 use chrono::DateTime;
 use serde::Serialize;
@@ -148,12 +150,15 @@ fn push_row(buffer: &mut Vec<u8>, row: &impl Serialize) {
     buffer.push(b'\n');
 }
 
-/// Builds rows, skipping content and nodes it already wrote in this run. Rows repeated across
-/// runs are collapsed by the tables' ReplacingMergeTree keys
+/// Builds rows, skipping content, nodes and unchanged calls it already wrote. The watcher keeps
+/// one for its whole run, so a busy conversation's next upload carries only what is new; rows
+/// repeated across runs are collapsed by the tables' ReplacingMergeTree keys
 #[derive(Default)]
 pub struct Recorder {
     blobs: HashSet<String>,
     nodes: HashSet<String>,
+    /// each written call's row, by request id, so a call that changed since is written again
+    requests: HashMap<String, u64>,
     pub tables: Tables,
     pub request_count: usize,
     pub node_count: usize,
@@ -232,7 +237,18 @@ impl Recorder {
             response: &call.response,
         };
 
-        push_row(&mut self.tables.requests, &row);
+        let mut line = Vec::new();
+        push_row(&mut line, &row);
+        let digest = {
+            let mut hasher = DefaultHasher::new();
+            line.hash(&mut hasher);
+            hasher.finish()
+        };
+        if self.requests.insert(call.request_id.clone(), digest) == Some(digest) {
+            return;
+        }
+
+        self.tables.requests.extend_from_slice(&line);
         self.request_count += 1;
     }
 

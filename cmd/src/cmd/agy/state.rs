@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use eyre::{Result, WrapErr};
 use serde::{Deserialize, Serialize};
@@ -38,6 +38,17 @@ impl Fingerprint {
             db: Stamp::of(path),
             wal: Stamp::of(&path.with_extension("db-wal")),
         }
+    }
+
+    /// When the database or its log was last written
+    pub fn modified(&self) -> Option<SystemTime> {
+        [self.db, self.wal]
+            .into_iter()
+            .flatten()
+            .map(|Stamp(_, nanos)| {
+                UNIX_EPOCH + Duration::from_nanos(u64::try_from(nanos).unwrap_or(u64::MAX))
+            })
+            .max()
     }
 }
 

@@ -355,3 +355,50 @@ fn failed_calls_see_their_input() {
     assert!(calls[1].history[1].message.text.contains("try again"));
     assert_eq!(calls[1].ts_ms, 1_795_700_065_000);
 }
+
+/// A recorder kept between uploads, as the watcher keeps one, writes nothing for a conversation
+/// it already wrote, and writes a call again only once its row changed
+#[test]
+fn a_kept_recorder_writes_only_changed_calls() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("cascade-1.db");
+    write_conversation(&path);
+    let conversation = Conversation::load(&path).unwrap();
+    let session = Session::new(&conversation, None);
+    let mut calls = calls::calls(&conversation, &mut Stats::default());
+
+    let mut recorder = Recorder::default();
+    for call in &calls {
+        recorder.add(&session, call);
+    }
+    let first = recorder.take();
+    assert_eq!(
+        first
+            .requests
+            .split(|&b| b == b'\n')
+            .filter(|line| !line.is_empty())
+            .count(),
+        3
+    );
+    assert!(!first.nodes.is_empty() && !first.blobs.is_empty());
+
+    for call in &calls {
+        recorder.add(&session, call);
+    }
+    assert_eq!(recorder.take().byte_len(), 0);
+
+    calls[2].output_tokens += 1;
+    for call in &calls {
+        recorder.add(&session, call);
+    }
+    let changed = recorder.take();
+    let rows: Vec<Value> = changed
+        .requests
+        .split(|&b| b == b'\n')
+        .filter(|line| !line.is_empty())
+        .map(|line| serde_json::from_slice(line).unwrap())
+        .collect();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["request_id"], calls[2].request_id.as_str());
+    assert!(changed.nodes.is_empty() && changed.blobs.is_empty());
+}

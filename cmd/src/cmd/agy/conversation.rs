@@ -60,9 +60,9 @@ impl Conversation {
     }
 }
 
-/// The Google account T3's Antigravity provider signs in with, for the conversations in `dir`, as
-/// `gemini-<hash>-<email>.json` like the proxy's auth files and gemini-quota.sh's chat.quota rows.
-/// T3 keeps the login beside the conversations; the agy CLI keeps its own elsewhere, so its
+/// The Google account T3's Antigravity provider signs in with, for the conversations in `dir`,
+/// named by [`account_id`] as the watcher's chat.quota rows name it. T3 keeps the login beside
+/// the conversations; the agy CLI keeps its own elsewhere, so its
 /// conversations have no account
 pub fn login_account(dir: &Path) -> Option<String> {
     #[derive(Deserialize)]
@@ -77,8 +77,14 @@ pub fn login_account(dir: &Path) -> Option<String> {
         return None;
     }
 
+    Some(account_id(&email))
+}
+
+/// An account as chat.quota and chat.requests name Google accounts, `gemini-<hash>-<email>.json`
+/// like the proxy's auth files, which the usage page reads the email from
+pub fn account_id(email: &str) -> String {
     let hash = hex::encode(Sha256::digest(email.as_bytes()));
-    Some(format!("gemini-{}-{email}.json", &hash[..8]))
+    format!("gemini-{}-{email}.json", &hash[..8])
 }
 
 fn read_parent(db: &Connection) -> Result<Option<String>> {

@@ -1,4 +1,4 @@
-//! Inserting NDJSON rows over ClickHouse's HTTP interface
+//! Inserting NDJSON rows and reading single values over ClickHouse's HTTP interface
 
 use std::time::Duration;
 
@@ -32,6 +32,19 @@ impl ClickHouse {
         })
     }
 
+    /// Runs a query and returns its output as text, with each `(name, value)` bound to a
+    /// `{name:Type}` placeholder in the query so values are never spliced into it
+    pub fn select(&self, query: &str, params: &[(&str, &str)]) -> Result<String> {
+        let mut url = Url::parse(&format!("{}/", self.endpoint))?;
+        url.query_pairs_mut().append_pair("query", query);
+        for (name, value) in params {
+            url.query_pairs_mut()
+                .append_pair(&format!("param_{name}"), value);
+        }
+
+        self.send(url, Vec::new(), "running a query")
+    }
+
     /// Inserts rows into `chat.<table>`, waiting until ClickHouse has written them
     pub fn insert(&self, table: &str, rows: &[u8]) -> Result<()> {
         if rows.is_empty() {
@@ -51,29 +64,32 @@ impl ClickHouse {
             ],
         )?;
 
+        self.send(url, rows.to_vec(), &format!("inserting into chat.{table}"))?;
+        Ok(())
+    }
+
+    fn send(&self, url: Url, body: Vec<u8>, doing: &str) -> Result<String> {
         let request = self
             .client
             .post(url)
             .header("X-ClickHouse-User", &self.user)
             .header("X-ClickHouse-Key", &self.password)
-            .body(rows.to_vec());
+            .body(body);
 
         let (status, text) = self
             .runtime
             .block_on(async {
                 let response = request.send().await?;
                 let status = response.status();
-                Ok::<_, reqwest::Error>((status, response.text().await.unwrap_or_default()))
+                // a reply cut off after its status is an error, not an empty answer
+                Ok::<_, reqwest::Error>((status, response.text().await?))
             })
-            .wrap_err_with(|| format!("inserting into chat.{table}"))?;
+            .wrap_err_with(|| doing.to_owned())?;
 
         if !status.is_success() || text.contains("DB::Exception") {
-            bail!(
-                "ClickHouse refused rows for chat.{table} ({status}): {}",
-                text.trim()
-            );
+            bail!("ClickHouse refused {doing} ({status}): {}", text.trim());
         }
 
-        Ok(())
+        Ok(text)
     }
 }
