@@ -11,6 +11,11 @@ Default to `avencera/torchkit` (`ssh://git@github.com/avencera/torchkit.git` in 
 
 Python stays behind a mechanically checked boundary (`forward`, `loss`, `backward`, optimizer step, `fp32` scoring heads, and `torch.save`/`torch.load` through Rust streams). Everything around the tensors—training loops, schedules, step/accumulation counters, RNG snapshots, checkpoint manifests, safetensors admission, token packing, resumable JSONL contracts, leak firewalls, eval tiers, metrics, and CLIs—lives in typed Rust.
 
+**Rules for the Python we do keep (including tests and fixtures):**
+- Type-check with `ty` (`uvx ty check`, 0 diagnostics) and configure `[tool.ty]` in `pyproject.toml`.
+- Zero `typing.Any` and zero `# type: ignore` / `# pyright: ignore` suppressions: use `Protocol`, `TypedDict`, concrete library/tensor types, and edge boundary parsers instead.
+- Enable Ruff `ANN` (which includes `ANN401`, forbidding `Any` in signatures) and `ruff format` in `pyproject.toml`.
+
 ## Choose the crates
 
 Add `avencera/torchkit` crates as workspace or git dependencies as needed. Four crates are pure Rust (`default-members`) and build without `libpython`; only `torchkit-host` (and optional `torchkit-boundary/pyo3`) links CPython.
@@ -51,5 +56,5 @@ Check every project adopting `torchkit` with:
 - Pure-Rust build & tests (`just pure-rust`): `env -u PYO3_PYTHON -u PYTHONHOME cargo build --all-targets && env -u PYO3_PYTHON -u PYTHONHOME cargo test`
 - `cargo fmt --all -- --check` and `cargo clippy --workspace --all-targets -- -D warnings`
 - Scoped-`PYTHONHOME` CPU embedded-PyTorch test (`CUDA_VISIBLE_DEVICES=""`) proving train -> `RustStateSink` -> `CheckpointStore` -> `RustStateSource` -> bit-exact infer + mid-cycle resume
-- Python checks (`just py-check`): `uvx ruff check python/`, `uvx ruff format --check python/`, `uvx pyright --project python --pythonpath "$PYTHON_BIN"`, and `CUDA_VISIBLE_DEVICES="" PYTHONPATH=python "$PYTHON_BIN" -m pytest -q python/tests/`
+- Python checks (`just py-check`): `uvx ruff check python/` (with `ANN` / `ANN401`), `uvx ruff format --check python/`, `uvx ty check --python "$PYTHON_BIN" python/` (0 diagnostics, zero `typing.Any`, zero `# type: ignore` / `# pyright: ignore`), and `CUDA_VISIBLE_DEVICES="" PYTHONPATH=python "$PYTHON_BIN" -m pytest -q python/tests/`
 - `torchkit-boundary check --root . --config torchkit-boundary.toml` clean with zero violations
