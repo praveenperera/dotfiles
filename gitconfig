@@ -82,3 +82,5 @@
 	machineId = cli/431f2d6934b84d05a4fed70be4b5c8ba
 [url "git@github.com:"]
 	pushInsteadOf = https://github.com/
+[maintenance]
+	repo = /home/praveen/code/private-workbench
