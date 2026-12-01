@@ -4,10 +4,11 @@
 //! little; a write to a conversation database is what marks agy busy. While it is busy, changed
 //! conversations upload every 2 minutes and the limits are read every 2 minutes, and it stays busy
 //! for 10 minutes after the last write, so the last poll comes after the session's use has
-//! landed. While idle nothing reaches Google: every 15 minutes the watcher records a heartbeat
-//! instead, but only when the account's newest stored call is older than its newest good poll, so
-//! a heartbeat always means that poll still holds. When calls came after it, as when a session's
-//! last poll failed or the watcher restarted before it, it polls once instead
+//! landed. Each read runs the agy CLI's `/usage`. While idle nothing reaches Google: every 15
+//! minutes the watcher records a heartbeat instead, but only when the account's newest stored
+//! call is older than its newest good poll, so a heartbeat always means that poll still holds.
+//! When calls came after it, as when a session's last poll failed or the watcher restarted
+//! before it, it polls once instead
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -18,7 +19,7 @@ use chrono::Local;
 use eyre::{bail, Result};
 
 use super::clickhouse::ClickHouse;
-use super::quota::{self, Login, Quota};
+use super::quota::{self, Login};
 use super::rows::Recorder;
 use super::state::{Fingerprint, State};
 use super::{default_dirs, default_state_path, import_changed, listable_conversation_files, Sink};
@@ -45,7 +46,6 @@ FORMAT TSV";
 pub fn run(home: &Path, clickhouse: &ClickHouse) -> Result<()> {
     let state_path = default_state_path(home);
     let mut state = State::load(&state_path)?;
-    let mut quota = Quota::new(home)?;
     // kept for the whole run, so each upload carries only the rows that changed
     let mut recorder = Recorder::default();
 
@@ -126,13 +126,13 @@ pub fn run(home: &Path, clickhouse: &ClickHouse) -> Result<()> {
         if let Some(login) = login {
             if busy && due(last_poll, POLL_EVERY, now) {
                 last_poll = Some(now);
-                match quota.poll(&login, clickhouse) {
+                match quota::poll(home, &login, clickhouse) {
                     Ok(_) => last_beat = None,
                     Err(error) => log(&format!("quota poll failed: {error:#}")),
                 }
             } else if !busy && due(last_beat, HEARTBEAT_EVERY, now) {
                 last_beat = Some(now);
-                if let Err(error) = beat(&login, &mut quota, clickhouse) {
+                if let Err(error) = beat(home, &login, clickhouse) {
                     log(&format!("heartbeat failed: {error:#}"));
                 }
             }
@@ -187,13 +187,13 @@ fn uploaded(seen: &BTreeMap<PathBuf, Fingerprint>, state: &State) -> bool {
 
 /// Records a heartbeat when the last good poll still holds, and otherwise polls once, since calls
 /// came after it: a session whose last poll failed, or one that ended while the watcher restarted
-fn beat(login: &Login, quota: &mut Quota, clickhouse: &ClickHouse) -> Result<()> {
+fn beat(home: &Path, login: &Login, clickhouse: &ClickHouse) -> Result<()> {
     let holds = clickhouse.select(POLL_HOLDS, &[("account", &login.account)])?;
     match holds.trim() {
         "1" => quota::heartbeat(login, clickhouse),
         "0" => {
             log("calls came after the last good Gemini poll, so polling once");
-            quota.poll(login, clickhouse).map(|_| ())
+            quota::poll(home, login, clickhouse).map(|_| ())
         }
         other => bail!("ClickHouse answered {other:?} to whether the last poll holds"),
     }

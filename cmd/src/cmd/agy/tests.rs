@@ -7,6 +7,7 @@ use super::proto::{
     PlannerResponse, Seconds, Step, StepMetadata, ToolCall, ToolDefinition, TrajectoryMetadata,
     Usage, UserInput,
 };
+use super::quota;
 use super::rows::{Recorder, Session};
 use prost::Message;
 use rusqlite::Connection;
@@ -401,4 +402,49 @@ fn a_kept_recorder_writes_only_changed_calls() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0]["request_id"], calls[2].request_id.as_str());
     assert!(changed.nodes.is_empty() && changed.blobs.is_empty());
+}
+
+/// `antigravity -p /usage --output-format json` as agy 1.5.18 printed it, after a sign-in prompt
+/// line, with the descriptions shortened
+const USAGE_OUTPUT: &str = r#"Authentication required. Please visit the URL to log in:
+{"conversation_id":"","status":"SUCCESS","response":"Gemini Models\tWeekly Limit Remaining\t95%\n","duration_seconds":0,"num_turns":0,"usage":{"input_tokens":0,"output_tokens":0,"thinking_tokens":0,"cache_read_tokens":0,"total_tokens":0},"command":{"name":"usage","data":{"description":"limits","groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":0.9482267498970032,"reset_time":"2026-12-08T06:03:50Z"},{"id":"gemini-5h","name":"Five Hour Limit Remaining","window":"5h","reset_time":"2026-12-01T21:57:39Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":1,"reset_time":"1970-01-01T00:00:00Z"}]}]}}}
+"#;
+
+#[test]
+fn reads_usage_buckets_from_print_output() {
+    let data = quota::usage_data(USAGE_OUTPUT).unwrap();
+    let usage = quota::Usage::parse(&data).unwrap();
+    let buckets: Vec<_> = usage
+        .buckets()
+        .map(|bucket| {
+            (
+                bucket.id.as_str(),
+                bucket.remaining_fraction,
+                bucket.reset_time.to_rfc3339(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        buckets,
+        [
+            (
+                "gemini-weekly",
+                0.9482267498970032,
+                "2026-12-08T06:03:50+00:00".into()
+            ),
+            // a used-up bucket, with its fraction left out
+            ("gemini-5h", 0.0, "2026-12-01T21:57:39+00:00".to_string()),
+            ("3p-weekly", 1.0, "1970-01-01T00:00:00+00:00".into()),
+        ]
+    );
+    // the stored body is the command's data, which chat.quota_windows reads
+    assert_eq!(data["groups"][0]["buckets"][0]["id"], "gemini-weekly");
+}
+
+#[test]
+fn a_failed_usage_run_is_an_error() {
+    let output = r#"{"conversation_id":"","status":"ERROR","response":"","error":"authentication failed or timed out","num_turns":0}"#;
+    let error = quota::usage_data(output).unwrap_err();
+    assert!(format!("{error:#}").contains("authentication failed"));
+    assert!(quota::usage_data("Waiting for authentication (timeout 60s)...\n").is_err());
 }

@@ -49,8 +49,8 @@ pub enum AgyCmd {
 
     /// Read the Gemini limits of T3's Antigravity login once into chat.quota
     ///
-    /// Asks Antigravity's retrieveUserQuotaSummary as the agy CLI does, and stores the reply whole
-    /// with provider gemini, as the CLI proxy stores Claude's and Codex's
+    /// Runs the agy CLI's `/usage` as T3's login, and stores its structured reply whole with
+    /// provider gemini, as the CLI proxy stores Claude's and Codex's
     #[command(visible_alias = "q")]
     Quota(QuotaArgs),
 
@@ -144,10 +144,14 @@ pub fn run(subcommand: AgyCmd) -> Result<()> {
         AgyCmd::Import(args) => import(&args, &home),
         AgyCmd::Quota(args) => {
             let clickhouse = args.connection.connect(&home)?;
-            let reply = quota::poll_once(&home, &clickhouse)?;
-            println!("{} answered {}", reply.account, reply.status);
-            if !reply.ok() {
-                bail!("the poll was refused");
+            let (login, usage) = quota::poll_once(&home, &clickhouse)?;
+            println!("{}", login.account);
+            for bucket in usage.buckets() {
+                let left = 100.0 * bucket.remaining_fraction;
+                println!(
+                    "  {}: {left:.1}% left, resets {}",
+                    bucket.id, bucket.reset_time
+                );
             }
             Ok(())
         }
