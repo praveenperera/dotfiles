@@ -30,11 +30,16 @@ use eyre::{bail, Result, WrapErr};
 use calls::Stats;
 use clickhouse::ClickHouse;
 use conversation::{login_account, Conversation};
-use rows::{Recorder, Session, Tables};
-use state::{Fingerprint, State};
+use rows::{Recorder, Request, Session, Tables};
+use state::{Fingerprint, Sent, State};
 
 /// Buffered rows past this size are uploaded before the next conversation is read
 const FLUSH_BYTES: usize = 64 << 20;
+
+/// The highest call index of each antigravity session in chat.requests, whose request ids are
+/// `<conversation>:<gen_metadata index>`
+const STORED_CALLS: &str = "SELECT session_id, max(toUInt32(splitByChar(':', request_id)[2]))
+FROM chat.requests WHERE source = 'antigravity' GROUP BY session_id FORMAT TSV";
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum AgyCmd {
@@ -42,8 +47,9 @@ pub enum AgyCmd {
     ///
     /// Reads every conversation database of the agy CLI (~/.gemini/antigravity-cli) and of T3
     /// Code's Antigravity provider (~/.t3/userdata/providers/antigravity) on this machine, and
-    /// uploads the conversations that changed since the last upload as chat.requests rows with
-    /// source antigravity, with their messages in chat.nodes and chat.blobs
+    /// uploads the calls of conversations that changed since the last upload as chat.requests
+    /// rows with source antigravity, with their messages in chat.nodes and chat.blobs. A call is
+    /// sent once; only a conversation's newest call is sent again, when it changes
     #[command(visible_alias = "i")]
     Import(ImportArgs),
 
@@ -112,11 +118,13 @@ pub struct ImportArgs {
     dry_run: bool,
 
     /// Write the rows to <table>.ndjson files in this directory instead of uploading them,
-    /// replacing those of an earlier dump
+    /// replacing those of an earlier dump once every database was read
     #[arg(long, conflicts_with = "dry_run")]
     dump: Option<PathBuf>,
 
-    /// Read every database, not only those changed since the last upload
+    /// Read every database and send every call, not only what changed since the last upload.
+    /// Calls Antigravity has since stripped details from, such as old checkpoint summaries,
+    /// replace their stored rows with the rebuilt ones
     #[arg(long)]
     all: bool,
 
@@ -171,8 +179,8 @@ impl Sink<'_> {
             match self {
                 Self::Upload(clickhouse) => clickhouse.insert(table, rows)?,
                 Self::Dump(dir) => {
-                    let path = dir.join(format!("{table}.ndjson"));
-                    let mut file = OpenOptions::new().create(true).append(true).open(&path)?;
+                    let path = partial_dump_path(dir, table);
+                    let mut file = OpenOptions::new().append(true).open(&path)?;
                     file.write_all(rows)?;
                 }
                 Self::Discard => {}
@@ -180,6 +188,27 @@ impl Sink<'_> {
         }
 
         Ok(())
+    }
+
+    /// The highest call index each session already has in chat.requests; only an upload has any
+    fn stored_calls(&self) -> Result<HashMap<String, u32>> {
+        let Self::Upload(clickhouse) = self else {
+            return Ok(HashMap::new());
+        };
+
+        let text = clickhouse.select(STORED_CALLS, &[])?;
+        let mut stored = HashMap::new();
+        for line in text.lines().filter(|line| !line.is_empty()) {
+            let parsed = line
+                .split_once('\t')
+                .and_then(|(session, index)| Some((session, index.parse::<u32>().ok()?)));
+            let Some((session, index)) = parsed else {
+                bail!("ClickHouse answered {line:?} for a session's stored calls");
+            };
+            stored.insert(session.to_owned(), index);
+        }
+
+        Ok(stored)
     }
 
     fn done(&self) -> &'static str {
@@ -233,7 +262,6 @@ fn import(args: &ImportArgs, home: &Path) -> Result<()> {
         .clone()
         .unwrap_or_else(|| default_state_path(home));
 
-    // a missing directory fails here, before a dump empties the files of an earlier one
     let files = conversation_files(&dirs)?;
     let clickhouse;
     let sink = if args.dry_run {
@@ -256,25 +284,50 @@ fn import(args: &ImportArgs, home: &Path) -> Result<()> {
 
     let saved = remember.then_some(state_path.as_path());
     let mut recorder = Recorder::default();
-    let report = import_changed(&files, dirs.len(), &sink, &mut state, saved, &mut recorder)?;
-    report.print(sink.done());
+    // --all sends every call, so what the tables hold must not filter any out either
+    let stored = match args.all {
+        true => Stored::Ignore,
+        false => Stored::Ask,
+    };
+    let imported = import_changed(
+        &files,
+        dirs.len(),
+        &sink,
+        stored,
+        &mut state,
+        saved,
+        &mut recorder,
+    )
+    .and_then(|report| match report.failures {
+        0 => Ok(report),
+        failures => {
+            report.print(sink.done());
+            bail!("{failures} databases could not be read")
+        }
+    });
 
-    if report.failures > 0 {
-        bail!("{} databases could not be read", report.failures);
+    // a dump that did not read everything leaves the earlier one in place
+    if let Sink::Dump(dir) = &sink {
+        match &imported {
+            Ok(_) => finish_dump(dir)?,
+            Err(_) => discard_dump(dir),
+        }
     }
 
+    imported?.print(sink.done());
     Ok(())
 }
 
 /// Reads the databases in `files`, listed from `dirs` directories, that changed since `state` last
-/// saw them, writes their rows to `sink`, and records them in `state`, saving it to `state_path`
-/// after each upload. A database that can't be read is skipped and counted, so the rest still
-/// land. `recorder` skips rows it already wrote, so one kept between calls uploads only what
-/// changed
+/// saw them, writes the calls `state` says were not sent yet to `sink`, and records them in
+/// `state`, saving it to `state_path` after each upload. A database that can't be read is skipped
+/// and counted, so the rest still land. `recorder` skips blobs and nodes it already wrote, so one
+/// kept between calls uploads only new messages
 fn import_changed(
     files: &[PathBuf],
     dirs: usize,
     sink: &Sink,
+    stored_calls: Stored,
     state: &mut State,
     state_path: Option<&Path>,
     recorder: &mut Recorder,
@@ -292,6 +345,8 @@ fn import_changed(
     );
     let mut pending = Vec::new();
     let mut accounts: HashMap<PathBuf, Option<String>> = HashMap::new();
+    // read once a conversation this state has no record of turns up
+    let mut stored: Option<HashMap<String, u32>> = None;
     for path in files {
         let fingerprint = Fingerprint::of(path);
         if state.unchanged(path, &fingerprint) {
@@ -314,11 +369,41 @@ fn import_changed(
             .or_insert_with(|| login_account(dir))
             .clone();
         let session = Session::new(&conversation, account);
+        let newest = conversation.calls.last().map(|(index, _)| *index);
+        let sent = match (state.sent(&conversation.id), newest) {
+            (Some(sent), _) => sent,
+            (None, None) => Sent::default(),
+            // what the tables hold decides, so a state file from before calls were recorded, or
+            // a lost one, doesn't make rows rebuilt from pruned data replace the stored ones
+            (None, Some(newest)) => {
+                let stored = match (&mut stored, stored_calls) {
+                    (_, Stored::Ignore) => None,
+                    (Some(stored), Stored::Ask) => Some(stored),
+                    (None, Stored::Ask) => Some(stored.insert(sink.stored_calls()?)),
+                };
+                Sent::stored(
+                    stored.and_then(|stored| stored.get(&session.id).copied()),
+                    newest,
+                )
+            }
+        };
+        let mut newest_digest = None;
         for call in calls::calls(&conversation, &mut report.stats) {
-            recorder.add(&session, &call);
+            let request = Request::new(&session, &call);
+            if Some(call.index) == newest {
+                newest_digest = Some(request.digest.clone());
+            }
+
+            if sent.needs(call.index, &request.digest, Some(call.index) == newest) {
+                recorder.add(&session, &call, request);
+            }
         }
 
-        pending.push((path.clone(), fingerprint));
+        pending.push(Pending {
+            path: path.clone(),
+            fingerprint,
+            sent: newest.map(|newest| (conversation.id, Sent::after(newest, newest_digest))),
+        });
         if recorder.tables.byte_len() >= FLUSH_BYTES {
             flush(sink, recorder, &mut pending, state, state_path)?;
         }
@@ -331,17 +416,36 @@ fn import_changed(
     Ok(report)
 }
 
-/// Uploads the buffered rows, then records the databases they came from
+/// Whether calls already in chat.requests count as sent for a conversation the state has no
+/// record of
+#[derive(Clone, Copy)]
+enum Stored {
+    Ask,
+    Ignore,
+}
+
+/// A database whose rows are buffered, and what it leaves sent once they are written
+struct Pending {
+    path: PathBuf,
+    fingerprint: Fingerprint,
+    /// The conversation's id and its calls sent, unless it has no calls
+    sent: Option<(String, Sent)>,
+}
+
+/// Uploads the buffered rows, then records the databases and calls they came from
 fn flush(
     sink: &Sink,
     recorder: &mut Recorder,
-    pending: &mut Vec<(PathBuf, Fingerprint)>,
+    pending: &mut Vec<Pending>,
     state: &mut State,
     state_path: Option<&Path>,
 ) -> Result<()> {
     sink.write(&recorder.take())?;
-    for (path, fingerprint) in pending.drain(..) {
-        state.mark(path, fingerprint);
+    for done in pending.drain(..) {
+        state.mark(done.path, done.fingerprint);
+        if let Some((id, sent)) = done.sent {
+            state.mark_sent(id, sent);
+        }
     }
 
     match state_path {
@@ -350,15 +454,39 @@ fn flush(
     }
 }
 
-/// Each table's file gets appended to as rows are flushed, so a dump starts from empty ones
+/// Where a dump's rows for `table` gather until it finishes
+fn partial_dump_path(dir: &Path, table: &str) -> PathBuf {
+    dir.join(format!("{table}.ndjson.partial"))
+}
+
+/// Rows are appended to each table's partial file as they are flushed, so a dump starts from
+/// empty ones and leaves an earlier dump's files alone until it finishes
 fn start_dump(dir: &Path) -> Result<()> {
     fs::create_dir_all(dir)?;
     for (table, _) in Tables::default().in_order() {
-        let path = dir.join(format!("{table}.ndjson"));
-        fs::write(&path, b"").wrap_err_with(|| format!("emptying {}", path.display()))?;
+        let path = partial_dump_path(dir, table);
+        fs::write(&path, b"").wrap_err_with(|| format!("creating {}", path.display()))?;
     }
 
     Ok(())
+}
+
+/// Replaces each table's file with the finished dump's
+fn finish_dump(dir: &Path) -> Result<()> {
+    for (table, _) in Tables::default().in_order() {
+        let path = dir.join(format!("{table}.ndjson"));
+        fs::rename(partial_dump_path(dir, table), &path)
+            .wrap_err_with(|| format!("writing {}", path.display()))?;
+    }
+
+    Ok(())
+}
+
+/// Removes a failed dump's partial files; one that can't be removed only leaves clutter
+fn discard_dump(dir: &Path) {
+    for (table, _) in Tables::default().in_order() {
+        let _ = fs::remove_file(partial_dump_path(dir, table));
+    }
 }
 
 /// The agy CLI keeps conversations under ~/.gemini; T3 runs Antigravity with a directory of its
@@ -417,7 +545,9 @@ fn conversation_files(dirs: &[PathBuf]) -> Result<Vec<PathBuf>> {
         files.extend(dir_files(dir)?);
     }
 
+    // a directory given twice would send its calls twice in one pass
     files.sort();
+    files.dedup();
     Ok(files)
 }
 
@@ -434,6 +564,7 @@ fn listable_conversation_files(dirs: &[PathBuf]) -> (Vec<PathBuf>, Vec<eyre::Rep
     }
 
     files.sort();
+    files.dedup();
     (files, errors)
 }
 

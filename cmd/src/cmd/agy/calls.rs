@@ -46,6 +46,8 @@ pub struct Entry {
 
 /// One model call, ready to become rows
 pub struct Call {
+    /// The call's `gen_metadata` index, which Antigravity never reuses within a conversation
+    pub index: u32,
     pub request_id: String,
     pub ts_ms: i64,
     pub model: String,
@@ -187,17 +189,21 @@ impl History {
             }
             StepType::Checkpoint => {
                 // a checkpoint summarizes the conversation so far, and later calls see the summary
-                // instead of the steps it covers, like a Codex compaction
-                if let Some(checkpoint) = &step.checkpoint {
-                    let summary = if checkpoint.session_summary.is_empty() {
-                        &checkpoint.user_intent
-                    } else {
-                        &checkpoint.session_summary
-                    };
+                // instead of the steps it covers, like a Codex compaction. Antigravity keeps the
+                // summary only on its newest checkpoints and cuts older ones down to their
+                // metadata, but the calls after those still started over from a summary
+                let summary = match &step.checkpoint {
+                    Some(checkpoint) if !checkpoint.session_summary.is_empty() => {
+                        json!({"text": checkpoint.session_summary})
+                    }
+                    Some(checkpoint) if !checkpoint.user_intent.is_empty() => {
+                        json!({"text": checkpoint.user_intent})
+                    }
+                    _ => json!({"omitted": {"checkpoint_summary": true}}),
+                };
 
-                    self.entries.clear();
-                    self.push(json!({"role": "user", "parts": [{"text": summary}]}));
-                }
+                self.entries.clear();
+                self.push(json!({"role": "user", "parts": [summary]}));
             }
             StepType::ErrorMessage => {
                 let Some(error) = step.error_message.as_ref().filter(|e| e.should_show_model)
@@ -341,6 +347,7 @@ pub fn calls(conversation: &Conversation, stats: &mut Stats) -> Vec<Call> {
         });
 
         out.push(Call {
+            index: *index,
             request_id: format!("{}:{index}", conversation.id),
             ts_ms,
             model: model.clone(),

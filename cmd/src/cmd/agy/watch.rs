@@ -22,7 +22,9 @@ use super::clickhouse::ClickHouse;
 use super::quota::{self, Login};
 use super::rows::Recorder;
 use super::state::{Fingerprint, State};
-use super::{default_dirs, default_state_path, import_changed, listable_conversation_files, Sink};
+use super::{
+    default_dirs, default_state_path, import_changed, listable_conversation_files, Sink, Stored,
+};
 
 const SCAN_EVERY: Duration = Duration::from_secs(15);
 /// How long agy counts as busy after its last write
@@ -46,7 +48,8 @@ FORMAT TSV";
 pub fn run(home: &Path, clickhouse: &ClickHouse) -> Result<()> {
     let state_path = default_state_path(home);
     let mut state = State::load(&state_path)?;
-    // kept for the whole run, so each upload carries only the rows that changed
+    // the state says which calls were sent, across restarts; the recorder, kept for the whole
+    // run, which messages were, so each upload carries only new ones
     let mut recorder = Recorder::default();
 
     let (mut seen, mut unlisted) = scan(home);
@@ -93,7 +96,16 @@ pub fn run(home: &Path, clickhouse: &ClickHouse) -> Result<()> {
             let (files, _) = listable_conversation_files(&dirs);
             let sink = Sink::Upload(clickhouse);
             let saved = Some(state_path.as_path());
-            match import_changed(&files, dirs.len(), &sink, &mut state, saved, &mut recorder) {
+            let stored = Stored::Ask;
+            match import_changed(
+                &files,
+                dirs.len(),
+                &sink,
+                stored,
+                &mut state,
+                saved,
+                &mut recorder,
+            ) {
                 Ok(report) => {
                     // a database that couldn't be read, such as one copied mid-checkpoint, gets
                     // another try each pass while agy is busy and every 15 minutes after
@@ -106,8 +118,8 @@ pub fn run(home: &Path, clickhouse: &ClickHouse) -> Result<()> {
                     }
                 }
                 Err(error) => {
-                    // ClickHouse is down or refused the rows, which the recorder already counts as
-                    // written; starting it over makes the next pass send them all again
+                    // ClickHouse is down or refused the rows, whose messages the recorder already
+                    // counts as written; starting it over makes the next pass send them again
                     recorder = Recorder::default();
                     log(&format!("import failed: {error:#}"));
                 }

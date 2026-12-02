@@ -8,7 +8,9 @@ use super::proto::{
     Usage, UserInput,
 };
 use super::quota;
-use super::rows::{Recorder, Session};
+use super::rows::{Recorder, Request, Session};
+use super::state::State;
+use super::{finish_dump, import, import_changed, start_dump, ConnectionArgs, ImportArgs, Sink};
 use prost::Message;
 use rusqlite::Connection;
 use serde_json::Value;
@@ -213,7 +215,8 @@ fn rebuilds_calls_from_steps() {
     assert_eq!(session.parent_id, "antigravity:parent-1");
     assert_eq!(session.auth_id, "gemini-8c2a47d3-me@example.com.json");
     for call in calls::calls(&conversation, &mut stats) {
-        recorder.add(&session, &call);
+        let request = Request::new(&session, &call);
+        recorder.add(&session, &call, request);
     }
 
     let tables = recorder.take();
@@ -357,51 +360,281 @@ fn failed_calls_see_their_input() {
     assert_eq!(calls[1].ts_ms, 1_795_700_065_000);
 }
 
-/// A recorder kept between uploads, as the watcher keeps one, writes nothing for a conversation
-/// it already wrote, and writes a call again only once its row changed
+/// Antigravity cuts an older checkpoint down to its metadata once newer ones exist, keeps the
+/// system prompt and tools only on the newest call, and adds calls as the conversation goes on
+fn age_conversation(path: &std::path::Path) {
+    let db = Connection::open(path).unwrap();
+    db.execute(
+        "UPDATE steps SET step_payload = ?1 WHERE idx = 4",
+        [step(CHECKPOINT, 40).encode_to_vec()],
+    )
+    .unwrap();
+
+    let mut thanks = step(USER_INPUT, 60);
+    thanks.user_input = Some(UserInput {
+        user_response: "thanks".into(),
+        ..Default::default()
+    });
+    let mut welcome = step(PLANNER_RESPONSE, 70);
+    welcome.planner_response = Some(PlannerResponse {
+        response: "you are welcome".into(),
+        ..Default::default()
+    });
+    for (idx, step) in [(6i64, thanks), (7, welcome)] {
+        db.execute(
+            "INSERT INTO steps (idx, step_type, step_payload) VALUES (?1, ?2, ?3)",
+            rusqlite::params![idx, step.r#type, step.encode_to_vec()],
+        )
+        .unwrap();
+    }
+
+    let stripped = GeneratorMetadata {
+        chat_model: Some(ChatModel {
+            response_model: "gemini-4-neon".into(),
+            model_display_name: "Gemini 4 Neon (Medium)".into(),
+            ..Default::default()
+        }),
+        step_indices: vec![5],
+        ..Default::default()
+    };
+    db.execute(
+        "UPDATE gen_metadata SET data = ?1 WHERE idx = 2",
+        [stripped.encode_to_vec()],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO gen_metadata VALUES (3, ?1)",
+        [newest_call(5).encode_to_vec()],
+    )
+    .unwrap();
+}
+
+fn newest_call(output_tokens: u64) -> GeneratorMetadata {
+    GeneratorMetadata {
+        chat_model: Some(ChatModel {
+            system_prompt: "You are Antigravity, version 2".into(),
+            usage: Some(Usage {
+                input_tokens: 20,
+                output_tokens,
+                ..Default::default()
+            }),
+            response_model: "gemini-4-neon".into(),
+            model_display_name: "Gemini 4 Neon (Medium)".into(),
+            ..Default::default()
+        }),
+        step_indices: vec![7],
+        ..Default::default()
+    }
+}
+
+/// One upload pass with a fresh recorder, as a newly started watcher makes, returning the request
+/// rows it sent
+fn upload_pass(db: &std::path::Path, state_path: &std::path::Path) -> Vec<Value> {
+    let out = tempfile::tempdir().unwrap();
+    let mut state = State::load(state_path).unwrap();
+    start_dump(out.path()).unwrap();
+    let sink = Sink::Dump(out.path().to_owned());
+    let files = [db.to_owned()];
+    import_changed(
+        &files,
+        1,
+        &sink,
+        super::Stored::Ask,
+        &mut state,
+        Some(state_path),
+        &mut Recorder::default(),
+    )
+    .unwrap();
+    finish_dump(out.path()).unwrap();
+
+    ndjson(&std::fs::read(out.path().join("requests.ndjson")).unwrap())
+}
+
+fn request_ids(rows: &[Value]) -> Vec<&str> {
+    rows.iter()
+        .map(|row| row["request_id"].as_str().unwrap())
+        .collect()
+}
+
+/// Each pass of a fresh watcher sends only calls no earlier pass sent, and the newest call again
+/// once its row changed, even though Antigravity's edits change how older calls rebuild
 #[test]
-fn a_kept_recorder_writes_only_changed_calls() {
+fn a_fresh_watcher_sends_only_unsent_calls() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("cascade-1.db");
+    let state_path = dir.path().join("state/uploaded.json");
+    write_conversation(&db);
+
+    let first = upload_pass(&db, &state_path);
+    assert_eq!(
+        request_ids(&first),
+        ["cascade-1:0", "cascade-1:1", "cascade-1:2"]
+    );
+
+    age_conversation(&db);
+    let second = upload_pass(&db, &state_path);
+    assert_eq!(request_ids(&second), ["cascade-1:3"]);
+    // the summary the pruned checkpoint stood for, the answer, then the user's thanks
+    assert_eq!(second[0]["message_count"], 3);
+
+    let db_conn = Connection::open(&db).unwrap();
+    db_conn
+        .execute(
+            "UPDATE gen_metadata SET data = ?1 WHERE idx = 3",
+            [newest_call(6).encode_to_vec()],
+        )
+        .unwrap();
+    drop(db_conn);
+    let third = upload_pass(&db, &state_path);
+    assert_eq!(request_ids(&third), ["cascade-1:3"]);
+    assert_eq!(third[0]["output_tokens"], 6);
+
+    // a write that changes the database but no call, such as a step agy is still filling in
+    let db_conn = Connection::open(&db).unwrap();
+    db_conn
+        .execute_batch("CREATE TABLE unrelated (x integer)")
+        .unwrap();
+    drop(db_conn);
+    assert!(upload_pass(&db, &state_path).is_empty());
+}
+
+/// A state file from before calls were recorded makes an upload ask ClickHouse which calls it
+/// holds, rather than send every call of a changed conversation again
+#[test]
+fn an_upload_without_call_records_skips_calls_clickhouse_holds() {
+    use wiremock::matchers::{method, query_param};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let server = runtime.block_on(async {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(query_param("query", super::STORED_CALLS))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_string("antigravity:cascade-1\t1\nantigravity:other\t9\n"),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200))
+            .mount(&server)
+            .await;
+        server
+    });
+    let clickhouse = super::clickhouse::ClickHouse::new(&server.uri(), "chat", "x").unwrap();
+
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("cascade-1.db");
+    write_conversation(&db);
+    let mut state = State::default();
+    import_changed(
+        &[db],
+        1,
+        &Sink::Upload(&clickhouse),
+        super::Stored::Ask,
+        &mut state,
+        None,
+        &mut Recorder::default(),
+    )
+    .unwrap();
+
+    let inserted_requests = || {
+        runtime
+            .block_on(server.received_requests())
+            .unwrap()
+            .iter()
+            .filter(|request| {
+                request
+                    .url
+                    .query_pairs()
+                    .any(|(_, value)| value.contains("INSERT INTO chat.requests"))
+            })
+            .flat_map(|request| ndjson(&request.body))
+            .collect::<Vec<Value>>()
+    };
+    assert_eq!(request_ids(&inserted_requests()), ["cascade-1:2"]);
+
+    // --all sends every call whatever the tables hold
+    import_changed(
+        &[dir.path().join("cascade-1.db")],
+        1,
+        &Sink::Upload(&clickhouse),
+        super::Stored::Ignore,
+        &mut State::default(),
+        None,
+        &mut Recorder::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        request_ids(&inserted_requests()),
+        ["cascade-1:2", "cascade-1:0", "cascade-1:1", "cascade-1:2"]
+    );
+}
+
+#[test]
+fn a_pruned_checkpoint_still_starts_the_history_over() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("cascade-1.db");
     write_conversation(&path);
+    age_conversation(&path);
+
     let conversation = Conversation::load(&path).unwrap();
-    let session = Session::new(&conversation, None);
-    let mut calls = calls::calls(&conversation, &mut Stats::default());
-
-    let mut recorder = Recorder::default();
-    for call in &calls {
-        recorder.add(&session, call);
-    }
-    let first = recorder.take();
+    let calls = calls::calls(&conversation, &mut Stats::default());
+    let after_checkpoint = calls.iter().find(|call| call.index == 2).unwrap();
+    assert_eq!(after_checkpoint.history.len(), 1);
     assert_eq!(
-        first
-            .requests
-            .split(|&b| b == b'\n')
-            .filter(|line| !line.is_empty())
-            .count(),
-        3
+        after_checkpoint.history[0].message.text,
+        r#"{"parts":[{"omitted":{"checkpoint_summary":true}}],"role":"user"}"#
     );
-    assert!(!first.nodes.is_empty() && !first.blobs.is_empty());
+}
 
-    for call in &calls {
-        recorder.add(&session, call);
-    }
-    assert_eq!(recorder.take().byte_len(), 0);
+/// A dump that fails leaves the earlier dump's files as they were
+#[test]
+fn a_failed_dump_keeps_the_earlier_one() {
+    let home = tempfile::tempdir().unwrap();
+    let conversations = home.path().join("conversations");
+    std::fs::create_dir(&conversations).unwrap();
+    write_conversation(&conversations.join("cascade-1.db"));
+    std::fs::write(conversations.join("broken.db"), "not a database").unwrap();
+    let dump = home.path().join("dump");
+    std::fs::create_dir(&dump).unwrap();
+    std::fs::write(dump.join("requests.ndjson"), "earlier\n").unwrap();
+    let args = ImportArgs {
+        dirs: vec![conversations.clone()],
+        connection: ConnectionArgs {
+            endpoint: String::new(),
+            user: String::new(),
+            password_file: None,
+        },
+        dry_run: false,
+        dump: Some(dump.clone()),
+        all: false,
+        state_file: None,
+    };
 
-    calls[2].output_tokens += 1;
-    for call in &calls {
-        recorder.add(&session, call);
-    }
-    let changed = recorder.take();
-    let rows: Vec<Value> = changed
-        .requests
-        .split(|&b| b == b'\n')
-        .filter(|line| !line.is_empty())
-        .map(|line| serde_json::from_slice(line).unwrap())
+    assert!(import(&args, home.path()).is_err());
+    assert_eq!(
+        std::fs::read_to_string(dump.join("requests.ndjson")).unwrap(),
+        "earlier\n"
+    );
+    let mut left: Vec<String> = std::fs::read_dir(&dump)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
         .collect();
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0]["request_id"], calls[2].request_id.as_str());
-    assert!(changed.nodes.is_empty() && changed.blobs.is_empty());
+    left.sort();
+    assert_eq!(left, ["requests.ndjson"]);
+
+    // the same directory given twice is read once
+    std::fs::remove_file(conversations.join("broken.db")).unwrap();
+    let args = ImportArgs {
+        dirs: vec![conversations.clone(), conversations.clone()],
+        ..args
+    };
+    import(&args, home.path()).unwrap();
+    let rows = ndjson(&std::fs::read(dump.join("requests.ndjson")).unwrap());
+    assert_eq!(rows.len(), 3);
 }
 
 /// `antigravity -p /usage --output-format json` as agy 1.5.18 printed it, after a sign-in prompt
