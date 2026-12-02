@@ -340,27 +340,28 @@ impl Github {
         Ok(runs)
     }
 
-    /// The newest 100 Actions runs of the repository, across workflows and commits
-    pub(crate) async fn fetch_recent_runs(
+    /// The newest 100 runs of the workflow with id `workflow`
+    pub(crate) async fn fetch_runs_of_workflow(
         &self,
         owner: &str,
         repo: &str,
+        workflow: u64,
     ) -> Result<Vec<WorkflowRun>> {
         let response: WorkflowRunsPage = self
             .get_json(
-                &format!("repos/{owner}/{repo}/actions/runs?per_page=100&page=1"),
-                &format!("Failed to list recent workflow runs for {owner}/{repo}"),
+                &format!(
+                    "repos/{owner}/{repo}/actions/workflows/{workflow}/runs?per_page=100&page=1"
+                ),
+                &format!("Failed to list runs of workflow {workflow} in {owner}/{repo}"),
             )
             .await?;
 
         Ok(response.workflow_runs)
     }
 
-    /// Whether the repository has an active workflow file, so a push to a PR is
-    /// expected to start Actions runs. Workflows GitHub manages, such as default
-    /// CodeQL setup, live under `dynamic/` and do not count
-    pub(crate) async fn fetch_has_workflow_files(&self, owner: &str, repo: &str) -> Result<bool> {
-        let mut seen = 0;
+    /// Every workflow of the repository, including ones GitHub manages
+    pub(crate) async fn fetch_workflows(&self, owner: &str, repo: &str) -> Result<Vec<Workflow>> {
+        let mut workflows = Vec::new();
 
         for page in 1.. {
             let response: WorkflowsPage = self
@@ -370,18 +371,22 @@ impl Github {
                 )
                 .await?;
             let count = response.workflows.len();
-            seen += count;
+            workflows.extend(response.workflows);
 
-            if response.workflows.iter().any(Workflow::is_active_file) {
-                return Ok(true);
-            }
-
-            if count == 0 || seen >= response.total_count {
+            if count == 0 || workflows.len() >= response.total_count {
                 break;
             }
         }
 
-        Ok(false)
+        Ok(workflows)
+    }
+
+    /// Whether the repository has an active workflow file, so a push to a PR is
+    /// expected to start Actions runs. Workflows GitHub manages, such as default
+    /// CodeQL setup, live under `dynamic/` and do not count
+    pub(crate) async fn fetch_has_workflow_files(&self, owner: &str, repo: &str) -> Result<bool> {
+        let workflows = self.fetch_workflows(owner, repo).await?;
+        Ok(workflows.iter().any(Workflow::is_active_file))
     }
 
     /// Whether `name` is a tag in the repository, rather than a branch or sha
@@ -744,8 +749,10 @@ struct WorkflowsPage {
 }
 
 #[derive(Deserialize)]
-struct Workflow {
-    path: String,
+pub(crate) struct Workflow {
+    pub(crate) id: u64,
+    pub(crate) name: String,
+    pub(crate) path: String,
     state: String,
 }
 

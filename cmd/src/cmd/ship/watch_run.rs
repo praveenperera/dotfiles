@@ -230,9 +230,10 @@ impl RunWatch {
     }
 
     /// The runs for `target`. GitHub's `head_sha` filter can leave a run out for
-    /// hours, as it did cln's v0.3.9 Release run 46924980413, which the unfiltered
-    /// list showed, so when the filtered list has no run of the workflow the newest
-    /// runs are searched by commit too
+    /// hours, as it did cln's v0.3.9 Release run 46924980413 and gpu-ab's v0.4.0
+    /// Release run 46928046159, while the workflow's own run list showed them, so
+    /// when the filtered list has no run of the workflow those lists are searched
+    /// by commit too
     async fn matching_runs(&self, target: &Target) -> Result<Vec<WorkflowRun>> {
         let Repo { owner, name } = &self.repo;
         let mut runs = self
@@ -244,9 +245,20 @@ impl RunWatch {
             return Ok(runs);
         }
 
-        let mut recent = self.github.fetch_recent_runs(owner, name).await?;
-        recent.retain(|run| run.head_sha == target.sha && target.wants(run));
-        Ok(recent)
+        let workflows = self.github.fetch_workflows(owner, name).await?;
+        let mut found = Vec::new();
+        for workflow in workflows
+            .iter()
+            .filter(|workflow| names(&self.workflow, Some(&workflow.name), &workflow.path))
+        {
+            let mut runs = self
+                .github
+                .fetch_runs_of_workflow(owner, name, workflow.id)
+                .await?;
+            runs.retain(|run| run.head_sha == target.sha && target.wants(run));
+            found.extend(runs);
+        }
+        Ok(found)
     }
 
     /// Poll run `id` until it completes. A job held by an environment's
@@ -324,22 +336,23 @@ fn is_unprocessable(error: &eyre::Report) -> bool {
         .is_some_and(|error| error.status == reqwest::StatusCode::UNPROCESSABLE_ENTITY)
 }
 
-/// The run of `workflow` to wait for, matched by display name or by workflow
-/// path, file, or file stem. A run still going wins over a newer finished one,
-/// since a rerun keeps its old id and the release it retries is not out yet
+/// The run of `workflow` to wait for. A run still going wins over a newer
+/// finished one, since a rerun keeps its old id and the release it retries is
+/// not out yet
 fn run_to_watch<'a>(runs: &'a [WorkflowRun], workflow: &str) -> Option<&'a WorkflowRun> {
     runs.iter()
-        .filter(|run| {
-            // a reusable or remote workflow's path ends in `@<ref>`
-            let path = run
-                .path
-                .split_once('@')
-                .map_or(run.path.as_str(), |(path, _)| path);
-            let file = path.rsplit('/').next().unwrap_or(path);
-            let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
-            run.name.as_deref() == Some(workflow) || [path, file, stem].contains(&workflow)
-        })
+        .filter(|run| names(workflow, run.name.as_deref(), &run.path))
         .max_by_key(|run| (!run.is_completed(), run.id))
+}
+
+/// Whether `workflow` names the workflow with display name `name` at `path`,
+/// by display name or by path, file, or file stem
+fn names(workflow: &str, name: Option<&str>, path: &str) -> bool {
+    // a reusable or remote workflow's path ends in `@<ref>`
+    let path = path.split_once('@').map_or(path, |(path, _)| path);
+    let file = path.rsplit('/').next().unwrap_or(path);
+    let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
+    name == Some(workflow) || [path, file, stem].contains(&workflow)
 }
 
 #[cfg(test)]
@@ -615,12 +628,33 @@ mod tests {
             .respond_with(ResponseTemplate::new(200).set_body_json(&recorded))
             .mount(&server)
             .await;
-        // the newest runs, which the watch also searches while the commit's list
-        // has no Package run for the tag, held only the master push's then
+        // Package's own run list, which the watch also searches while the
+        // commit's list has no Package run for the tag, held only the master
+        // push's then
         Mock::given(method("GET"))
-            .and(path("/repos/avencera/speakrs/actions/runs"))
+            .and(path("/repos/avencera/speakrs/actions/workflows"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "total_count": 1,
+                "workflows": [{
+                    "id": 285293742,
+                    "name": "Package",
+                    "path": ".github/workflows/package.yml",
+                    "state": "active",
+                }],
+            })))
+            .mount(&server)
+            .await;
+        let master_package = master_runs
+            .iter()
+            .filter(|run| run["name"] == "Package")
+            .cloned()
+            .collect::<Vec<_>>();
+        Mock::given(method("GET"))
+            .and(path(
+                "/repos/avencera/speakrs/actions/workflows/285293742/runs",
+            ))
             .respond_with(ResponseTemplate::new(200).set_body_json(
-                json!({"total_count": master_runs.len(), "workflow_runs": master_runs}),
+                json!({"total_count": master_package.len(), "workflow_runs": master_package}),
             ))
             .mount(&server)
             .await;
@@ -648,12 +682,16 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn run_left_out_of_the_commit_filter_is_found_among_recent_runs() {
-        // praveenperera/cln v0.3.9 as GitHub reported it on 2026-12-02, trimmed to
-        // the fields the watcher reads: listing runs by the release commit returned
-        // none for hours, while the unfiltered list had Release run 46924980413
-        let sha = "de2faf7b63a38a8a710c7875f13b831b13bae4d8";
+    /// Replay a release whose run GitHub's `head_sha` filter left out, from the
+    /// fixtures `<prefix>-runs-by-sha.json`, `<repo>-workflows.json`,
+    /// `<repo>-release-runs.json` and `<prefix>-release-run.json`
+    async fn replay_filtered_out_release(
+        repo: &str,
+        prefix: &str,
+        workflow: u64,
+        target: Target,
+        run: u64,
+    ) -> Report {
         let fixture = |name: &str| {
             std::fs::read_to_string(format!(
                 "{}/tests/fixtures/ship/{name}",
@@ -661,44 +699,84 @@ mod tests {
             ))
             .unwrap()
         };
+        let short = repo.rsplit('/').next().unwrap();
+        let mounts = [
+            (
+                format!("/repos/{repo}/actions/runs"),
+                format!("{prefix}-runs-by-sha.json"),
+            ),
+            (
+                format!("/repos/{repo}/actions/workflows"),
+                format!("{short}-workflows.json"),
+            ),
+            (
+                format!("/repos/{repo}/actions/workflows/{workflow}/runs"),
+                format!("{short}-release-runs.json"),
+            ),
+            (
+                format!("/repos/{repo}/actions/runs/{run}"),
+                format!("{prefix}-release-run.json"),
+            ),
+        ];
         let server = MockServer::start().await;
-        Mock::given(method("GET"))
-            .and(path("/repos/praveenperera/cln/actions/runs"))
-            .and(query_param("head_sha", sha))
-            .respond_with(
-                ResponseTemplate::new(200).set_body_string(fixture("cln-v0.3.9-runs-by-sha.json")),
-            )
-            .mount(&server)
-            .await;
-        Mock::given(method("GET"))
-            .and(path("/repos/praveenperera/cln/actions/runs"))
-            .respond_with(
-                ResponseTemplate::new(200).set_body_string(fixture("cln-recent-runs.json")),
-            )
-            .mount(&server)
-            .await;
-        Mock::given(method("GET"))
-            .and(path("/repos/praveenperera/cln/actions/runs/46924980413"))
-            .respond_with(
-                ResponseTemplate::new(200).set_body_string(fixture("cln-v0.3.9-release-run.json")),
-            )
-            .mount(&server)
-            .await;
+        for (route, file) in mounts {
+            Mock::given(method("GET"))
+                .and(path(route))
+                .respond_with(ResponseTemplate::new(200).set_body_string(fixture(&file)))
+                .mount(&server)
+                .await;
+        }
         let watch = RunWatch {
             github: Github::with_base_url(server.uri(), None).unwrap(),
-            repo: Repo::parse("praveenperera/cln").unwrap(),
+            repo: Repo::parse(repo).unwrap(),
             workflow: "Release".into(),
             timing: FAST,
         };
 
-        let report = watch.wait(&any_ref(sha)).await.unwrap();
+        watch.wait(&target).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn run_left_out_of_the_commit_filter_is_found_in_the_workflows_runs() {
+        // praveenperera/cln v0.3.9 as GitHub reported it on 2026-12-02, trimmed to
+        // the fields the watcher reads since cln is private: listing runs by the
+        // release commit returned none for hours, while Release's own run list
+        // had run 46924980413. `cmd ship watch-run Release HEAD` watched any ref
+        let cln = replay_filtered_out_release(
+            "praveenperera/cln",
+            "cln-v0.3.9",
+            385997846,
+            any_ref("de2faf7b63a38a8a710c7875f13b831b13bae4d8"),
+            46924980413,
+        )
+        .await;
+
+        // praveenperera/gpu-ab v0.4.0 on the same day, watched by its tag: the
+        // commit's list stayed empty 25 minutes after run 46928046159 started
+        let gpu_ab = replay_filtered_out_release(
+            "praveenperera/gpu-ab",
+            "gpu-ab-v0.4.0",
+            420924030,
+            Target {
+                sha: "317009d896b5a8a9f803e50ab7bcc857f916ba1d".into(),
+                trigger: Trigger::Tag("v0.4.0".into()),
+            },
+            46928046159,
+        )
+        .await;
 
         assert_eq!(
-            report,
-            Report::new(
-                "Release run 46924980413 attempt 1: success https://github.com/praveenperera/cln/actions/runs/46924980413".into(),
-                true
-            )
+            [cln, gpu_ab],
+            [
+                Report::new(
+                    "Release run 46924980413 attempt 1: success https://github.com/praveenperera/cln/actions/runs/46924980413".into(),
+                    true
+                ),
+                Report::new(
+                    "Release run 46928046159 attempt 1: success https://github.com/praveenperera/gpu-ab/actions/runs/46928046159".into(),
+                    true
+                ),
+            ]
         );
     }
 
