@@ -5,11 +5,13 @@ description: Generate themed SVG diagrams, OG images, and post figures in ~/code
 
 # SVG diagrams
 
-Do not invent another maker and do not hand-write post SVGs. Use `~/code/diagrams`.
+Do not invent another maker and do not hand-write post SVGs. Use `~/code/diagrams` (on the Mac mini; it has no git remote). This includes social OG cards.
 
 CLI, DSL, and checks: `~/code/diagrams/README.md`.
 
-The usual failure is copy that leaves a card or the canvas. Read [overflow.md](references/overflow.md) first.
+Before designing or restyling a figure, read [design.md](references/design.md). It decides the look; the house-style components are building blocks, not the design.
+
+The usual build failure is copy that leaves a card or the canvas. Read [overflow.md](references/overflow.md) first.
 
 After final verification, remove the generated Rust build cache as described in
 [build.md](references/build.md).
@@ -18,6 +20,7 @@ After final verification, remove the generated Rust build cache as described in
 
 Read these based on the task:
 
+- **[design.md](references/design.md)** - the target look: one takeaway, type scale, color, spacing, charts
 - **[overflow.md](references/overflow.md)** - wrap rules and the overflow gate
 - **[build.md](references/build.md)** - render, list, check, and `just check`
 - **[figures.md](references/figures.md)** - add or change a `FigureDef`, register it, pick a size

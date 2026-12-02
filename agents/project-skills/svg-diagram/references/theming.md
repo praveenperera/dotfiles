@@ -1,6 +1,6 @@
 # Theming
 
-`build` receives `&Palette` for the theme being rendered (`engine/src/color.rs`). Take colors from it. Never inline a hex.
+`build` receives `&Palette` for the theme being rendered (`engine/src/color.rs`). Take colors from it. Never inline a hex in a figure: when a figure needs a color the palette lacks, such as a post's accent, add a named token or post palette to `color.rs` for both themes. [design.md](design.md) says how to choose colors.
 
 ## Tokens
 

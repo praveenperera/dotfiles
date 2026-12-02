@@ -1,6 +1,6 @@
 # House style
 
-Use the three functions in `engine/src/components.rs` rather than re-deciding the look per figure.
+The functions in `engine/src/components.rs` are building blocks. [design.md](design.md) decides the look: a figure may lead with a large takeaway instead of `shell()`'s title and subtitle, and must not nest a `card()` inside another. Add a component to `components.rs` when several figures need the same new pattern, rather than re-deciding it per figure.
 
 ## `shell(p, title, sub, content)`
 
