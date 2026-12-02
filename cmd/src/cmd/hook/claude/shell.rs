@@ -667,9 +667,12 @@ mod tests {
         assert_eq!(script.text, "cat <<EOF\nls");
     }
 
+    /// A command's words and the heredoc body on its stdin
+    type Invocation<'a> = (&'a str, Option<&'a str>);
+
     #[test]
     fn keeps_heredoc_bodies_as_stdin() {
-        let cases: &[(&str, &[(&str, Option<&str>)])] = &[
+        let cases: &[(&str, &[Invocation])] = &[
             (
                 "git commit -F - <<'EOF' && git push\nSubject\n\nBody\nEOF\nls",
                 &[

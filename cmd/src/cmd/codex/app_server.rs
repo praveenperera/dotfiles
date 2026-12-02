@@ -1548,10 +1548,10 @@ mod tests {
         SessionEvent, SessionMarker, SessionMonitor, ThreadWriterConflict, WriterConflictLog,
     };
     #[cfg(unix)]
-    use super::{
-        process_group_is_running, signal_process, ManagedProcess, ManagedShutdown, ShutdownSignal,
-        TerminalState,
-    };
+    use super::{process_group_is_running, signal_process, ManagedProcess, ManagedShutdown};
+    // only the macOS terminal-restore test uses these
+    #[cfg(target_os = "macos")]
+    use super::{ShutdownSignal, TerminalState};
     use futures_util::{SinkExt, StreamExt};
     use serde_json::{json, Value};
     use std::ffi::OsString;
