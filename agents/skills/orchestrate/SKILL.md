@@ -11,10 +11,11 @@ Every tool call the root makes re-reads the root's whole context. At 170K, a roo
 
 ## Start
 
-1. Agree the scope before any fan-out: the goals, the done condition for each, what is out of scope, and who owns what. Ask any questions in one batch. Do not start research sweeps or implementers until the scope is settled.
-2. Write each goal in the state file's Goals table in the user's words. Every status reports against that table, so a goal missing from it never gets reported.
-3. Create a run directory named for the task, `_scratch/<short-task>/`, and write the state file in it from [state-file.md](references/state-file.md) before the first agent starts. Its own directory keeps a new run from overwriting another run's files.
-4. Put the standing rules in its RULES section once. Briefs link to that section instead of restating it. An agent on another machine reads it over ssh from the root's machine (see [briefs.md](references/briefs.md)).
+1. Rename the thread as soon as it becomes the orchestrator, so the user can find it in the thread list. A root orchestrator's title is `ROOT: <short description>`, with `ROOT` in all caps, set with `t3_thread_update` (`action: "rename"`, no `threadId`). A child thread that orchestrates its own agents keeps a plain descriptive title without the prefix, so only the root carries `ROOT:`.
+2. Agree the scope before any fan-out: the goals, the done condition for each, what is out of scope, and who owns what. Ask any questions in one batch. Do not start research sweeps or implementers until the scope is settled.
+3. Write each goal in the state file's Goals table in the user's words. Every status reports against that table, so a goal missing from it never gets reported.
+4. Create a run directory named for the task, `_scratch/<short-task>/`, and write the state file in it from [state-file.md](references/state-file.md) before the first agent starts. Its own directory keeps a new run from overwriting another run's files.
+5. Put the standing rules in its RULES section once. Briefs link to that section instead of restating it. An agent on another machine reads it over ssh from the root's machine (see [briefs.md](references/briefs.md)).
 
 ## Coordinate, don't implement
 
