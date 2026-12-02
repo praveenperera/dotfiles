@@ -8,7 +8,7 @@ Keep a README small: what the project is, why it exists or what it beats (one he
 
 ## Blog posts
 
-Make one argument. Merge sections that cannot carry their own heading, and cut tables that repeat what the prose already shows. Show the actual code, data layout, or diagram rather than a paragraph describing it.
+Make one argument. Merge sections that cannot carry their own heading. Cut a table that repeats what the prose already shows, and cut prose that restates an adjacent table or diagram. Let the table carry the exact breakdown and keep the prose to the takeaway instead of piling four to six figures into one paragraph (`26.9 s, 25.8 s, 0.5 s, ~27,800, 284`). Show the actual code, data layout, or diagram rather than a paragraph describing it.
 
 ### Teaser summaries before the body
 
@@ -23,3 +23,5 @@ Put real limitations where they bite. Name a competitor only where the compariso
 ## Formatting
 
 Rewrite bold-label bullet walls (`- **Bold label.** Explanation.`) as plain prose or unlabeled bullets, especially under `Limitations` and `What's next`. Use a list only for a real set or sequence, and a table only when the reader compares repeated fields across rows.
+
+In a benchmark or comparison table, mark the baseline `1×` and put the speedup inline in the faster columns (`3.1 s (4.2×)`). The gap then reads at a glance, with no sentence needed to restate it.

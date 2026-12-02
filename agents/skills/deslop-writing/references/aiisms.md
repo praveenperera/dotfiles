@@ -240,6 +240,7 @@ Question formatting that arrives without a content need:
 - bullets with a bold label, colon or period, and uniform explanation (`- **Bold label.** Explanation.`)
 - emoji decorating headings or bullets
 - tiny tables that prose could express more clearly
+- a repository, org, or URL spelled out in parentheses right after a link that already points to it (``[cuda-oxide][3] (`NVIDIA/cuda-rust`)``)
 - thematic breaks before every heading
 
 Keep lists for real sets, steps, comparisons, or scan-heavy operational material. Keep tables when readers must compare repeated fields.
@@ -294,7 +295,7 @@ Preserve the writer rather than manufacturing a generic idea of a human:
 
 After a rewrite, compare the source and result for changes to names, numbers, dates, chronology, quotation, causality, negation, uncertainty, confidence, actors, motives, permissions, obligations, intended consequences, and requested actions. Do not turn vague praise into a new directive or plausible-sounding fact. A cleaner sentence that changes any of these has failed.
 
-This test covers what you keep, not what you cut. When the user asks to tighten or retarget a piece, dropping secondary numbers, micro-benchmarks, and audit trails is often required; altering a kept number or inventing a replacement is never allowed.
+This test covers what you keep, not what you cut. When the user asks to tighten or retarget a piece, dropping secondary numbers, micro-benchmarks, and audit trails is often required; altering a kept number or inventing a replacement is never allowed. A clearly marked approximation (`around 26 seconds`, `~40 s`) is not an alteration when the exact figure stays in an adjacent table, diagram, or linked doc; an unmarked rounded figure is.
 
 ## Final checks
 
