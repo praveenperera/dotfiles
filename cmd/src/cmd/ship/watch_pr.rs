@@ -126,11 +126,22 @@ impl PrSource for GithubPr {
 enum CiState {
     /// No check or run exists yet
     Empty,
-    /// Everything listed ended, but Actions has not registered a pull request
-    /// run yet; names of what did not pass
-    AwaitingActions(Vec<String>),
-    /// Names of the checks and runs still going
-    Pending(BTreeSet<String>),
+    /// The repo has workflow files, everything listed ended, and Actions has not
+    /// registered a pull request run yet
+    AwaitingActions {
+        /// Names of what did not pass
+        failed: Vec<String>,
+        /// Whether another Actions run, such as a push run, is on the commit
+        other_runs: bool,
+    },
+    /// Something is still going
+    Pending {
+        /// Names of the checks and runs still going
+        names: BTreeSet<String>,
+        /// Whether the repo has workflow files and no pull request run is on the
+        /// commit yet, so the grace period for one keeps running
+        awaiting_actions: bool,
+    },
     /// Everything ended; names of what did not pass
     Finished(Vec<String>),
 }
@@ -209,13 +220,15 @@ impl Observation {
 
     /// Drop the runs, and their checks, that belong to another PR with the same
     /// head commit, such as one opened from the same branch against another base.
-    /// A fork's PR runs list no PRs, so they stay
+    /// A fork's PR runs list no PRs, so they stay, and so do push runs, which can
+    /// list PRs of other repositories and are this commit's CI whatever they list
     pub(super) fn for_pr(mut self, number: u64) -> Self {
         let foreign = self
             .runs
             .iter()
             .filter(|run| {
-                !run.pull_requests.is_empty()
+                run.is_pr_event()
+                    && !run.pull_requests.is_empty()
                     && !run.pull_requests.iter().any(|pr| pr.number == number)
             })
             .map(|run| run.id)
@@ -246,8 +259,12 @@ impl Observation {
     fn assess(&self, expects_actions: bool) -> CiState {
         let current = self.current();
         let pending = current.pending();
+        let pr_runs = current.runs.iter().any(|run| run.is_pr_event());
         if !pending.is_empty() {
-            return CiState::Pending(pending);
+            return CiState::Pending {
+                names: pending,
+                awaiting_actions: expects_actions && !pr_runs,
+            };
         }
 
         if current.checks.is_empty() && current.runs.is_empty() {
@@ -271,8 +288,11 @@ impl Observation {
         // runs, longer than the settle window. A push or dispatch run on the same
         // commit, such as one from before the PR opened, does not show the PR's
         // workflows have registered
-        if expects_actions && !current.runs.iter().any(|run| run.is_pr_event()) {
-            return CiState::AwaitingActions(failed);
+        if expects_actions && !pr_runs {
+            return CiState::AwaitingActions {
+                failed,
+                other_runs: !current.runs.is_empty(),
+            };
         }
 
         CiState::Finished(failed)
@@ -304,9 +324,16 @@ fn split_runs(runs: &[WorkflowRun]) -> (Vec<&WorkflowRun>, HashSet<u64>) {
     (current, superseded)
 }
 
+/// How a wait for CI ended. `Passed` comes only from CI that ran: on a repo
+/// with workflow files, from a poll that saw an Actions run on the commit
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum CiResult {
+    /// The repo has no workflow files and nothing reported on the commit
     NoChecks,
+    /// The repo has workflow files but no Actions run for this PR started on the
+    /// commit within the grace period; names of other apps' checks that did not
+    /// pass
+    NoActionsRun(Vec<String>),
     Passed,
     Failed(Vec<String>),
 }
@@ -321,16 +348,36 @@ impl CiResult {
     }
 
     fn passed(&self) -> bool {
-        !matches!(self, Self::Failed(_))
+        match self {
+            Self::NoChecks | Self::Passed => true,
+            // a missing run proves nothing about the commit, such as a workflow
+            // that failed to trigger, so it must not read as a pass
+            Self::NoActionsRun(_) | Self::Failed(_) => false,
+        }
     }
 
     fn describe(&self) -> String {
         match self {
             Self::NoChecks => "no CI checks".to_string(),
+            Self::NoActionsRun(failed) if failed.is_empty() => {
+                "no CI run (the repo has workflows but none ran on this commit)".to_string()
+            }
+            Self::NoActionsRun(failed) => format!(
+                "no CI run (the repo has workflows but none ran on this commit); failed ({})",
+                failed.join(", ")
+            ),
             Self::Passed => "CI passed".to_string(),
             Self::Failed(names) => format!("CI failed ({})", names.join(", ")),
         }
     }
+}
+
+/// Whether a wait for CI still owes the head its grace period for runs to register
+#[derive(Debug, Clone, Copy)]
+enum Grace {
+    Fresh,
+    /// An earlier wait on the same head ended, so its runs had their time
+    Spent,
 }
 
 struct GreptileWait {
@@ -359,7 +406,7 @@ struct PrWatch<S> {
 
 impl<S: PrSource> PrWatch<S> {
     async fn run(&self, greptile: bool) -> Report {
-        let ci = match self.wait_for_ci().await {
+        let ci = match self.wait_for_ci(Grace::Fresh).await {
             Ok(ci) => ci,
             Err(stop) => return self.stopped(stop),
         };
@@ -377,7 +424,8 @@ impl<S: PrSource> PrWatch<S> {
         // wait that slept reads CI again rather than reusing the old verdict
         let ci = match review.waited {
             false => ci,
-            true => match self.wait_for_ci().await {
+            // the first read already waited out the grace period for this head
+            true => match self.wait_for_ci(Grace::Spent).await {
                 Ok(ci) => ci,
                 Err(stop) => return self.stopped(stop),
             },
@@ -407,13 +455,16 @@ impl<S: PrSource> PrWatch<S> {
         }
     }
 
-    async fn wait_for_ci(&self) -> Result<CiResult, Stop> {
+    async fn wait_for_ci(&self, grace: Grace) -> Result<CiResult, Stop> {
         let mut errors = Retry::new();
         // consecutive finished polls with PR runs, and without them; kept apart so
         // a PR run first seen completed still gets its own settle window
         let mut settled = 0;
         let mut settled_awaiting = 0;
-        let mut empty = 0;
+        let mut empty = match grace {
+            Grace::Fresh => 0,
+            Grace::Spent => self.timing.empty_polls,
+        };
         let mut last_pending = BTreeSet::new();
 
         loop {
@@ -432,10 +483,19 @@ impl<S: PrSource> PrWatch<S> {
             }
 
             match observation.for_pr(self.number).assess(self.expects_actions) {
-                CiState::Pending(pending) => {
+                // a push run still going, as on a repo whose CI runs on branch
+                // pushes, shows no pull request run has registered, so the grace
+                // period runs on rather than starting again once it ends
+                CiState::Pending {
+                    names: pending,
+                    awaiting_actions,
+                } => {
                     settled = 0;
                     settled_awaiting = 0;
-                    empty = 0;
+                    empty = match awaiting_actions {
+                        true => empty + 1,
+                        false => 0,
+                    };
                     if pending != last_pending {
                         eprintln!("waiting on {}", join(&pending));
                         last_pending = pending;
@@ -447,21 +507,29 @@ impl<S: PrSource> PrWatch<S> {
                     settled_awaiting = 0;
                     empty += 1;
                     if empty >= self.timing.empty_polls {
-                        return Ok(CiResult::NoChecks);
+                        return Ok(match self.expects_actions {
+                            true => CiResult::NoActionsRun(Vec::new()),
+                            false => CiResult::NoChecks,
+                        });
                     }
                 }
 
-                // a workflow can skip a commit, such as on a paths filter, so after
-                // the grace period what is listed decides CI, once it has also
-                // stayed finished for the settle window
-                CiState::AwaitingActions(failed) => {
+                // after the grace period, a repo whose CI runs on branch pushes
+                // rather than pull requests has its push runs decide, and a commit no
+                // workflow ran on has no CI result, even when other apps' checks such
+                // as CodeRabbit's passed, once what is listed has also stayed finished
+                // for the settle window
+                CiState::AwaitingActions { failed, other_runs } => {
                     settled = 0;
                     settled_awaiting += 1;
                     empty += 1;
                     if empty >= self.timing.empty_polls
                         && settled_awaiting >= self.timing.settle_polls
                     {
-                        return Ok(CiResult::finished(failed));
+                        return Ok(match other_runs {
+                            true => CiResult::finished(failed),
+                            false => CiResult::NoActionsRun(failed),
+                        });
                     }
                 }
 
@@ -553,12 +621,15 @@ mod tests {
     use eyre::{eyre, Result};
     use reqwest::StatusCode;
 
-    use super::{Observation, PrSource, PrWatch, Timing};
-    use crate::cmd::ship::Report;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::{GithubPr, Observation, PrSource, PrWatch, Timing};
+    use crate::cmd::ship::{Repo, Report};
     use crate::github::ci::{
         Check, CheckState, GreptileReview, RunConclusion, RunPullRequest, RunStatus, WorkflowRun,
     };
-    use crate::github::ApiStatusError;
+    use crate::github::{ApiStatusError, Github};
 
     const SHA: &str = "1f975f05498f59a5cd76ab1a706e5a526702a0a2";
     const URL: &str = "https://github.com/o/r/pull/978";
@@ -572,6 +643,8 @@ mod tests {
 
     /// Replays scripted polls in order and repeats the last one once they run out
     struct Script {
+        /// How many polls were answered
+        observed: std::cell::Cell<usize>,
         polls: RefCell<VecDeque<Result<Observation>>>,
         last: RefCell<Option<Observation>>,
         greptile: RefCell<VecDeque<GreptileReview>>,
@@ -580,6 +653,7 @@ mod tests {
     impl Script {
         fn new(polls: Vec<Result<Observation>>) -> Self {
             Self {
+                observed: std::cell::Cell::new(0),
                 polls: RefCell::new(polls.into()),
                 last: RefCell::new(None),
                 greptile: RefCell::new(VecDeque::new()),
@@ -594,6 +668,7 @@ mod tests {
 
     impl PrSource for Script {
         async fn observe(&self, _sha: &str) -> Result<Observation> {
+            self.observed.set(self.observed.get() + 1);
             let Some(poll) = self.polls.borrow_mut().pop_front() else {
                 return self
                     .last
@@ -910,8 +985,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn other_apps_checks_decide_ci_when_no_run_starts() {
-        // every workflow skipped this commit, so only CodeRabbit ever reports
+    async fn other_apps_checks_do_not_pass_ci_when_no_run_starts() {
+        // no workflow ran on this commit, so only CodeRabbit ever reports
         let passed = Script::new(vec![poll(
             vec![status("CodeRabbit", CheckState::Passed)],
             vec![],
@@ -923,12 +998,218 @@ mod tests {
 
         assert_eq!(
             watch(passed, false).await,
+            Report::new(
+                format!("PR #978 (1f975f0): no CI run (the repo has workflows but none ran on this commit) {URL}"),
+                false
+            )
+        );
+        assert_eq!(
+            watch(failed, false).await,
+            Report::new(
+                format!("PR #978 (1f975f0): no CI run (the repo has workflows but none ran on this commit); failed (CodeRabbit) {URL}"),
+                false
+            )
+        );
+    }
+
+    #[tokio::test]
+    async fn push_runs_decide_ci_where_no_pull_request_run_starts() {
+        // the repo's CI runs on branch pushes, so no pull request run ever appears
+        let push = |conclusion| {
+            let mut run = run(1, "CI", RunStatus::Completed, Some(conclusion));
+            run.event = "push".into();
+            run.pull_requests = vec![];
+            run
+        };
+        let passed = Script::new(vec![poll(
+            vec![
+                status("CodeRabbit", CheckState::Passed),
+                check("clippy", CheckState::Passed, 1),
+            ],
+            vec![push(RunConclusion::Success)],
+        )]);
+        let failed = Script::new(vec![poll(
+            vec![
+                status("CodeRabbit", CheckState::Passed),
+                check("clippy", CheckState::Failed, 1),
+            ],
+            vec![push(RunConclusion::Failure)],
+        )]);
+
+        assert_eq!(
+            watch(passed, false).await,
             Report::new(format!("PR #978 (1f975f0): CI passed {URL}"), true)
         );
         assert_eq!(
             watch(failed, false).await,
             Report::new(
-                format!("PR #978 (1f975f0): CI failed (CodeRabbit) {URL}"),
+                format!("PR #978 (1f975f0): CI failed (clippy) {URL}"),
+                false
+            )
+        );
+    }
+
+    #[tokio::test]
+    async fn a_long_push_run_uses_up_the_grace_period() {
+        // a push run longer than the grace period, then the settle window once it ends
+        let mut going = run(1, "CI", RunStatus::InProgress, None);
+        going.event = "push".into();
+        going.pull_requests = vec![];
+        let mut finished = going.clone();
+        finished.status = RunStatus::Completed;
+        finished.conclusion = Some(RunConclusion::Success);
+        let mut polls = (0..6)
+            .map(|_| poll(vec![], vec![going.clone()]))
+            .collect::<Vec<_>>();
+        polls.push(poll(vec![], vec![finished]));
+        let script = Script::new(polls);
+        let watch = PrWatch {
+            source: script,
+            number: 978,
+            url: URL.into(),
+            sha: SHA.into(),
+            expects_actions: true,
+            timing: FAST,
+        };
+
+        let report = watch.run(false).await;
+
+        assert_eq!(
+            report,
+            Report::new(format!("PR #978 (1f975f0): CI passed {URL}"), true)
+        );
+        assert_eq!(watch.source.observed.get(), 6 + FAST.settle_polls as usize);
+    }
+
+    #[tokio::test]
+    async fn a_push_run_listing_other_prs_still_decides_ci() {
+        // GitHub can list PRs of other repositories on a push run
+        let mut push = done(1, "CI");
+        push.event = "push".into();
+        push.pull_requests = vec![RunPullRequest { number: 12 }];
+        let script = Script::new(vec![poll(
+            vec![check("clippy", CheckState::Passed, 1)],
+            vec![push],
+        )]);
+
+        assert_eq!(
+            watch(script, false).await,
+            Report::new(format!("PR #978 (1f975f0): CI passed {URL}"), true)
+        );
+    }
+
+    #[tokio::test]
+    async fn reading_ci_again_after_greptile_does_not_wait_out_the_grace_again() {
+        // push-only CI ends after the grace period and settle window, Greptile
+        // scores on its second poll, and CI is read again once settled
+        let mut push = done(1, "CI");
+        push.event = "push".into();
+        push.pull_requests = vec![];
+        let script = Script::new(vec![poll(
+            vec![check("clippy", CheckState::Passed, 1)],
+            vec![push],
+        )])
+        .with_greptile(vec![
+            GreptileReview {
+                head_sha: SHA.into(),
+                score: None,
+            },
+            GreptileReview {
+                head_sha: SHA.into(),
+                score: Some(5),
+            },
+        ]);
+        let watch = PrWatch {
+            source: script,
+            number: 978,
+            url: URL.into(),
+            sha: SHA.into(),
+            expects_actions: true,
+            timing: FAST,
+        };
+
+        let report = watch.run(true).await;
+
+        assert_eq!(
+            report,
+            Report::new(
+                format!("PR #978 (1f975f0): CI passed; Greptile 5/5 {URL}"),
+                true
+            )
+        );
+        let first = FAST.empty_polls.max(FAST.settle_polls) as usize;
+        assert_eq!(
+            watch.source.observed.get(),
+            first + FAST.settle_polls as usize
+        );
+    }
+
+    #[tokio::test]
+    async fn neutral_coderabbit_alone_is_not_a_pass_on_recorded_github_state() {
+        // avencera/cloudlease PR #1 at e5f434f as GitHub reported it on
+        // 2026-12-01: the CI workflow exists but never ran, and CodeRabbit's
+        // neutral check run is the only context in the rollup
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/graphql"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_string(include_str!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/tests/fixtures/ship/cloudlease-pr1-checks.json"
+                ))),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/repos/avencera/cloudlease/actions/runs"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_string(include_str!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/tests/fixtures/ship/cloudlease-pr1-runs.json"
+                ))),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/repos/avencera/cloudlease/actions/workflows"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_string(include_str!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/tests/fixtures/ship/cloudlease-workflows.json"
+                ))),
+            )
+            .mount(&server)
+            .await;
+        let github = Github::with_base_url(server.uri(), Some("token".into())).unwrap();
+        let expects_actions = github
+            .fetch_has_workflow_files("avencera", "cloudlease")
+            .await
+            .unwrap();
+        let sha = "e5f434ffd62c0da0e63ba4907b0b91ddd3963e3b";
+        let url = "https://github.com/avencera/cloudlease/pull/1";
+
+        let report = PrWatch {
+            source: GithubPr {
+                github,
+                repo: Repo {
+                    owner: "avencera".into(),
+                    name: "cloudlease".into(),
+                },
+                number: 1,
+            },
+            number: 1,
+            url: url.into(),
+            sha: sha.into(),
+            expects_actions,
+            timing: FAST,
+        }
+        .run(false)
+        .await;
+
+        assert_eq!(
+            report,
+            Report::new(
+                format!("PR #1 (e5f434f): no CI run (the repo has workflows but none ran on this commit) {url}"),
                 false
             )
         );
@@ -1036,11 +1317,34 @@ mod tests {
 
     #[tokio::test]
     async fn no_checks_after_the_grace_period() {
-        let report = watch(Script::new(vec![poll(vec![], vec![])]), false).await;
+        // a repo without workflow files has nothing to wait for
+        let report = PrWatch {
+            source: Script::new(vec![poll(vec![], vec![])]),
+            number: 978,
+            url: URL.into(),
+            sha: SHA.into(),
+            expects_actions: false,
+            timing: FAST,
+        }
+        .run(false)
+        .await;
 
         assert_eq!(
             report,
             Report::new(format!("PR #978 (1f975f0): no CI checks {URL}"), true)
+        );
+    }
+
+    #[tokio::test]
+    async fn nothing_at_all_on_a_repo_with_workflows_is_no_ci_run() {
+        let report = watch(Script::new(vec![poll(vec![], vec![])]), false).await;
+
+        assert_eq!(
+            report,
+            Report::new(
+                format!("PR #978 (1f975f0): no CI run (the repo has workflows but none ran on this commit) {URL}"),
+                false
+            )
         );
     }
 
