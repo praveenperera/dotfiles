@@ -1,10 +1,11 @@
-//! Antigravity's Gemini limits, read through the agy CLI's `/usage` and stored in chat.quota
+//! Antigravity's Gemini limits, read through the agy CLI's `usage` command and stored in
+//! chat.quota
 //!
 //! agy talks to Google directly rather than through the CLI proxy, so the proxy never sees these
 //! limits. Google supports reading them only through the CLI, so this runs the agy binary T3 Code
-//! installed as `antigravity -p /usage --output-format json`, signed in as T3's Antigravity
+//! installed as `antigravity usage --json` (agy 1.5.22 or later), signed in as T3's Antigravity
 //! provider is, and stores the command's structured reply whole as the proxy does for Claude and
-//! Codex. `/usage` is a slash command, so it makes no model call
+//! Codex. `usage` makes no model call
 
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
@@ -26,10 +27,6 @@ const T3_TOKEN: &str = "antigravity-acp/antigravity-oauth-token";
 
 /// Where the agy CLI looks for its login under its home
 const CLI_TOKEN: &str = ".gemini/antigravity-cli/antigravity-oauth-token";
-
-/// How long one `/usage` may take; the CLI waits this long for a browser sign-in when the login
-/// is gone, so it also bounds that
-const PRINT_TIMEOUT: &str = "60s";
 
 /// The Google account T3's Antigravity provider is signed in with
 #[derive(Clone)]
@@ -68,7 +65,7 @@ impl Login {
     }
 }
 
-/// One bucket of a `/usage` reply, such as gemini-weekly
+/// One bucket of a `usage` reply, such as gemini-weekly
 #[derive(Deserialize)]
 pub struct Bucket {
     pub id: String,
@@ -84,7 +81,7 @@ struct Group {
     buckets: Vec<Bucket>,
 }
 
-/// What `/usage` reported, in the shape of the command's `data`
+/// What `usage` reported, in the shape of the command's `data`
 #[derive(Deserialize)]
 pub struct Usage {
     groups: Vec<Group>,
@@ -93,9 +90,9 @@ pub struct Usage {
 impl Usage {
     pub(super) fn parse(data: &Value) -> Result<Self> {
         let usage: Self = serde_json::from_value(data.clone())
-            .wrap_err("reading the buckets of agy's /usage reply")?;
+            .wrap_err("reading the buckets of agy's usage reply")?;
         if usage.buckets().next().is_none() {
-            bail!("agy's /usage named no buckets");
+            bail!("agy usage named no buckets");
         }
         Ok(usage)
     }
@@ -105,17 +102,17 @@ impl Usage {
     }
 }
 
-/// The CLI's print-mode JSON, as far as this reads it
+/// The CLI's JSON output, as far as this reads it
 #[derive(Deserialize)]
-struct PrintOutput {
+struct JsonOutput {
     status: String,
     #[serde(default)]
     error: String,
-    command: Option<SlashCommand>,
+    command: Option<CommandReply>,
 }
 
 #[derive(Deserialize)]
-struct SlashCommand {
+struct CommandReply {
     name: String,
     data: Value,
 }
@@ -131,7 +128,7 @@ pub fn poll(home: &Path, login: &Login, clickhouse: &ClickHouse) -> Result<Usage
     Ok(usage)
 }
 
-/// Runs `/usage` in a home of its own, so the CLI's settings, logs and conversations stay apart
+/// Runs `usage` in a home of its own, so the CLI's settings, logs and conversations stay apart
 /// from T3's and from a CLI signed in by hand, and returns the command's `data`
 fn run_usage(home: &Path, login: &Login) -> Result<Value> {
     let binary = cli_binary(home)?;
@@ -139,11 +136,11 @@ fn run_usage(home: &Path, login: &Login) -> Result<Value> {
     seed_login(login, &cli_home)?;
 
     let output = Command::new(&binary)
-        .args(["-p", "/usage", "--output-format", "json"])
-        .args(["--print-timeout", PRINT_TIMEOUT])
+        .args(["usage", "--json"])
         .env("HOME", &cli_home)
         .current_dir(&cli_home)
-        // a missing login makes the CLI ask for a code on stdin; closed, it gives up at once
+        // `usage` fails at once without a login rather than waiting for a sign-in, and a closed
+        // stdin keeps any prompt from waiting on input
         .stdin(Stdio::null())
         .output()
         .wrap_err_with(|| format!("running {}", binary.display()))?;
@@ -152,29 +149,28 @@ fn run_usage(home: &Path, login: &Login) -> Result<Value> {
     usage_data(&stdout).wrap_err_with(|| {
         let stderr = String::from_utf8_lossy(&output.stderr);
         format!(
-            "agy /usage exited {}: {}",
+            "agy usage exited {}: {}",
             output.status,
             head(stderr.trim())
         )
     })
 }
 
-/// The `data` of the usage command in the CLI's print-mode output
+/// The `data` of the usage command in the CLI's JSON output
 pub(super) fn usage_data(stdout: &str) -> Result<Value> {
-    // the JSON is the last line; a sign-in prompt can come before it
+    // the JSON is the last line; take it alone in case the CLI prints a notice before it
     let json = stdout.lines().rev().find(|line| line.starts_with('{'));
     let Some(json) = json else {
-        bail!("agy /usage printed no JSON");
+        bail!("agy usage printed no JSON");
     };
 
-    let printed: PrintOutput =
-        serde_json::from_str(json).wrap_err("reading agy's print-mode JSON")?;
+    let printed: JsonOutput = serde_json::from_str(json).wrap_err("reading agy's JSON output")?;
     if printed.status != "SUCCESS" {
-        bail!("agy /usage answered {}: {}", printed.status, printed.error);
+        bail!("agy usage answered {}: {}", printed.status, printed.error);
     }
     match printed.command {
         Some(command) if command.name == "usage" => Ok(command.data),
-        _ => bail!("agy's reply to /usage carried no usage command"),
+        _ => bail!("agy's reply to usage carried no usage command"),
     }
 }
 

@@ -4,7 +4,7 @@
 //! little; a write to a conversation database is what marks agy busy. While it is busy, changed
 //! conversations upload every 2 minutes and the limits are read every 2 minutes, and it stays busy
 //! for 10 minutes after the last write, so the last poll comes after the session's use has
-//! landed. Each read runs the agy CLI's `/usage`. While idle nothing reaches Google: every 15
+//! landed. Each read runs `agy usage`. While idle nothing reaches Google: every 15
 //! minutes the watcher records a heartbeat instead, but only when the account's newest stored
 //! call is older than its newest good poll, so a heartbeat always means that poll still holds.
 //! When calls came after it, as when a session's last poll failed or the watcher restarted

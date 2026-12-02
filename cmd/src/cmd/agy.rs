@@ -55,7 +55,7 @@ pub enum AgyCmd {
 
     /// Read the Gemini limits of T3's Antigravity login once into chat.quota
     ///
-    /// Runs the agy CLI's `/usage` as T3's login, and stores its structured reply whole with
+    /// Runs the agy CLI's `usage` command as T3's login, and stores its structured reply whole with
     /// provider gemini, as the CLI proxy stores Claude's and Codex's
     #[command(visible_alias = "q")]
     Quota(QuotaArgs),
