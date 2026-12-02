@@ -18,7 +18,7 @@ For drafts and rewrites, also read [references/add-soul.md](references/add-soul.
 Infer the mode from the request. Ask only when the requested output would materially differ.
 
 - **Draft**: create prose from facts, notes, or an outline
-- **Rewrite**: revise supplied prose while preserving its claims and recognizable voice
+- **Rewrite**: revise supplied prose while preserving its claims and recognizable voice. A **copyedit** keeps every detail; a **cut** (tighten, condense, or adapt for a blog or general audience) drops secondary detail on purpose. Treat requests to shorten, tighten, or retarget as a cut.
 - **Audit**: identify formulaic patterns without rewriting the whole piece
 
 ## Establish the brief
@@ -29,7 +29,9 @@ When source material is incomplete, do not fill gaps with generic claims. Ask fo
 
 ## Preserve invariants
 
-Before rewriting, record the details that must survive:
+Separate accuracy from retention.
+
+Accuracy is absolute. Never alter, distort, or fabricate anything you keep:
 
 - names, numbers, dates, chronology, quotations, technical terms, and instructions
 - claims, causal relationships, uncertainty, modality, and negation
@@ -37,17 +39,21 @@ Before rewriting, record the details that must survive:
 - stance, humor, dialect, contractions, cultural markers, and intentional repetition
 - required headings, calls to action, citations, and channel constraints
 
+Retention depends on the mode. A copyedit keeps every detail. A cut keeps the headline claims, the evidence behind them, and what the reader needs to act, and drops secondary numbers, micro-benchmarks, intermediate bug counts, and verification receipts entirely, pointing to a linked doc or table when one exists. Dropping a detail is allowed; rounding, merging, or paraphrasing it into something the source does not say is not.
+
 Do not normalize regional English toward American English. Do not add slang, typos, fragments, anecdotes, emotion, or personal experience merely to simulate humanity. A deliberate fragment can stay or be added when the add-soul guide supports it and the speaker and channel permit it. Do not replace empty rhetoric with a new fact, instruction, motive, or consequence; delete it when the source provides no concrete meaning to preserve. Never promise human authorship or detector evasion.
 
 ## Edit from meaning
 
-1. Identify the load-bearing claims and concrete evidence.
-2. Draft or reconstruct the passage from those claims instead of swapping synonyms sentence by sentence.
-3. Remove core formulas from the catalog unless quoting or discussing them.
-4. Change contextual signals only when they are repeated, imprecise, ornamental, or wrong for the voice and format.
-5. Prefer exact nouns, simple verbs, named sources, and concrete consequences.
-6. Let syntax, sentence length, and formatting follow the thought. Do not manufacture randomness.
-7. Compare the result with the invariants and run the catalog's final checks.
+1. Identify the main claims and concrete evidence.
+2. Fix the structure before the sentences: merge thin sections, cut redundant tables and recaps, and match the target length and detail level. Paragraph-by-paragraph rewrites inside an AI outline still read like an AI outline.
+3. When cutting technical writing, cut redundant tables, secondary numbers, and prose summaries first. Keep code snippets, data layouts, and diagrams that show the actual artifact; never replace them with a paragraph describing them.
+4. Draft or reconstruct the passage from those claims instead of swapping synonyms sentence by sentence.
+5. Remove core formulas from the catalog unless quoting or discussing them.
+6. Change contextual signals only when they are repeated, imprecise, ornamental, or wrong for the voice and format.
+7. Prefer exact nouns, simple verbs, named sources, and concrete consequences.
+8. Let syntax, sentence length, and formatting follow the thought. Do not manufacture randomness.
+9. Compare the result with the invariants and run the catalog's final checks.
 
 ## Return the requested artifact
 
