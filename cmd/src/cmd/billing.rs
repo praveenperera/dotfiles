@@ -13,6 +13,10 @@ use serde::Serialize;
 
 use crate::runtime;
 
+mod cloudlease;
+
+use cloudlease::{CloudleaseOutcome, CloudleaseProvider, JsonCloudleaseOutcome};
+
 /// Arguments for the combined billing command
 #[derive(Debug, Clone, Args)]
 #[command(args_conflicts_with_subcommands = true)]
@@ -182,6 +186,15 @@ enum BillingProvider {
 }
 
 impl BillingProvider {
+    /// The provider's cloudlease machines, for providers cloudlease creates them on
+    fn cloudlease(self) -> Option<CloudleaseProvider> {
+        match self {
+            Self::Aws => Some(CloudleaseProvider::Aws),
+            Self::DigitalOcean => Some(CloudleaseProvider::DigitalOcean),
+            Self::Cloudflare | Self::Modal => None,
+        }
+    }
+
     fn label(self) -> &'static str {
         match self {
             Self::Aws => "AWS",
@@ -339,6 +352,8 @@ enum GrandTotal {
 struct BillingOverview {
     providers: Vec<(BillingProvider, ProviderOutcome)>,
     grand_total: GrandTotal,
+    /// cloudlease's live spend, shown beside billed cost and never in the grand total
+    cloudlease: Option<CloudleaseOutcome>,
 }
 
 impl BillingOverview {
@@ -352,7 +367,14 @@ impl BillingOverview {
         Ok(Self {
             providers,
             grand_total,
+            cloudlease: None,
         })
+    }
+
+    /// Adds cloudlease's live spend; its failure does not make the report incomplete
+    fn with_cloudlease(mut self, cloudlease: CloudleaseOutcome) -> Self {
+        self.cloudlease = Some(cloudlease);
+        self
     }
 
     fn providers(&self) -> impl Iterator<Item = (BillingProvider, &ProviderOutcome)> {
@@ -418,6 +440,9 @@ struct JsonBillingOverview {
     complete: bool,
     grand_total: Option<JsonMoney>,
     providers: Vec<JsonProviderOutcome>,
+    /// Present when the overview read cloudlease; not part of the grand total
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cloudlease: Option<JsonCloudleaseOutcome>,
 }
 
 #[derive(Debug, Serialize)]
@@ -490,6 +515,7 @@ impl From<&BillingOverview> for JsonBillingOverview {
             complete: overview.is_complete(),
             grand_total,
             providers,
+            cloudlease: overview.cloudlease.as_ref().map(CloudleaseOutcome::json),
         }
     }
 }
@@ -540,18 +566,20 @@ async fn run_async(flags: Billing) -> Result<()> {
 }
 
 async fn run_overview(output: BillingOutput) -> Result<()> {
-    let (aws, cloudflare, digitalocean, modal) = tokio::join!(
+    let (aws, cloudflare, digitalocean, modal, cloudlease) = tokio::join!(
         crate::cmd::aws::billing_summary(),
         crate::cmd::cloudflare::billing_summary(),
         crate::cmd::digitalocean::billing_summary(),
         crate::cmd::modal::billing_summary(),
+        cloudlease::load(chrono::Utc::now()),
     );
     let overview = BillingOverview::new(vec![
         (BillingProvider::Aws, aws),
         (BillingProvider::Cloudflare, cloudflare),
         (BillingProvider::DigitalOcean, digitalocean),
         (BillingProvider::Modal, modal),
-    ])?;
+    ])?
+    .with_cloudlease(cloudlease);
     let rendered = match output {
         BillingOutput::Human => render_overview(&overview)?,
         BillingOutput::Json => render_json_overview(&overview)?,
@@ -616,6 +644,39 @@ fn render_overview(overview: &BillingOverview) -> Result<String> {
                 }
             }
         }
+
+        if let (Some(CloudleaseOutcome::Ok(report)), Some(machines)) =
+            (&overview.cloudlease, provider.cloudlease())
+        {
+            writeln!(
+                output,
+                "  Cloudlease this month (live): {}",
+                report.spend(machines).summary_line()
+            )?;
+        }
+    }
+
+    // providers with no billed section, and a failed read, still get a line
+    match &overview.cloudlease {
+        Some(CloudleaseOutcome::Ok(report)) => {
+            let mut unbilled = report.unbilled().peekable();
+            if unbilled.peek().is_some() {
+                writeln!(output, "\nCloudlease (live, not in grand total)")?;
+            }
+            for spend in unbilled {
+                writeln!(
+                    output,
+                    "  {} this month: {}",
+                    spend.label(),
+                    spend.summary_line()
+                )?;
+            }
+        }
+        Some(CloudleaseOutcome::Error(error)) => {
+            writeln!(output, "\nCloudlease (live, not in grand total)")?;
+            writeln!(output, "  Error: {error}")?;
+        }
+        None => {}
     }
 
     match &overview.grand_total {
@@ -859,6 +920,92 @@ mod tests {
         );
         assert_eq!(json["providers"][2]["live"]["status"], "error");
         assert!(json["providers"][1].get("live").is_none());
+    }
+
+    #[tokio::test]
+    async fn overview_shows_cloudlease_spend_beside_billed_cost_without_totalling_it() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/spend"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "providers": [
+                    {"provider": "aws", "accrued_usd": "6.420000", "per_hour_usd": "3.210000",
+                     "runs": 3, "unanswered": 0, "complete": true},
+                    {"provider": "latitude", "accrued_usd": "1.250000", "per_hour_usd": "1.250000",
+                     "runs": 1, "unanswered": 0, "complete": true}
+                ]
+            })))
+            .mount(&server)
+            .await;
+        let now = chrono::Utc::now();
+        let cloudlease =
+            super::cloudlease::load_from(Some(server.uri()), Some("operator".into()), now).await;
+        let overview = overview([
+            Ok(summary(None, Some(money("12.92", "USD")))),
+            Ok(summary(None, None)),
+            Err(eyre!("DigitalOcean request failed")),
+            Ok(summary(None, None)),
+        ])
+        .with_cloudlease(cloudlease);
+
+        let rendered = render_overview(&overview).unwrap();
+        assert!(rendered.contains(concat!(
+            "AWS\n  Period: unavailable\n  Total cost: $12.92 USD\n",
+            "  Cloudlease this month (live): $6.42 USD, $3.21 USD/hour now\n"
+        )));
+        // a failed billed report still shows cloudlease's figures
+        assert!(rendered.contains(concat!(
+            "DigitalOcean\n  Error: DigitalOcean request failed\n",
+            "  Cloudlease this month (live): $0.00 USD, $0.00 USD/hour now\n"
+        )));
+        assert!(rendered.contains(concat!(
+            "Cloudlease (live, not in grand total)\n",
+            "  Latitude.sh this month: $1.25 USD, $1.25 USD/hour now\n"
+        )));
+        assert!(!rendered.contains(
+            "Cloudflare\n  Period: unavailable\n  Total cost: no billable usage\n  Cloudlease"
+        ));
+
+        let json: serde_json::Value =
+            serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
+        assert_eq!(json["cloudlease"]["status"], "ok");
+        assert_eq!(json["cloudlease"]["complete"], true);
+        assert_eq!(json["cloudlease"]["providers"][0]["provider"], "aws");
+        assert_eq!(
+            json["cloudlease"]["providers"][0]["month_cost"]["value"],
+            serde_json::json!(6.42)
+        );
+        assert_eq!(json["cloudlease"]["providers"][1]["provider"], "latitude");
+    }
+
+    #[test]
+    fn a_failed_cloudlease_read_is_a_line_not_a_failed_report() {
+        let overview = overview([
+            Ok(summary(None, Some(money("1.10", "USD")))),
+            Ok(summary(None, None)),
+            Ok(summary(None, None)),
+            Ok(summary(None, None)),
+        ])
+        .with_cloudlease(super::CloudleaseOutcome::Error(
+            "set CMD_CLOUDLEASE_OPERATOR_TOKEN".to_string(),
+        ));
+
+        assert_eq!(overview.failure_count(), 0);
+        let rendered = render_overview(&overview).unwrap();
+        assert!(rendered.contains(concat!(
+            "Cloudlease (live, not in grand total)\n",
+            "  Error: set CMD_CLOUDLEASE_OPERATOR_TOKEN\n\n",
+            "Grand total: $1.10 USD\n"
+        )));
+        assert!(!rendered.contains("Cloudlease this month"));
+
+        let json: serde_json::Value =
+            serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
+        assert_eq!(json["complete"], true);
+        assert_eq!(json["cloudlease"]["status"], "error");
     }
 
     #[test]

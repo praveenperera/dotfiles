@@ -46,9 +46,10 @@ export CMD_CLOUDFLARE_BILLING_API_TOKEN="..."
 export CMD_CLOUDFLARE_REDIRECT_API_TOKEN="..."
 export AWS_LOCAL_AUTOMATION_ACCESS_KEY_ID="..."
 export AWS_LOCAL_AUTOMATION_SECRET_ACCESS_KEY="..."
+export CMD_CLOUDLEASE_OPERATOR_TOKEN="..."
 ```
 
-`cmd billing` uses the Cloudflare billing token and AWS credentials. `cmd cloudflare redirect` uses `CMD_CLOUDFLARE_REDIRECT_API_TOKEN`.
+`cmd billing` uses the Cloudflare billing token and AWS credentials. It also reads `CMD_CLOUDLEASE_OPERATOR_TOKEN`, the read-only operator token of the cloudlease machines Worker. It uses this token to show each provider's cloudlease spend for the current UTC month, including machines that already shut down, beside the billed cost. That figure is not added to the grand total. Without the token, the overview shows an error line in its Cloudlease section and the rest of the report still works. `CMD_CLOUDLEASE_URL` overrides the Worker URL, which defaults to `https://cloudlease-machines.avencera.workers.dev`. `cmd cloudflare redirect` uses `CMD_CLOUDFLARE_REDIRECT_API_TOKEN`.
 
 Cost Explorer lags actual AWS usage by hours, so `cmd billing` also scans every enabled region for running EC2 instances and prices each one from the current Spot price or the on-demand list price. That scan needs `ec2:DescribeRegions`, `ec2:DescribeInstances`, `ec2:DescribeSpotPriceHistory` and `pricing:GetProducts` on top of `ce:GetCostAndUsage`. Its costs leave out instances it cannot price, such as Windows, and say so. `cmd billing aws --no-live` skips the scan.
 
@@ -69,6 +70,7 @@ Do not put tokens on the command line because shell history can retain them. Do 
 - **AWS local automation:** Create or recover the access key for the same IAM identity. Save the key ID and secret access key in the two `AWS_LOCAL_AUTOMATION_*` variables. Restore the helper and `~/.aws/config` from a trusted backup.
 - **AWS `infraops-admin`:** Recreate the AWS CLI login session in `~/.aws/config`, then run `aws login --profile infraops-admin`. This profile does not use `~/.aws/credentials` in the current setup.
 - **Cloudflare redirects:** Create a token with the access that the redirect commands need. Save it as `CMD_CLOUDFLARE_REDIRECT_API_TOKEN`.
+- **cloudlease operator token:** Make a new token with `printf 'clo_%s' "$(openssl rand -hex 32)"`. Save it as `CMD_CLOUDLEASE_OPERATOR_TOKEN`. Then put its sha256 on the Worker from the Mac mini (`ssh main`), where the wrangler login is: `printf %s "$CMD_CLOUDLEASE_OPERATOR_TOKEN" | shasum -a 256 | cut -d' ' -f1 | tr -d '\n' | wrangler secret put OPERATOR_TOKEN_SHA256 --name cloudlease-machines`. The new hash replaces the old one, so the old token stops working.
 - **Modal:** Install the Modal CLI, then run `modal token new` to write a new `~/.modal.toml`. Billing reports need a Team or Enterprise workspace plan.
 
 Revoke old provider tokens if the old computer was lost or was not erased securely.
