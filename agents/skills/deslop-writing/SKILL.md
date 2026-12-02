@@ -11,14 +11,22 @@ Produce specific, direct prose without replacing the writer's voice with another
 
 Read [references/aiisms.md](references/aiisms.md) before drafting, rewriting, or auditing prose. Apply its tiered rules and final checks. Treat the catalog as editorial guidance, never as proof of authorship.
 
-For drafts and rewrites, also read [references/add-soul.md](references/add-soul.md) and apply it by default. Skip its voice changes only when the user explicitly asks for a faithful cleanup, the same level of formality, a neutral or impersonal style, or no added soul, personality, warmth, opinion, or informality. A supplied voice sample controls how to add soul; the guide does not permit invented beliefs, identity, emotions, or experience.
+Also read the guide for the type of writing. It sets how much detail to keep, the expected structure, and whether add-soul applies:
+
+- blog posts, READMEs, announcements, and other introductory writing: [references/blog-and-readme.md](references/blog-and-readme.md)
+- docs under `docs/`, reference pages, guides, runbooks, and reproduce notes: [references/docs.md](references/docs.md)
+- agent output such as replies to the user, reports, PR descriptions, and issue comments: [references/agent-output.md](references/agent-output.md)
+
+For other writing, such as email, fiction, or academic papers, use the catalog and the brief alone.
+
+For drafts and rewrites, also read [references/add-soul.md](references/add-soul.md) and apply it by default unless the type guide says to skip it. Skip its voice changes only when the user explicitly asks for a faithful cleanup, the same level of formality, a neutral or impersonal style, or no added soul, personality, warmth, opinion, or informality. A supplied voice sample controls how to add soul; the guide does not permit invented beliefs, identity, emotions, or experience.
 
 ## Choose the mode
 
 Infer the mode from the request. Ask only when the requested output would materially differ.
 
 - **Draft**: create prose from facts, notes, or an outline
-- **Rewrite**: revise supplied prose while preserving its claims and recognizable voice. A **copyedit** keeps every detail; a **cut** (tighten, condense, or adapt for a blog or general audience) drops secondary detail on purpose. Treat requests to shorten, tighten, or retarget as a cut.
+- **Rewrite**: revise supplied prose while preserving its claims and recognizable voice. A **copyedit** keeps every detail; a **cut** (tighten, condense, or adapt for a blog or general audience) drops secondary detail on purpose. Treat requests to shorten, tighten, or retarget as a cut, and follow the type guide's default otherwise.
 - **Audit**: identify formulaic patterns without rewriting the whole piece
 
 ## Establish the brief

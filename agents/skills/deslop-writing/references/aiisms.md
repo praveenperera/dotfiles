@@ -143,16 +143,6 @@ Watch for:
 
 Discuss limitations where they arise. End on the last useful fact, the actual decision, a supported implication, or a genuine open question.
 
-### Teaser summaries before the body
-
-Watch for numbered surprises or takeaways placed before the first section, such as `Two things surprised me. First, ... Second, ...` right above a table of contents. The post then says everything twice before section 1 starts. Open with the problem or result and let the body deliver the insight.
-
-### Academic ending template
-
-Blog posts drift into a paper's closing sequence: a `Limitations` wall of bold-label bullets, a `Related Work` section opening `Generating X isn't a new idea...`, a balanced incumbent-praise paragraph (`X is still the reference... Y is great for... Z takes a different route... Ours is for when...`), then a `What's next` roadmap of bold-label bullets.
-
-Put real limitations where they bite. Name a competitor only where the comparison changes the reader's choice, and say plainly when to use it instead. Give future work a sentence or two, or cut it.
-
 ### Lab-notebook provenance
 
 Technical docs drift into a lab log written for an auditor: each result carries how, when and where it was produced. Watch for:
@@ -165,7 +155,7 @@ Technical docs drift into a lab log written for an auditor: each result carries 
 - preemptive parenthetical caveats that hedge every benchmark with side conditions or alternate flags
 - debug-log precision: exact wrong counts from bugs fixed during development (`16,375,079 vs 16,959,159`)
 
-A blog post or README is not an audit log. Keep the headline evidence and push secondary tables and verification receipts to a linked doc. Write for the person using the thing. Give the result in plain words (`matches villa's maps within 2/255`), keep what the reader needs to act on (a flag, an env var, a requirement, a real limitation), and put the method once in the reproduce doc or the data file instead of on every number. Keep a version, date or commit only when the reader needs it to reproduce something.
+Only a reproduce doc is an audit log. Everywhere else, keep the headline evidence and push secondary tables and verification receipts to a linked doc. Write for the person using the thing. Give the result in plain words (`matches villa's maps within 2/255`), keep what the reader needs to act on (a flag, an env var, a requirement, a real limitation), and put the method once in the reproduce doc or the data file instead of on every number. Keep a version, date or commit only when the reader needs it to reproduce something.
 
 > Before: The comparison was repeated on 2026-11-10, on an earlier v0.2 build, in one GPU job on the RTX 5090, which waited for a quiet host and ran every configuration once untimed before the timed rounds.
 >
@@ -253,8 +243,6 @@ Question formatting that arrives without a content need:
 - thematic breaks before every heading
 
 Keep lists for real sets, steps, comparisons, or scan-heavy operational material. Keep tables when readers must compare repeated fields.
-
-In essays and blog posts, rewrite bold-label bullet walls as plain prose or unlabeled bullets by default, especially under `Limitations` and `What's next`. Reserve bold lead-ins for reference material such as CLI flags, config keys, and API docs.
 
 ### Mechanical rhythm
 
