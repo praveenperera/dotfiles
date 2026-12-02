@@ -2,8 +2,11 @@
 //! commit, such as a release
 //!
 //! `gh run list --limit 1` right after a push or tag can return the previous run,
-//! which makes a deploy install the old version, so the run is matched to the commit
+//! which makes a deploy install the old version, so the run is matched to the commit,
+//! and for a tag to the tag, since a branch push of the same commit runs the same
+//! workflow
 
+use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
@@ -21,7 +24,9 @@ pub struct WatchRunArgs {
 
     /// Commit, branch, or tag the run is for. Without --repo it is resolved in the
     /// current checkout, then on GitHub when the checkout does not have it; with
-    /// --repo it is resolved on GitHub, where `HEAD` means the default branch
+    /// --repo it is resolved on GitHub, where `HEAD` means the default branch. For
+    /// a tag, only a run the tag started counts, not a branch push's run on the
+    /// same commit
     rev: String,
 
     /// Repository as owner/name [default: the current directory's]
@@ -42,9 +47,34 @@ pub(super) async fn run(args: WatchRunArgs) -> Result<Report> {
         workflow: args.workflow,
         timing: Timing::GITHUB,
     };
-    let sha = watch.resolve(&args.rev, source).await?;
+    let target = watch.resolve(&args.rev, source).await?;
 
-    watch.wait(&sha).await
+    watch.wait(&target).await
+}
+
+/// The commit a run is wanted for, and the ref that must have started it
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Target {
+    sha: String,
+    trigger: Trigger,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Trigger {
+    /// Any run on the commit, such as for a sha or branch
+    AnyRef,
+    /// Only a run the tag started; the branch push of the same commit runs the
+    /// same workflows first, and its run is not the release
+    Tag(String),
+}
+
+impl Target {
+    fn wants(&self, run: &WorkflowRun) -> bool {
+        match &self.trigger {
+            Trigger::AnyRef => true,
+            Trigger::Tag(tag) => run.head_branch.as_deref() == Some(tag),
+        }
+    }
 }
 
 /// Where a rev given on the command line is looked up
@@ -86,20 +116,46 @@ struct RunWatch {
 }
 
 impl RunWatch {
-    /// The full commit sha of `rev`, peeling an annotated tag to its commit
-    async fn resolve(&self, rev: &str, source: RevSource) -> Result<String> {
+    /// The full commit sha of `rev`, peeling an annotated tag to its commit, and
+    /// whether `rev` is a tag
+    async fn resolve(&self, rev: &str, source: RevSource) -> Result<Target> {
         if source == RevSource::Checkout {
             match rev_parse(rev) {
-                Ok(sha) => return Ok(sha),
+                Ok(sha) => {
+                    let trigger = match local_tag(rev) {
+                        Some(tag) => Trigger::Tag(tag),
+                        None => Trigger::AnyRef,
+                    };
+                    return Ok(Target { sha, trigger });
+                }
                 Err(error) => eprintln!("{}; looking {rev} up on GitHub", one_line(&error)),
             }
         }
 
+        let tag_name = ["refs/tags/", "tags/"]
+            .iter()
+            .find_map(|prefix| rev.strip_prefix(prefix));
+        // GitHub's commits API knows `refs/tags/<name>` but answers `tags/<name>` with 422
+        let qualified = tag_name.map(|tag| format!("refs/tags/{tag}"));
+        let rev = qualified.as_deref().unwrap_or(rev);
+        let tag_name = tag_name.unwrap_or(rev);
         let Repo { owner, name } = &self.repo;
         let mut errors = Retry::new();
         loop {
-            match self.github.fetch_commit_sha(owner, name, rev).await {
-                Ok(sha) => return Ok(sha),
+            let lookup = async {
+                let sha = self.github.fetch_commit_sha(owner, name, rev).await?;
+                let is_tag = self.github.fetch_is_tag(owner, name, tag_name).await?;
+                eyre::Ok((sha, is_tag))
+            };
+
+            match lookup.await {
+                Ok((sha, is_tag)) => {
+                    let trigger = match is_tag {
+                        true => Trigger::Tag(tag_name.to_string()),
+                        false => Trigger::AnyRef,
+                    };
+                    return Ok(Target { sha, trigger });
+                }
                 // GitHub answers an unknown rev with 422, which no retry can fix
                 Err(error) if is_unprocessable(&error) => return Err(error),
                 Err(error) => errors.absorb(error)?,
@@ -109,14 +165,18 @@ impl RunWatch {
         }
     }
 
-    /// Wait for the workflow's run on `sha` to end, and report how it ended
-    async fn wait(&self, sha: &str) -> Result<Report> {
+    /// Wait for the workflow's run for `target` to end, and report how it ended
+    async fn wait(&self, target: &Target) -> Result<Report> {
         let workflow = &self.workflow;
-        let Some(id) = self.find_run(sha).await? else {
-            return Ok(Report::new(
-                format!("{workflow}: no run for {sha} after 10 minutes"),
-                false,
-            ));
+        let Some(id) = self.find_run(target).await? else {
+            let sha = &target.sha;
+            let line = match &target.trigger {
+                Trigger::AnyRef => format!("{workflow}: no run for {sha} after 10 minutes"),
+                Trigger::Tag(tag) => {
+                    format!("{workflow}: no run for tag {tag} ({sha}) after 10 minutes")
+                }
+            };
+            return Ok(Report::new(line, false));
         };
 
         let run = self.wait_for_completion(id).await?;
@@ -146,13 +206,12 @@ impl RunWatch {
         ))
     }
 
-    async fn find_run(&self, sha: &str) -> Result<Option<u64>> {
-        let Repo { owner, name } = &self.repo;
+    async fn find_run(&self, target: &Target) -> Result<Option<u64>> {
         let mut errors = Retry::new();
         let mut answered = 0;
 
         while answered < self.timing.find_polls {
-            match self.github.fetch_workflow_runs(owner, name, sha).await {
+            match self.matching_runs(target).await {
                 Ok(runs) => {
                     if let Some(run) = run_to_watch(&runs, &self.workflow) {
                         return Ok(Some(run.id));
@@ -168,6 +227,26 @@ impl RunWatch {
         }
 
         Ok(None)
+    }
+
+    /// The runs for `target`. GitHub's `head_sha` filter can leave a run out for
+    /// hours, as it did cln's v0.3.9 Release run 46924980413, which the unfiltered
+    /// list showed, so when the filtered list has no run of the workflow the newest
+    /// runs are searched by commit too
+    async fn matching_runs(&self, target: &Target) -> Result<Vec<WorkflowRun>> {
+        let Repo { owner, name } = &self.repo;
+        let mut runs = self
+            .github
+            .fetch_workflow_runs(owner, name, &target.sha)
+            .await?;
+        runs.retain(|run| target.wants(run));
+        if run_to_watch(&runs, &self.workflow).is_some() {
+            return Ok(runs);
+        }
+
+        let mut recent = self.github.fetch_recent_runs(owner, name).await?;
+        recent.retain(|run| run.head_sha == target.sha && target.wants(run));
+        Ok(recent)
     }
 
     /// Poll run `id` until it completes. A job held by an environment's
@@ -219,6 +298,26 @@ fn rev_parse(rev: &str) -> Result<String> {
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
+/// The tag `rev` names in the current checkout, however it is spelled, such as `v1`,
+/// `tags/v1` or `refs/tags/v1`
+fn local_tag(rev: &str) -> Option<String> {
+    local_tag_in(Path::new("."), rev)
+}
+
+fn local_tag_in(checkout: &Path, rev: &str) -> Option<String> {
+    let output = Command::new("git")
+        .args(["rev-parse", "--symbolic-full-name", rev])
+        .current_dir(checkout)
+        .output()
+        .ok()?;
+    let full = String::from_utf8_lossy(&output.stdout);
+
+    full.trim()
+        .strip_prefix("refs/tags/")
+        .filter(|_| output.status.success())
+        .map(str::to_owned)
+}
+
 fn is_unprocessable(error: &eyre::Report) -> bool {
     error
         .downcast_ref::<ApiStatusError>()
@@ -253,7 +352,7 @@ mod tests {
         Mock, MockServer, ResponseTemplate,
     };
 
-    use super::{run_to_watch, RevSource, RunWatch, Timing};
+    use super::{local_tag_in, run_to_watch, RevSource, RunWatch, Target, Timing, Trigger};
     use crate::cmd::ship::{Repo, Report};
     use crate::github::ci::{RunStatus, WorkflowRun};
     use crate::github::Github;
@@ -278,6 +377,8 @@ mod tests {
             run_attempt: 1,
             html_url: String::new(),
             pull_requests: Vec::new(),
+            head_branch: None,
+            head_sha: String::new(),
         }
     }
 
@@ -286,7 +387,7 @@ mod tests {
         json!({
             "id": 7, "name": "Package", "path": ".github/workflows/package.yml",
             "event": "push", "status": status, "conclusion": conclusion,
-            "run_attempt": 1, "html_url": URL
+            "run_attempt": 1, "html_url": URL, "head_branch": "v0.8.0-only-on-github"
         })
     }
 
@@ -300,6 +401,13 @@ mod tests {
             )
             .mount(server)
             .await;
+    }
+
+    fn any_ref(sha: &str) -> Target {
+        Target {
+            sha: sha.into(),
+            trigger: Trigger::AnyRef,
+        }
     }
 
     fn watch(server: &MockServer) -> RunWatch {
@@ -344,7 +452,7 @@ mod tests {
             .mount(&server)
             .await;
 
-        let report = watch(&server).wait(SHA).await.unwrap();
+        let report = watch(&server).wait(&any_ref(SHA)).await.unwrap();
 
         assert_eq!(
             report,
@@ -372,6 +480,15 @@ mod tests {
             .expect(1)
             .mount(&server)
             .await;
+        Mock::given(method("GET"))
+            .and(path(
+                "/repos/o/r/git/matching-refs/tags/v0.8.0-only-on-github",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+                {"ref": "refs/tags/v0.8.0-only-on-github"}
+            ])))
+            .mount(&server)
+            .await;
         mount_runs_list(&server, package_run("completed", Some("success"))).await;
         Mock::given(method("GET"))
             .and(path("/repos/o/r/actions/runs/7"))
@@ -380,7 +497,29 @@ mod tests {
             )
             .mount(&server)
             .await;
+        // GitHub answers `tags/<name>` with 422 and knows `refs/tags/<name>`
+        Mock::given(method("GET"))
+            .and(path("/repos/o/r/commits/refs/tags/v0.8.0-only-on-github"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(SHA))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/repos/o/r/commits/tags/v0.8.0-only-on-github"))
+            .respond_with(ResponseTemplate::new(422).set_body_json(json!({
+                "message": "No commit found for SHA: tags/v0.8.0-only-on-github"
+            })))
+            .mount(&server)
+            .await;
         let watch = watch(&server);
+
+        let spelled = watch
+            .resolve("tags/v0.8.0-only-on-github", RevSource::Github)
+            .await
+            .unwrap();
+        assert_eq!(
+            spelled.trigger,
+            Trigger::Tag("v0.8.0-only-on-github".into())
+        );
 
         // with --repo the local checkout is never consulted, and without it a tag
         // the checkout has not fetched is looked up on GitHub
@@ -389,10 +528,22 @@ mod tests {
                 .resolve("v0.8.0-only-on-github", source)
                 .await
                 .unwrap();
-            assert_eq!(sha, SHA);
+            assert_eq!(
+                sha,
+                Target {
+                    sha: SHA.into(),
+                    trigger: Trigger::Tag("v0.8.0-only-on-github".into()),
+                }
+            );
         }
 
-        let report = watch.wait(SHA).await.unwrap();
+        let report = watch
+            .wait(&Target {
+                sha: SHA.into(),
+                trigger: Trigger::Tag("v0.8.0-only-on-github".into()),
+            })
+            .await
+            .unwrap();
         assert_eq!(
             report,
             Report::new(format!("Package run 7 attempt 1: success {URL}"), true)
@@ -406,6 +557,177 @@ mod tests {
         .await
         .expect("an unknown rev is not retried");
         assert!(format!("{:#}", unknown.unwrap_err()).contains("No commit found for SHA: v9.9.9"));
+    }
+
+    #[tokio::test]
+    async fn tag_watch_skips_the_branch_run_on_the_same_commit() {
+        // avencera/speakrs v0.8.0 as GitHub recorded it: the master push of
+        // 1b5a76f ran Package as 43513925291, and the tag push ran it again as
+        // 43513951925 about 30 seconds later. The first two polls see only the
+        // master push's runs, as they did before the tag's runs registered
+        let recorded: Value = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/ship/speakrs-v0.8.0-runs.json"
+        )))
+        .unwrap();
+        let all_runs = recorded["workflow_runs"].as_array().unwrap().clone();
+        let master_runs = all_runs
+            .iter()
+            .filter(|run| run["head_branch"] == "master")
+            .cloned()
+            .collect::<Vec<_>>();
+        let tag_package = all_runs
+            .iter()
+            .find(|run| run["id"] == 43513951925_u64)
+            .unwrap()
+            .clone();
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/repos/avencera/speakrs/commits/v0.8.0"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(SHA))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path(
+                "/repos/avencera/speakrs/git/matching-refs/tags/v0.8.0",
+            ))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_string(include_str!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/tests/fixtures/ship/speakrs-v0.8.0-matching-refs.json"
+                ))),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/repos/avencera/speakrs/actions/runs"))
+            .and(query_param("head_sha", SHA))
+            .respond_with(ResponseTemplate::new(200).set_body_json(
+                json!({"total_count": master_runs.len(), "workflow_runs": master_runs}),
+            ))
+            .up_to_n_times(2)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/repos/avencera/speakrs/actions/runs"))
+            .and(query_param("head_sha", SHA))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&recorded))
+            .mount(&server)
+            .await;
+        // the newest runs, which the watch also searches while the commit's list
+        // has no Package run for the tag, held only the master push's then
+        Mock::given(method("GET"))
+            .and(path("/repos/avencera/speakrs/actions/runs"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(
+                json!({"total_count": master_runs.len(), "workflow_runs": master_runs}),
+            ))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/repos/avencera/speakrs/actions/runs/43513951925"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(&tag_package))
+            .mount(&server)
+            .await;
+        let watch = RunWatch {
+            github: Github::with_base_url(server.uri(), None).unwrap(),
+            repo: Repo::parse("avencera/speakrs").unwrap(),
+            workflow: "Package".into(),
+            timing: FAST,
+        };
+
+        let target = watch.resolve("v0.8.0", RevSource::Github).await.unwrap();
+        let report = watch.wait(&target).await.unwrap();
+
+        assert_eq!(
+            report,
+            Report::new(
+                "Package run 43513951925 attempt 1: success https://github.com/avencera/speakrs/actions/runs/43513951925".into(),
+                true
+            )
+        );
+    }
+
+    #[tokio::test]
+    async fn run_left_out_of_the_commit_filter_is_found_among_recent_runs() {
+        // praveenperera/cln v0.3.9 as GitHub reported it on 2026-12-02, trimmed to
+        // the fields the watcher reads: listing runs by the release commit returned
+        // none for hours, while the unfiltered list had Release run 46924980413
+        let sha = "de2faf7b63a38a8a710c7875f13b831b13bae4d8";
+        let fixture = |name: &str| {
+            std::fs::read_to_string(format!(
+                "{}/tests/fixtures/ship/{name}",
+                env!("CARGO_MANIFEST_DIR")
+            ))
+            .unwrap()
+        };
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/repos/praveenperera/cln/actions/runs"))
+            .and(query_param("head_sha", sha))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_string(fixture("cln-v0.3.9-runs-by-sha.json")),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/repos/praveenperera/cln/actions/runs"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_string(fixture("cln-recent-runs.json")),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/repos/praveenperera/cln/actions/runs/46924980413"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_string(fixture("cln-v0.3.9-release-run.json")),
+            )
+            .mount(&server)
+            .await;
+        let watch = RunWatch {
+            github: Github::with_base_url(server.uri(), None).unwrap(),
+            repo: Repo::parse("praveenperera/cln").unwrap(),
+            workflow: "Release".into(),
+            timing: FAST,
+        };
+
+        let report = watch.wait(&any_ref(sha)).await.unwrap();
+
+        assert_eq!(
+            report,
+            Report::new(
+                "Release run 46924980413 attempt 1: success https://github.com/praveenperera/cln/actions/runs/46924980413".into(),
+                true
+            )
+        );
+    }
+
+    #[test]
+    fn a_tag_is_a_tag_however_it_is_spelled() {
+        let repo = tempfile::tempdir().unwrap();
+        let git = |args: &[&str]| {
+            let status = std::process::Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                .args(args)
+                .current_dir(repo.path())
+                .output()
+                .unwrap()
+                .status;
+            assert!(status.success(), "git {args:?}");
+        };
+        git(&["init", "-q", "-b", "master"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "one"]);
+        git(&["tag", "-a", "v0.0.100", "-m", "v0.0.100"]);
+
+        for rev in ["v0.0.100", "tags/v0.0.100", "refs/tags/v0.0.100"] {
+            assert_eq!(
+                local_tag_in(repo.path(), rev).as_deref(),
+                Some("v0.0.100"),
+                "{rev}"
+            );
+        }
+        assert_eq!(local_tag_in(repo.path(), "master"), None);
+        assert_eq!(local_tag_in(repo.path(), "HEAD"), None);
     }
 
     #[test]

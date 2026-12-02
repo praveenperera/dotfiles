@@ -142,6 +142,12 @@ pub(crate) struct WorkflowRun {
     /// and counts this up
     pub(crate) run_attempt: u32,
     pub(crate) html_url: String,
+    /// The branch or tag the run is for; a tag push's runs name the tag
+    #[serde(default)]
+    pub(crate) head_branch: Option<String>,
+    /// The commit the run is for
+    #[serde(default)]
+    pub(crate) head_sha: String,
     /// PRs in this repository the run belongs to; empty for a fork's PR
     #[serde(default)]
     pub(crate) pull_requests: Vec<RunPullRequest>,
@@ -334,6 +340,22 @@ impl Github {
         Ok(runs)
     }
 
+    /// The newest 100 Actions runs of the repository, across workflows and commits
+    pub(crate) async fn fetch_recent_runs(
+        &self,
+        owner: &str,
+        repo: &str,
+    ) -> Result<Vec<WorkflowRun>> {
+        let response: WorkflowRunsPage = self
+            .get_json(
+                &format!("repos/{owner}/{repo}/actions/runs?per_page=100&page=1"),
+                &format!("Failed to list recent workflow runs for {owner}/{repo}"),
+            )
+            .await?;
+
+        Ok(response.workflow_runs)
+    }
+
     /// Whether the repository has an active workflow file, so a push to a PR is
     /// expected to start Actions runs. Workflows GitHub manages, such as default
     /// CodeQL setup, live under `dynamic/` and do not count
@@ -360,6 +382,21 @@ impl Github {
         }
 
         Ok(false)
+    }
+
+    /// Whether `name` is a tag in the repository, rather than a branch or sha
+    pub(crate) async fn fetch_is_tag(&self, owner: &str, repo: &str, name: &str) -> Result<bool> {
+        // matching-refs answers a prefix match with a list, empty when nothing
+        // matches, where git/ref answers a missing tag with a 404
+        let refs: Vec<GitRef> = self
+            .get_json(
+                &format!("repos/{owner}/{repo}/git/matching-refs/tags/{name}"),
+                &format!("Failed to look up tag {name} in {owner}/{repo}"),
+            )
+            .await?;
+        let wanted = format!("refs/tags/{name}");
+
+        Ok(refs.iter().any(|git_ref| git_ref.git_ref == wanted))
     }
 
     pub(crate) async fn fetch_workflow_run(
@@ -686,6 +723,12 @@ enum StatusState {
     Error,
     #[serde(other)]
     Unknown,
+}
+
+#[derive(Deserialize)]
+struct GitRef {
+    #[serde(rename = "ref")]
+    git_ref: String,
 }
 
 #[derive(Deserialize)]

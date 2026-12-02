@@ -725,6 +725,8 @@ mod tests {
             run_attempt: 1,
             html_url: format!("https://github.com/o/r/actions/runs/{id}"),
             pull_requests: vec![RunPullRequest { number: 978 }],
+            head_branch: None,
+            head_sha: SHA.into(),
         }
     }
 

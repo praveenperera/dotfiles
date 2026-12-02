@@ -1,0 +1,13 @@
+{
+  "id": 46924980413,
+  "name": "Release",
+  "path": ".github/workflows/release.yml",
+  "event": "push",
+  "status": "completed",
+  "conclusion": "success",
+  "run_attempt": 1,
+  "html_url": "https://github.com/praveenperera/cln/actions/runs/46924980413",
+  "head_branch": "v0.3.9",
+  "head_sha": "de2faf7b63a38a8a710c7875f13b831b13bae4d8",
+  "pull_requests": []
+}
