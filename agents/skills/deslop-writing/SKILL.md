@@ -19,6 +19,8 @@ Also read the guide for the type of writing. It sets how much detail to keep, th
 
 For other writing, such as email, fiction, or academic papers, use the catalog and the brief alone.
 
+When writing as Praveen Perera (his blog posts, project READMEs, or Avencera copy), also read [references/voice-praveen.md](references/voice-praveen.md) and treat it as the supplied voice sample.
+
 For drafts and rewrites, also read [references/add-soul.md](references/add-soul.md) and apply it by default unless the type guide says to skip it. Skip its voice changes only when the user explicitly asks for a faithful cleanup, the same level of formality, a neutral or impersonal style, or no added soul, personality, warmth, opinion, or informality. A supplied voice sample controls how to add soul; the guide does not permit invented beliefs, identity, emotions, or experience.
 
 ## Choose the mode
@@ -47,7 +49,7 @@ Accuracy is absolute. Never alter, distort, or fabricate anything you keep:
 - stance, humor, dialect, contractions, cultural markers, and intentional repetition
 - required headings, calls to action, citations, and channel constraints
 
-Retention depends on the mode. A copyedit keeps every detail. A cut keeps the headline claims, the evidence behind them, and what the reader needs to act, and drops secondary numbers, micro-benchmarks, intermediate bug counts, and verification receipts entirely, pointing to a linked doc or table when one exists. Dropping a detail is allowed; rounding, merging, or paraphrasing it into something the source does not say is not.
+Retention depends on the mode. A copyedit keeps every detail. A cut keeps the headline claims, the evidence behind them, and what the reader needs to act, and drops secondary numbers, micro-benchmarks, intermediate bug counts, and verification receipts entirely, pointing to a linked doc or table when one exists. Dropping a detail is allowed, and so is a clearly marked approximation in introductory prose (`around 26 seconds`, `~40 s`, `over 2.1 billion`) when the exact figure stays in a table, diagram, or linked doc. Silently changing an exact figure, or rounding, merging, or paraphrasing it into something the source does not say, is not.
 
 Do not normalize regional English toward American English. Do not add slang, typos, fragments, anecdotes, emotion, or personal experience merely to simulate humanity. A deliberate fragment can stay or be added when the add-soul guide supports it and the speaker and channel permit it. Do not replace empty rhetoric with a new fact, instruction, motive, or consequence; delete it when the source provides no concrete meaning to preserve. Never promise human authorship or detector evasion.
 
