@@ -6,6 +6,8 @@ Shipped figures to read in full:
 
 | Kind | File |
 |---|---|
+| post figure, takeaway and bars | `engine/src/figures/warpspec_wave/speedup.rs` |
+| post figure, flow with connectors | `engine/src/figures/warpspec_wave/architecture.rs` |
 | card stack | `engine/src/figures/satori_wave/confirmed_inferred_open.rs` |
 | card stack with helpers | `engine/src/figures/satori_wave/pad_xor_collapse.rs` |
 | connectors | `engine/src/figures/flow_a/rng_routing.rs` |
@@ -13,7 +15,68 @@ Shipped figures to read in full:
 | auto height | `engine/src/figures/tree_smoke.rs` |
 | dark PNG card | `engine/src/figures/og_wave/bip110_og.rs` |
 
-## New figure
+## New post figure
+
+For praveenperera.com posts. `engine/src/figures/warpspec_wave/my_figure.rs`:
+
+```rust
+use crate::color::{Palette, Post};
+use crate::components::{Backdrop, Takeaway, bar, footnote, label, page, value};
+use crate::el::{Align, col, row};
+use crate::fig::Fig;
+use crate::figures::{BOTH_THEMES, FigureDef, Format, OutputSet};
+
+const TITLE: &str = "warpspec is 4,600× faster than TLC";
+const DESC: &str = "Every number and label the figure shows, in one or two sentences.";
+
+pub const DEF: FigureDef = FigureDef {
+    name: "my-figure",
+    width: 1500.0,
+    height: None,
+    title: TITLE,
+    desc: DESC,
+    themes: BOTH_THEMES,
+    formats: &[Format::Svg],
+    out: OutputSet::Blog,
+    build,
+};
+
+fn build(p: &Palette) -> Fig {
+    let c = p.post(Post::Warpspec);
+    let runs = col([
+        row([label(c, "TLC").w(160.0), bar(c.neutral.fill, 400.0, 36.0), value("4 h 40 min", c.neutral.ink)])
+            .gap(20.0)
+            .items(Align::Center),
+        row([label(c, "warpspec").w(160.0), bar(c.accent.fill, 5.0, 36.0), value("3.65 s", c.accent.ink)])
+            .gap(20.0)
+            .items(Align::Center),
+    ])
+    .gap(28.0);
+
+    page(c, Backdrop::Glow, [
+        row([
+            col([Takeaway::number("4,600×").claim("faster than TLC").el(c)]).grow(1.0),
+            runs,
+        ])
+        .items(Align::Center),
+        footnote(c, "PaxosCommit, RM = 3"),
+    ])
+}
+```
+
+Connectors on a post figure take a post ink:
+
+```rust
+page(c, Backdrop::Grid, [/* … nodes with .id("a") and .id("b") … */]).decor(|rects, painter| {
+    painter.connector(
+        &Connector::arrow(rects.get("a"), rects.get("b"))
+            .color(ArrowColor::Post(Post::Warpspec, Ink::Accent))
+            .stroke_width(2.5),
+    );
+})
+```
+
+## New house-style figure
 
 `engine/src/figures/satori_wave/my_figure.rs`:
 

@@ -13,12 +13,14 @@ Copy a worked figure from [examples.md](examples.md), or start from a neighbor:
 
 | Family | Wave | Neighbor |
 |---|---|---|
+| post figure, bars | `warpspec_wave` | `warpspec_wave/speedup.rs` |
+| post figure, flow | `warpspec_wave` | `warpspec_wave/architecture.rs` |
 | card stacks | `satori_wave` | `satori_wave/confirmed_inferred_open.rs` |
 | geometric flow | `flow_a`, `flow_b` | `flow_a/rng_routing.rs` |
 | article / OG | `og_wave` | `og_wave/` |
 | unpublished smoke | `tree_smoke` | `tree_smoke.rs` (in `ALL`, writes `Scratch`) |
 
-A new family gets its own wave module. Extend `figures::all()` with that slice.
+A post figure uses the post kit in [components.md](components.md) and its post's palette in [theming.md](theming.md). A new family gets its own wave module. Extend `figures::all()` with that slice.
 
 `HIDDEN` holds figures that exist but are not in the default build. `gate-smoke` lives there.
 
@@ -26,8 +28,8 @@ A new family gets its own wave module. Extend `figures::all()` with that slice.
 
 | Kind | Size | Themes | Format |
 |---|---|---|---|
-| post figure | usually `1500×720` | both | `Format::Svg` |
-| shorter post | existing ones use 380, 400, 580, 620 | both | `Format::Svg` |
+| post figure | `1500` wide, `height: None` so the canvas fits the content | both | `Format::Svg` |
+| older post figure | `1500×720`, or 380, 400, 580, 620 tall | both | `Format::Svg` |
 | social OG card | `1200×630` | dark only | `Format::Png` |
 
 `BOTH_THEMES` is `&[Theme::Light, Theme::Dark]`. Social cards use a dark-only slice; they have no light pair.
