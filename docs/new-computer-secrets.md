@@ -50,6 +50,8 @@ export AWS_LOCAL_AUTOMATION_SECRET_ACCESS_KEY="..."
 
 `cmd billing` uses the Cloudflare billing token and AWS credentials. `cmd cloudflare redirect` uses `CMD_CLOUDFLARE_REDIRECT_API_TOKEN`.
 
+Cost Explorer lags actual AWS usage by hours, so `cmd billing` also scans every enabled region for running EC2 instances and prices each one from the current Spot price or the on-demand list price. That scan needs `ec2:DescribeRegions`, `ec2:DescribeInstances`, `ec2:DescribeSpotPriceHistory` and `pricing:GetProducts` on top of `ce:GetCostAndUsage`. Its costs leave out instances it cannot price, such as Windows, and say so. `cmd billing aws --no-live` skips the scan.
+
 DigitalOcean billing has no entry in this file. It runs `doctl auth token`, which reads the OAuth login that `doctl auth login` saves and renews on its own. On a machine without a browser, run `doctl auth login --no-browser --callback-port 53682`, approve the printed link on another device, then open the `http://127.0.0.1:53682/callback?...` address it redirects to on this machine with `curl`. Setting `DIGITALOCEAN_BILLING_TOKEN` or `DIGITALOCEAN_TOKEN` overrides the doctl login. If DigitalOcean rejects that token, `cmd billing` prints a warning and uses the doctl login instead, so remove an expired token to silence the warning.
 
 Modal billing has no entry in this file. It runs the `modal` CLI, which reads its own credentials from `~/.modal.toml`. Set that file up with `modal token new`. `MODAL_PROFILE` selects the workspace when the file holds more than one.

@@ -192,6 +192,75 @@ impl BillingProvider {
     }
 }
 
+/// Machines found running by a live scan, which billed totals show only hours later
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct LiveUsage {
+    pub(crate) instances: usize,
+    /// Running instances left out of the costs because they have no price
+    pub(crate) unpriced: usize,
+    /// Regions the scan could not read, whose instances are missing entirely
+    pub(crate) failed_regions: usize,
+    pub(crate) hourly: Money,
+    /// What the priced instances have used this billing month
+    pub(crate) accrued: Money,
+}
+
+impl LiveUsage {
+    /// Whether the costs cover everything that may be running
+    pub(crate) fn is_complete(&self) -> bool {
+        self.unpriced == 0 && self.failed_regions == 0
+    }
+
+    pub(crate) fn summary_line(&self) -> String {
+        let mut line = if self.instances == 0 {
+            "no instances".to_string()
+        } else {
+            format!(
+                "{} instance{} at {}/hour, {} this month",
+                self.instances,
+                if self.instances == 1 { "" } else { "s" },
+                self.hourly,
+                self.accrued
+            )
+        };
+
+        let mut gaps = Vec::new();
+        if self.unpriced > 0 {
+            gaps.push(format!("{} unpriced", self.unpriced));
+        }
+        if self.failed_regions > 0 {
+            gaps.push(format!(
+                "{} region{} not scanned",
+                self.failed_regions,
+                if self.failed_regions == 1 { "" } else { "s" }
+            ));
+        }
+        if !gaps.is_empty() {
+            line.push_str(&format!(" ({}; costs are low)", gaps.join(", ")));
+        }
+
+        line
+    }
+
+    fn json(&self) -> JsonLiveUsage {
+        JsonLiveUsage::Ok {
+            instances: self.instances,
+            unpriced: self.unpriced,
+            failed_regions: self.failed_regions,
+            complete: self.is_complete(),
+            hourly_cost: self.hourly.json(),
+            month_cost: self.accrued.json(),
+        }
+    }
+}
+
+/// A live scan's result; its failure never fails the billed report
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum LiveOutcome {
+    Ok(LiveUsage),
+    Error(String),
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct ProviderBillingSummary {
     period: Option<BillingPeriod>,
@@ -199,6 +268,8 @@ pub(crate) struct ProviderBillingSummary {
     total_cost: Option<Money>,
     /// Cost after the provider applies its own credits and discounts
     net_cost: Option<Money>,
+    /// What is running now, for providers that can scan it
+    live: Option<LiveOutcome>,
 }
 
 impl ProviderBillingSummary {
@@ -207,7 +278,14 @@ impl ProviderBillingSummary {
             period,
             total_cost,
             net_cost: None,
+            live: None,
         }
+    }
+
+    /// Adds what a live scan found running, shown beside the lagging billed cost
+    pub(crate) fn with_live(mut self, live: LiveOutcome) -> Self {
+        self.live = Some(live);
+        self
     }
 
     /// Records what the provider actually bills once its credits apply
@@ -352,9 +430,28 @@ enum JsonProviderOutcome {
         /// Present only when the provider bills something other than its metered cost
         #[serde(skip_serializing_if = "Option::is_none")]
         net_cost: Option<JsonMoney>,
+        /// Present only for providers with a live scan of running machines
+        #[serde(skip_serializing_if = "Option::is_none")]
+        live: Option<JsonLiveUsage>,
     },
     Error {
         provider: BillingProvider,
+        error: String,
+    },
+}
+
+#[derive(Debug, Serialize)]
+#[serde(tag = "status", rename_all = "lowercase")]
+enum JsonLiveUsage {
+    Ok {
+        instances: usize,
+        unpriced: usize,
+        failed_regions: usize,
+        complete: bool,
+        hourly_cost: JsonMoney,
+        month_cost: JsonMoney,
+    },
+    Error {
         error: String,
     },
 }
@@ -369,6 +466,12 @@ impl From<&BillingOverview> for JsonBillingOverview {
                     period: summary.period,
                     total_cost: summary.total_cost.as_ref().map(Money::json),
                     net_cost: summary.distinct_net_cost().map(Money::json),
+                    live: summary.live.as_ref().map(|live| match live {
+                        LiveOutcome::Ok(usage) => usage.json(),
+                        LiveOutcome::Error(error) => JsonLiveUsage::Error {
+                            error: error.clone(),
+                        },
+                    }),
                 },
                 ProviderOutcome::Error(error) => JsonProviderOutcome::Error {
                     provider,
@@ -495,6 +598,16 @@ fn render_overview(overview: &BillingOverview) -> Result<String> {
                 if let Some(net) = summary.distinct_net_cost() {
                     writeln!(output, "  Billed after credits: {net}")?;
                 }
+
+                match &summary.live {
+                    Some(LiveOutcome::Ok(usage)) => {
+                        writeln!(output, "  Running now: {}", usage.summary_line())?
+                    }
+                    Some(LiveOutcome::Error(error)) => {
+                        writeln!(output, "  Running now: unavailable: {error}")?
+                    }
+                    None => {}
+                }
             }
             ProviderOutcome::Error(error) => {
                 for (index, line) in error.lines().enumerate() {
@@ -547,7 +660,7 @@ mod tests {
 
     use super::{
         render_json_overview, render_overview, BillingOverview, BillingPeriod, BillingProvider,
-        GrandTotal, LabelFilter, Money, ProviderBillingSummary,
+        GrandTotal, LabelFilter, LiveOutcome, LiveUsage, Money, ProviderBillingSummary,
     };
 
     #[test]
@@ -706,6 +819,62 @@ mod tests {
             serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
         assert_eq!(json["providers"][3]["net_cost"]["value"], 0);
         assert!(json["providers"][0].get("net_cost").is_none());
+    }
+
+    #[test]
+    fn overview_shows_live_usage_beside_billed_cost_without_totalling_it() {
+        let live = LiveUsage {
+            instances: 2,
+            unpriced: 1,
+            failed_regions: 0,
+            hourly: money("2.0452", "USD"),
+            accrued: money("4.09", "USD"),
+        };
+        let overview = overview([
+            Ok(summary(None, Some(money("12.92", "USD"))).with_live(LiveOutcome::Ok(live))),
+            Ok(summary(None, None)),
+            Ok(summary(None, None).with_live(LiveOutcome::Error("aws not found".to_string()))),
+            Ok(summary(None, None)),
+        ]);
+
+        let rendered = render_overview(&overview).unwrap();
+        assert!(rendered.contains(concat!(
+            "AWS\n  Period: unavailable\n  Total cost: $12.92 USD\n",
+            "  Running now: 2 instances at $2.04 USD/hour, $4.09 USD this month ",
+            "(1 unpriced; costs are low)\n"
+        )));
+        assert!(rendered.contains("  Running now: unavailable: aws not found\n"));
+        // live usage overlaps billed cost once Cost Explorer catches up, so it stays out
+        assert!(rendered.contains("Grand total: $12.92 USD"));
+
+        let json: serde_json::Value =
+            serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
+        assert_eq!(json["complete"], true);
+        assert_eq!(json["providers"][0]["live"]["status"], "ok");
+        assert_eq!(json["providers"][0]["live"]["instances"], 2);
+        assert_eq!(json["providers"][0]["live"]["complete"], false);
+        assert_eq!(
+            json["providers"][0]["live"]["hourly_cost"]["value"],
+            serde_json::json!(2.0452)
+        );
+        assert_eq!(json["providers"][2]["live"]["status"], "error");
+        assert!(json["providers"][1].get("live").is_none());
+    }
+
+    #[test]
+    fn live_summary_says_when_nothing_runs() {
+        let usage = LiveUsage {
+            instances: 0,
+            unpriced: 0,
+            failed_regions: 2,
+            hourly: money("0", "USD"),
+            accrued: money("0", "USD"),
+        };
+
+        assert_eq!(
+            usage.summary_line(),
+            "no instances (2 regions not scanned; costs are low)"
+        );
     }
 
     fn overview(results: [Result<ProviderBillingSummary, eyre::Report>; 4]) -> BillingOverview {

@@ -9,8 +9,9 @@ use eyre::{eyre, ContextCompat, Result, WrapErr};
 use serde::{Deserialize, Serialize};
 use tokio::process::Command;
 
+use super::live::{AwsCli, JsonLiveScan, LiveScan};
 use crate::cmd::billing::{
-    write_stdout, BillingOutput, BillingPeriod, JsonMoney, LabelFilter, Money,
+    write_stdout, BillingOutput, BillingPeriod, JsonMoney, LabelFilter, LiveOutcome, Money,
     ProviderBillingSummary,
 };
 
@@ -44,6 +45,10 @@ pub struct BillingArgs {
     /// Output format
     #[arg(long, value_enum, default_value_t)]
     pub output: BillingOutput,
+
+    /// Skip the live scan of running EC2 instances
+    #[arg(long)]
+    pub no_live: bool,
 }
 
 #[derive(Debug)]
@@ -54,6 +59,8 @@ struct BillingReport {
     period: BillingPeriod,
     estimated: bool,
     services: Vec<ServiceBilling>,
+    /// `None` when the scan was skipped; an error never fails the billed report
+    live: Option<Result<LiveScan, String>>,
 }
 
 #[derive(Debug)]
@@ -116,6 +123,15 @@ struct JsonBillingReport {
     estimated: bool,
     total_cost: Option<JsonMoney>,
     services: Vec<JsonServiceBilling>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    live: Option<JsonLive>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(tag = "status", rename_all = "lowercase")]
+enum JsonLive {
+    Ok(JsonLiveScan),
+    Error { error: String },
 }
 
 #[derive(Debug, Serialize)]
@@ -141,21 +157,54 @@ pub(super) async fn summary() -> Result<ProviderBillingSummary> {
         services: Vec::new(),
         verbose: false,
         output: BillingOutput::Human,
+        no_live: false,
     })
     .await?;
     let total_cost = report.total_cost()?;
+    let summary = ProviderBillingSummary::new(Some(report.period), total_cost);
 
-    Ok(ProviderBillingSummary::new(Some(report.period), total_cost))
+    Ok(match report.live {
+        Some(Ok(scan)) => summary.with_live(match scan.usage() {
+            Ok(usage) => LiveOutcome::Ok(usage),
+            Err(error) => LiveOutcome::Error(format!("{error:#}")),
+        }),
+        Some(Err(error)) => summary.with_live(LiveOutcome::Error(error)),
+        None => summary,
+    })
 }
 
 async fn load_report(args: BillingArgs) -> Result<BillingReport> {
     let filters = LabelFilter::new(args.services)?;
     let period = BillingPeriod::current_month(Utc::now().date_naive())?;
-    let pages = AwsBillingClient::new()
-        .get_cost_and_usage(period, args.profile.as_deref())
-        .await?;
+    let client = AwsBillingClient::new();
+    let live_cli = AwsCli::new(
+        client.0.clone(),
+        args.profile.clone(),
+        endpoint_override_vars(env::vars().map(|(name, _)| name)),
+    );
+    let counts_from = period
+        .start
+        .and_hms_opt(0, 0, 0)
+        .context("calculate the start of the billing month")?
+        .and_utc();
+    let live = async {
+        if args.no_live {
+            return None;
+        }
+        Some(
+            LiveScan::load(&live_cli, counts_from)
+                .await
+                .map_err(|error| format!("{error:#}")),
+        )
+    };
+    let (pages, live) = tokio::join!(
+        client.get_cost_and_usage(period, args.profile.as_deref()),
+        live
+    );
 
-    BillingReport::new(pages, period, &filters, args.verbose)
+    let mut report = BillingReport::new(pages?, period, &filters, args.verbose)?;
+    report.live = live;
+    Ok(report)
 }
 
 impl AwsBillingClient {
@@ -357,6 +406,7 @@ impl BillingReport {
             period,
             estimated,
             services,
+            live: None,
         })
     }
 
@@ -401,15 +451,21 @@ fn render_report(report: &BillingReport) -> Result<String> {
         if report.estimated { "yes" } else { "no" }
     )?;
 
-    let Some(total) = report.total_cost()? else {
-        writeln!(output, "\nNo billable usage found")?;
-        return Ok(output);
-    };
-    writeln!(output, "Total billed cost: {total}")?;
+    if let Some(total) = report.total_cost()? {
+        writeln!(output, "Total billed cost: {total}")?;
 
-    for service in &report.services {
-        writeln!(output, "\n{}", service.name)?;
-        writeln!(output, "  Billed cost: {}", service.cost)?;
+        for service in &report.services {
+            writeln!(output, "\n{}", service.name)?;
+            writeln!(output, "  Billed cost: {}", service.cost)?;
+        }
+    } else {
+        writeln!(output, "\nNo billable usage found")?;
+    }
+
+    match &report.live {
+        Some(Ok(scan)) => scan.render(&mut output)?,
+        Some(Err(error)) => writeln!(output, "\nRunning now: unavailable: {error}")?,
+        None => {}
     }
 
     Ok(output)
@@ -430,6 +486,13 @@ fn render_json_report(report: &BillingReport) -> Result<String> {
                 billed_cost: service.cost.json(),
             })
             .collect(),
+        live: match &report.live {
+            Some(Ok(scan)) => Some(JsonLive::Ok(scan.json()?)),
+            Some(Err(error)) => Some(JsonLive::Error {
+                error: error.clone(),
+            }),
+            None => None,
+        },
     };
     let mut output = serde_json::to_string_pretty(&report)?;
     output.push('\n');
