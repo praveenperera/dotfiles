@@ -46,6 +46,7 @@
   },
   "model": "opus",
   "skillOverrides": {
+    "ship-local": "off",
     "keybindings-help": "user-invocable-only",
     "fewer-permission-prompts": "user-invocable-only",
     "init": "user-invocable-only",
@@ -176,6 +177,9 @@
     "claude-sonnet-5-5": {
       "effortLevel": "high",
       "autoCompactWindow": 256000
+    },
+    "claude-fable-5-2": {
+      "autoCompactWindow": 1000000
     }
   },
   "autoMemoryEnabled": false,
