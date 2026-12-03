@@ -204,8 +204,13 @@ const ANTIGRAVITY_RULES: &str = "agents/GEMINI.md";
 /// replaces `~/.gemini` for that provider, so each instance needs its own links
 const T3_ANTIGRAVITY_PROVIDERS_DIR: &str = ".t3/userdata/providers/antigravity";
 
-const MAC_ONLY_CUSTOM_CONFIG_OR_DIR: &[(&str, &str)] =
-    &[("gpg-agent.conf", ".gnupg/gpg-agent.conf")];
+const MAC_ONLY_CUSTOM_CONFIG_OR_DIR: &[(&str, &str)] = &[
+    ("gpg-agent.conf", ".gnupg/gpg-agent.conf"),
+    (
+        "config/tinycast/settings.json",
+        ".config/tinycast/settings.json",
+    ),
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SyncSymlinkOutcome {
