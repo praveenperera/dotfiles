@@ -50,7 +50,7 @@ const BREW_CASKS: &[&str] = &[
     "github",
     "signal",
     "sublime-text",
-    "raycast",
+    "tinycast",
     "font-jetbrains-mono-nerd-font",
     "font-recursive-mono-nerd-font",
     "brave-browser",
