@@ -22,6 +22,7 @@
 
 - Comment why, not what: start inline comments lowercase and doc comments capitalized, with no trailing periods and no conversation-dependent context. Document every public library API.
 - Parse, don't validate: parse untrusted, serialized, or boundary input into strong domain types once at the edge, so downstream code cannot represent invalid states (fallbacks posing as real results, mixed judged and unjudged lists, unkeyed caches, metrics over partial denominators) and never re-checks raw strings or primitives.
+- Make impossible states, impossible
 - Prefer ReScript for new JavaScript-targeting application logic when practical. When TypeScript is required, use Effect to model expected errors and dependencies explicitly, and validate external data with Effect Schema instead of unchecked assertions.
 - Remove deprecated code instead of leaving it in place unless asked to preserve the old path.
 - For unfamiliar crates or libraries, inspect docs or source instead of guessing (`target/doc/`, `cargo doc -p <crate>`, `~/.cargo/registry/src`, or `btx`).
@@ -35,13 +36,14 @@
 # Delegation
 
 - Never use "delegate" as a noun; name the runner: **in-session subagent**, **T3 subagent** (`delegate_task`, finishes in <=1h with no long waits), **child thread** (`homebased t3 launch --child`, owns phases, experiments, or >1h work), or **worker** (`homebased` headless agent task). See `use-agents` and `homebased` for runner and event details.
+- Under `orchestrate`, every implementation pass, PR, investigation with a deliverable, or async review/workstream that creates a branch/PR or may start its own agents is a child thread; T3 subagents take only quick read-only leaf work, such as a lookup or an implementer's own Sol review, so they never nest.
 - The root owns scope, design, integration, and acceptance. Read the code you change and its nearby context yourself; hand off broader sweeps.
 - **Model routing & budget:** I have two Claude Ultra plans and one $100 Codex plan, so default delegated work to Opus 5.5 (`medium` default, `high` when edge cases matter, `xhigh` only when asked; never `max` for any Anthropic model). Run one fresh GPT-6.2 Sol `xhigh` review for larger change sets (never guide Sol/Terra reviews; triage out near-impossible edge cases), consult Astra sparingly for read-only second opinions (`low`/`high`), and use Grok 4.5 at `high` only to read X posts. Ask before using Fable (any version), GPT-6 Luna, GPT-5.6 Sol, or Sol for implementation.
 - **Waits & long work:** Never wait in-turn on commands longer than a few minutes or on any CI/PR/release check—submit them through `homebased` (`cmd ship watch-pr <n>`, never T3 `watch_pull_request`, `gh run watch`, polling loops, or `Monitor`). Send >1h work to a child thread (`homebased t3 launch --child`, never `t3_thread_launch`) which sleeps with `homebased wait --long`; a thread waits only on its own tasks and jobs. Use `orchestrate` when coordinating 3+ agents, PRs, or jobs.
 - Do not bias second-opinion subagents with your current hypothesis or preferred answer; give only the goal, constraints, and where to look.
 - As the root, delegate broad exploration (sweeps across many files, other repos, dependency source, logs, transcripts) to `Explore` subagents and ask for `path:line` citations. Make targeted reads in the repo you are changing yourself. Subagents do their own reading instead of spawning again.
 - Model facts (`claude/settings.json`): default `model` is `opus`; Opus 5.5 (`autoCompactWindow` 375K) and Sonnet 5.5 (256K) default to `high` effort. Haiku 5.5 costs 5× once its prompt passes 100K tokens (still ~4× cheaper than Sonnet) and auto-compacts at 256K. Sonnet 5.5 costs half of Opus 5.5 on every rate including cache reads ($0.10 vs $0.20/MTok).
-- Pick the runner by duration: in-session `Agent` for short work finishing this turn (most exploration); in T3, `delegate_task` for short cross-model/isolated work and `homebased t3 launch --child` for phases, experiments, or >1h work; outside T3, a `homebased` worker for work outlasting the turn.
+- Pick the runner by duration: in-session `Agent` for short work finishing this turn (most exploration); in T3, `delegate_task` for short cross-model/isolated work (only quick read-only leaf work under `orchestrate`) and `homebased t3 launch --child` for phases, experiments, or >1h work; outside T3, a `homebased` worker for work outlasting the turn.
 - Always set `model` on every `Agent` call; a hook denies calls that omit it. Only Codex models GPT-6.1 Terra and GPT-6 Luna may run at `max` effort.
 
 # Verification

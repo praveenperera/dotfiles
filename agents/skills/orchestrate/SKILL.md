@@ -16,18 +16,21 @@ Every tool call the root makes re-reads the root's whole context. At 170K, a roo
 3. Write each goal in the state file's Goals table in the user's words. Every status reports against that table, so a goal missing from it never gets reported.
 4. Create a run directory named for the task, `_scratch/<short-task>/`, and write the state file in it from [state-file.md](references/state-file.md) before the first agent starts. Its own directory keeps a new run from overwriting another run's files.
 5. Put the standing rules in its RULES section once. Briefs link to that section instead of restating it. An agent on another machine reads it over ssh from the root's machine (see [briefs.md](references/briefs.md)).
+6. Verify the premise before spawning. When a brief starts from an old doc, note or issue, run one quick read-only lookup (an `Explore` subagent or a grep) to confirm the files and architecture it names still match, and fix the brief before launching the implementer.
 
 ## Coordinate, don't implement
 
-- The root reads its agents' final reports, the diffs it accepts, the state file, and the command output it needs for a decision.
+- The root reads its agents' final reports, the state file, and the command output it needs for a decision. It reads an agent's full diff only when an irreversible decision, such as final acceptance, needs it, since the implementer's review loop covers routine wakeups. It still checks the diff of its own integration fixes.
 - Its agents do the edits, builds, test loops, CI fixes, log reading and reviews. Send wide reading to `Explore` subagents.
-- The root edits its state files and makes integration fixes of a few lines. If the root starts a second edit-build-test cycle on the same problem, it hands that problem to a T3 subagent or child thread.
-- In-session Agent subagents are for lookups that finish this turn. One that would grow past about 150K context should be a T3 subagent or child thread instead.
+- The root edits its state files and makes integration fixes of a few lines. If the root starts a second edit-build-test cycle on the same problem, it hands that problem to a child thread.
+- On an agent's wakeup, the root reads the report, updates the state file, and hands fixes and PR updates to a child thread. That keeps the root free to discuss the next work with the user.
+- In-session Agent subagents are for lookups that finish this turn. One that would grow past about 150K context should be a T3 subagent if it is quick read-only leaf work, or a child thread otherwise.
 
 ## Child threads own their long work
 
-- Launch a child thread with `homebased t3 launch --child` for each phase, experiment or long run, and use T3 subagents (`delegate_task`) for short work. Never launch a child thread with `t3_thread_launch`, which records no link to the root.
-- Write each brief from [briefs.md](references/briefs.md). A child thread submits its own long work and sleeps on it, and a T3 subagent does no long work, following [Long work](../use-agents/SKILL.md#long-work).
+- Launch every implementation pass, PR or stacked-PR task, investigation with a deliverable, and async review or workstream that creates a branch or PR or may start its own agents as a child thread with `homebased t3 launch --child`, however short it looks. Never launch a child thread with `t3_thread_launch`, which records no link to the root.
+- Keep T3 subagents (`delegate_task`) for quick read-only leaf work that finishes in one turn, such as a lookup, or the Sol review an implementer child thread starts in its own review loop. An implementer that runs its own review is never a T3 subagent, so T3 subagents never nest.
+- Write each brief from [briefs.md](references/briefs.md). A PR-producing brief without its required lines (Rules link and progress file, Review loop, Not yours) does not go out. A child thread submits its own long work and sleeps on it, following [Long work](../use-agents/SKILL.md#long-work). A T3 subagent here waits on nothing and reports in the same turn.
 - The root never waits on, polls or relays an agent's tasks or jobs. Do not call `task_status` on a running T3 subagent or read an agent's thread in a loop. A T3 subagent's completion and a child thread's report wake the root.
 - The root waits only on its own work: T3 subagent completions and child-thread reports, which arrive by themselves, and the homebased tasks and jobs it submitted.
 - Track child threads through their link to the root, not from memory: `homebased --json thread context --children` lists them next to T3 subagents, each with a `child_thread` record, and the root shows `waiting` until every child thread has reported.
@@ -97,12 +100,13 @@ Send a status at phase boundaries, on any schedule the user sets, and when asked
 
   Each model's ceiling is its Claude Code auto-compact window in `~/.claude/settings.json`: 375K for Opus 5.5, and 256K for Sonnet 5.5 and Haiku 5.5. Claude Code compacts a thread mid-turn when it reaches that size, so a watch at or above it never fires. Keep every watch below the ceiling of the thread's model. A homebased watch compacts a thread only while it is idle or waiting, so it compacts at a turn boundary before the ceiling forces a compaction mid-turn.
 
-  Reviews and other subagents that a T3 subagent or child thread starts itself get no context watch, because the root does not learn their thread ids. That is deliberate. They are usually Codex, and Claude reviews rarely grow large enough to compact.
+  Reviews and other subagents that a child thread starts itself get no context watch, because the root does not learn their thread ids. That is deliberate. They are usually Codex, and Claude reviews rarely grow large enough to compact.
 
-- Set the root's watch on its own thread at the start:
+- Always pass `--json` to `homebased thread watch`, so the watch id is in the output to record.
+- Set the root's watch on its own thread at the start, and run it again after every restart or manual `/compact` of the root. Use the limit recorded in the state file, 200k unless the root changed it, since another limit adds a second watch. Rerunning it reuses a live watch, and arms a new one when the old one ended, for example with `caller_gone`. Record the limit and the returned watch id in the operations block each time:
 
   ```bash
-  homebased --json thread watch --context-above 200k --action compact
+  homebased --json thread watch --context-above <recorded-limit> --action compact
   ```
 
   Give each Claude T3 subagent and child thread its own watch when you start it, using the thread id that `delegate_task` returns, or the `thread.thread_id` that `homebased t3 launch --child` returns, on any machine:
@@ -111,21 +115,22 @@ Send a status at phase boundaries, on any schedule the user sets, and when asked
   homebased --json thread watch <thread-id> --context-above 250k --action compact
   ```
 
-  Do not use `--children` for context watches. It covers the calling thread and every live T3 subagent and child thread, Codex ones included, with no model filter. Running it again after a new agent also adds a 250K watch on top of any limit you have already raised. Per-thread watches keep each limit where you set it, and leave Codex agents alone. Running the same watch again reuses it instead of adding a second one.
+  Do not use `--children` for context watches. It covers every live direct T3 subagent and child thread at the time it runs, Codex ones included, with no model filter, and not the calling thread. Running it again after a new agent also adds a 250K watch on top of any limit you have already raised. Per-thread watches keep each limit where you set it, and leave Codex agents alone. Running the same watch again reuses it instead of adding a second one.
 
   To change one thread's limit, run `homebased thread unwatch <watch-id>` on its current context watch, then run `homebased --json thread watch <ref> --context-above <limit> --action compact`. A watch with another limit on the same thread is a second watch, not a replacement, and the lower limit still fires first. Keep the root within 150–250K. Record each change and its reason in the state file's settled decisions, and each watch id in its operations block.
 
-  Watch the same threads for stalls, again after starting new agents:
+  Watch the root's live direct T3 subagents and child threads (all providers, not the root itself) for stalls with one `--children` call, run again after starting new agents, instead of one stall command per thread:
 
   ```bash
   homebased --json thread watch --children --stalled-after 20m
-  homebased --json thread watch <ref>... --stalled-after 20m   # top-level threads launched without --child
   ```
+
+  Only a top-level thread launched without `--child` needs its own `homebased --json thread watch <ref> --stalled-after 20m`.
 
   It sends `THREAD_STALLED` once a thread has sat idle for 20 minutes with no turn running, no homebased task or job owing it events, no T3 subagent due to report to it, and no child thread of its own that has not reported. A T3 subagent's stall watch ends on its own when its task finishes, and a child thread's once it has reported and is settled. A top-level thread launched without `--child` looks the same after its final report as when it stalls, so run `homebased thread unwatch <watch-id>` when that report arrives.
 
   The context watches compact a thread once it sits idle or waiting above its limit, without waking the root. The root hears about it only when the compaction cannot start. Do not add a notify-only watch (no `--action`): each one wakes the root for a full turn, and that turn ends up running the same compaction by hand. Context size is never a reason to replace an agent (see "Keep agents short-lived"). Record the watch ids in the state file. `homebased thread watches` lists them, and `homebased thread unwatch <watch-id>` ends one.
-- Rewrite the state file at every phase boundary, so a compaction at any time loses nothing. A root compaction wakes the root only when no T3 subagent, child thread, task or job is still due to report; otherwise the next report resumes it. To compact the root itself, run `homebased --json thread compact` with no reference: mid-turn it answers `queued`, and T3 compacts the root once the turn ends. Nothing wakes the root after a queued compaction, so use it only when a T3 subagent, child thread, task or job is still due to report. Otherwise run `homebased --json thread watch --context-above <limit> --action compact --once` with a limit a few thousand tokens below the root's current size and end the turn; the watch compacts the root and then wakes it.
+- Rewrite the state file at every phase boundary, so a compaction at any time loses nothing. A root compaction wakes the root only when no T3 subagent, child thread, task or job is still due to report; otherwise the next report resumes it. To compact the root itself, run `homebased --json thread compact` with no reference: mid-turn it answers `queued`, and T3 compacts the root once the turn ends. Nothing wakes the root after a queued compaction, so use it only when a T3 subagent, child thread, task or job is still due to report. Otherwise run `homebased --json thread watch --context-above <limit> --action compact --once` with a limit a few thousand tokens below the root's current size, and different from its persistent watch's limit (the same limit would turn that watch into a one-shot), and end the turn; the watch compacts the root and then wakes it.
 - `homebased --json thread context --children --live` lists the live T3 subagents and child threads with their state, model and context size. Use it to rebuild the Owners table in the state file and to check whether an agent you suspect has stalled is still live.
 - Compact, cancel, message or replace only threads in the root's own tree: the root, the threads it started, and their descendants. Before you act on a thread, confirm that it is in that tree with `homebased --json thread context --children --live` or the owners table in the state file. Do not act on a thread only because it is waiting or large. A compaction that started cannot be undone. Do not compact a thread again soon after it compacted, because that loses detail and saves little.
 - After compaction, re-read the state file before anything else. Take ids and commands from its operations block instead of grepping the transcript or rerunning `--help`. If something you needed was missing, add it to the block.

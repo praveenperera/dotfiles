@@ -15,7 +15,7 @@ Read this when the run coordinates stacked PRs. [ship](../../ship/SKILL.md) cove
 ## Ownership
 
 - One agent owns one stack, or one layer of a stack. Two agents never write to the same branch.
-- Before work starts, record any files shared across stacks in the state file, and say which agent goes first.
+- Check shared files before stacking in parallel. Before launching two branches at the same time, compare the core files each one will edit. When two edit the same core file, either serialize them or name the branch that owns the refactor and put the file under the other's "Not yours". Record the shared files and the choice in the state file.
 - The root decides rebases and merge order. A fix that belongs in a lower PR goes there, and the root has the PRs above it rebased.
 - Only the user merges unless the user says otherwise. Record the merge command and order in the state file for the user.
 - Link every layer to the thread with `link_pull_requests`.

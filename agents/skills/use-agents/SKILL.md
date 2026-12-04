@@ -22,7 +22,7 @@ Praveen has two Claude Ultra plans and one $100 Codex plan. Claude capacity is p
 - Keep the selection for the rest of the session until the user changes it
 - If a selected model is unavailable, report it; do not silently substitute another model or a lower effort
 
-The root thread keeps scope, design decisions, integration, and acceptance. The agent terms in your instructions name the runners: in-session subagent, T3 subagent, child thread, and worker. Give each agent you start a self-contained prompt with the objective, owned scope, excluded scope, decided approach, verification commands, stop conditions, and a final report of changed files, check results, and risks. Do not give two writing agents overlapping scope. Inspect every agent's diff; its report is evidence, not proof.
+The root thread keeps scope, design decisions, integration, and acceptance. The agent terms in your instructions name the runners: in-session subagent, T3 subagent, child thread, and worker. Give each agent you start a self-contained prompt with the objective, owned scope, excluded scope, decided approach, verification commands, stop conditions, and a final report of changed files, check results, and risks. Do not give two writing agents overlapping scope. Inspect every agent's diff; its report is evidence, not proof. Under [orchestrate](../orchestrate/SKILL.md), the implementer's review loop stands in until an irreversible decision needs the diff.
 
 ## Roster
 
@@ -47,7 +47,7 @@ Use **Sonnet 5.5** when you judge that Opus is more than the task needs, such as
 
 Use **Haiku 5.5** only for wide mechanical fan-out, where many cheap slices finish faster than a few Opus runs and a check catches every mistake. Haiku is priced at $0.10/$0.50 per MTok only while the prompt stays under 100K tokens; above that it costs five times as much, while its auto-compaction only starts at 256K. So split the work into slices that each finish well under 100K tokens, such as one directory, file group, or batch of items per agent. If a Haiku pass fails its check or needs a judgment call, rerun it on Opus at `medium` instead of sending repair passes to Haiku.
 
-Send **reviews to Sol at `xhigh`**. For a larger task, run one fresh review of the related change set once the implementation is done and verified; add a second only when another risk area would bloat that prompt. Do not start one reviewer per package or file, do not repeat completed checks, and skip the Sol review for small, reversible changes the root has already checked. When Sol is unavailable or its usage is exhausted, report that and run the review on a fresh Opus at `high`.
+Send **reviews to Sol at `xhigh`**. For a larger task, run one fresh review of the related change set once the implementation is done and verified; add a second only when another risk area would bloat that prompt. Do not start one reviewer per package or file, do not repeat completed checks, and skip the Sol review for small, reversible changes the root has already checked, except a PR under `orchestrate`, whose brief sets the review loop. When Sol is unavailable or its usage is exhausted, report that and run the review on a fresh Opus at `high`.
 
 Use **Astra sparingly**. Consult it at most once or twice in a task, and only for a decision that is expensive to reverse or when the root is stuck after its own attempts. For an ordinary close call, ask a fresh read-only Opus at `high` instead. Do not consult Astra for routine choices with a conventional default.
 
@@ -94,6 +94,8 @@ Pick the runner from the agent terms in your instructions:
 
 When it is unclear whether a task is short, use a worker outside T3. In T3, use a child thread when it may wait on long work, and a T3 subagent otherwise.
 
+Under [orchestrate](../orchestrate/SKILL.md), launch every implementation pass, PR or stacked-PR task, investigation with a deliverable, and async review or workstream that creates a branch or PR or may start its own agents as a child thread, however short. T3 subagents take only quick read-only leaf work there, such as a lookup or the Sol review an implementer child thread starts in its own review loop. Never run an implementer that starts its own review as a T3 subagent, so T3 subagents never nest.
+
 The transport references below still give the model flags, permission rules, prompt contract, and evidence capture to put in the homebased spec.
 
 ## Fan out and report once
@@ -118,7 +120,7 @@ No agent waits in the foreground for a long build, test suite, CI watch, benchma
 
   For a wait under an hour, a child thread can use the background wait that a T3 subagent uses.
 
-- **T3 subagent on a Claude model.** It does no long work and starts no long wait. A T3 subagent that finds its work is long reports `blocked`, so the parent can hand the work to a child thread. For a shorter command it must not wait on in the foreground:
+- **T3 subagent on a Claude model.** It does no long work and starts no long wait. Under `orchestrate` it starts no wait at all and reports in the same turn. A T3 subagent that finds its work is long reports `blocked`, so the parent can hand the work to a child thread. For a shorter command it must not wait on in the foreground:
   1. Submit it from its own session with `homebased task run`.
   2. Start `homebased wait --next --final-only <ids>` as a background Bash command with `timeout: 7200000`, register it with `t3_background_wait`, and end the turn. `--final-only` still prints interim events but exits only when a target ends. A wait accepts only ids submitted from the same session on the same machine.
   3. When the wait exits, handle the events, and before ending that turn start the wait again for every id whose final event has not come yet.
