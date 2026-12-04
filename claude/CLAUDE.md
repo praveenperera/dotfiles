@@ -1,9 +1,15 @@
 <!-- Generated from agents/instructions by `cmd instructions render`; edit those fragments, not this file -->
 
-# Workflow
+# Standards
 
 - Model domain state and ownership with types to exclude invalid states; prefer the proper owner over caller-specific conditionals. Repeated fixes in one area signal a wrong model—fix the model and drop shortcuts before finishing.
 - Encode recurring corrections as types, tests, lints, scripts, or runtime checks instead of repeating instructions.
+- Parse, don't validate: parse untrusted, serialized, or boundary input into strong domain types once at the edge, so downstream code cannot represent invalid states (fallbacks posing as real results, mixed judged and unjudged lists, unkeyed caches, metrics over partial denominators) and never re-checks raw strings or primitives.
+- Make impossible states, impossible
+- Make implicit state machines explicit
+
+# Workflow
+
 - When a step doesn't need my input, keep going, and put status notes in the same message as your next action. Stop and ask only when you can't continue without me.
 - For long multi-step runs, keep a checklist in `_scratch/<short-task>/TASKS.md` (two or three kebab-case words so concurrent runs never collide). At the end, list what needs my input first, then the summary.
 - Put ad hoc inspectable files (Markdown, HTML, screenshots, generated images) in repo-root `_scratch/` (wiped weekly). Put durable findings in `~/code/research`, and tools, scripts, automation prompts, runbooks, and ops notes in `~/code/private-workbench`.
@@ -21,8 +27,6 @@
 # Code
 
 - Comment why, not what: start inline comments lowercase and doc comments capitalized, with no trailing periods and no conversation-dependent context. Document every public library API.
-- Parse, don't validate: parse untrusted, serialized, or boundary input into strong domain types once at the edge, so downstream code cannot represent invalid states (fallbacks posing as real results, mixed judged and unjudged lists, unkeyed caches, metrics over partial denominators) and never re-checks raw strings or primitives.
-- Make impossible states, impossible
 - Prefer ReScript for new JavaScript-targeting application logic when practical. When TypeScript is required, use Effect to model expected errors and dependencies explicitly, and validate external data with Effect Schema instead of unchecked assertions.
 - Remove deprecated code instead of leaving it in place unless asked to preserve the old path.
 - For unfamiliar crates or libraries, inspect docs or source instead of guessing (`target/doc/`, `cargo doc -p <crate>`, `~/.cargo/registry/src`, or `btx`).
