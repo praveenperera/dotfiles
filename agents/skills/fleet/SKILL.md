@@ -42,6 +42,7 @@ These are configured roles and addresses, not proof that a machine is online. Co
 - `ai5090` has three NVMe drives, and all three are for use: build output and scratch on `/build` (TEAM 4 TB), active work on `/shared` (Lexar), and finished data on `/data` (Kingston, which also holds `/` and `~`). For disk layout, where to put datasets, checkpoints, and build output, moving finished data, deduplication, or cleanup on `ai5090` and `code`, read [storage.md](references/storage.md).
 - For compute administration, read `~/code/homelab/ai5090/README.md` and the relevant setup script in `ai5090/scripts/`. Do not rerun provisioning for routine work.
 - For service administration, read the relevant homelab configuration: `main.tf`, `server/etc/avahi/hosts`, `stacks/<name>/`, or `justfile`. Service stacks use `/opt/stack` in their containers.
+- For the home network itself (router, Wi-Fi access point and controller, IoT devices, and LAN diagnostics), read `~/code/private-workbench/ops/homelab/home-network.md`. It is private, so keep its details out of public repos.
 
 ## Extra compute beyond the Fleet
 
