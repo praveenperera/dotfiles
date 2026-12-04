@@ -4,8 +4,8 @@
 
 - Model domain state and ownership with types to exclude invalid states; prefer the proper owner over caller-specific conditionals. Repeated fixes in one area signal a wrong model—fix the model and drop shortcuts before finishing.
 - Parse, don't validate: parse untrusted, serialized, or boundary input into strong domain types once at the edge, so downstream code cannot represent invalid states (fallbacks posing as real results, mixed judged and unjudged lists, unkeyed caches, metrics over partial denominators) and never re-checks raw strings or primitives.
-- Make impossible states, impossible
-- Make implicit state machines explicit
+- Make impossible states, impossible.
+- Make implicit state machines explicit.
 
 # Workflow
 
