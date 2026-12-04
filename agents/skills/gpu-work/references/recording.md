@@ -26,7 +26,7 @@ Add an entry when you choose between designs, keep, revert or park a change, kil
 
 1. **Decisions:** the decision log.
 2. **Results** (numbers, tables, what shipped, what was rejected): the project's topic, such as `R/scriptrs-cuda/<subject>-<date>.md`, linked from the topic README. When the conclusion changes, update the README's status, date and summary.
-3. **Transferable lessons with their evidence:** `R/cuda-kernels/cuda-kernel-lessons-general-2026-10-04.md`, in your project's section or a new `## N. Lessons from <project> (<dates>)`, under the existing bold sub-heads where they fit.
+3. **Transferable lessons with their evidence:** `R/cuda-kernels/cuda-kernel-lessons-general-2026-10-04.md`, under the topic section and bold sub-head where the rule belongs (kernel design, precision and libraries, qualification, parity, measurement, host runtime, cuda-oxide, build, rented boxes, agents), never in a per-project section. Name the project in the bullet; add it to the file's sources list if it's new.
 4. **Rules and gotchas:** the decision log's Skill lines. Never edit this skill during a task; the user decides what goes into it.
 5. **Scripts, runbooks, brief templates and handoffs:** `~/code/private-workbench`; repo-specific commands, gates and rejected ideas go in its `ops/<repo>/hill-climb/README.md`.
 
