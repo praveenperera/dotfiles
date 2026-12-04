@@ -130,19 +130,6 @@ Send a status at phase boundaries, on any schedule the user sets, and when asked
 - Compact, cancel, message or replace only threads in the root's own tree: the root, the threads it started, and their descendants. Before you act on a thread, confirm that it is in that tree with `homebased --json thread context --children --live` or the owners table in the state file. Do not act on a thread only because it is waiting or large. A compaction that started cannot be undone. Do not compact a thread again soon after it compacted, because that loses detail and saves little.
 - After compaction, re-read the state file before anything else. Take ids and commands from its operations block instead of grepping the transcript or rerunning `--help`. If something you needed was missing, add it to the block.
 
-## Release and anti-regression gates
-
-When orchestrating a release or a multi-PR wave that changes compilers, runtimes, or user-facing CLIs, build these gates into the run plan before opening the release PR:
-
-- **Head-to-head previous-release monotonicity:** Run the last shipped release binary alongside the release candidate across the full corpus, regression fixtures, user repros, and upstream conformance suites. Require zero regressions (everything that passed on the previous release must still pass) in **both** default mode and explicit fast-path/strict mode so fallback tiers cannot hide a silent fast-path regression, and zero wrong verdicts overall.
-- **Representation × feature cross-product tests:** Realistic corpora rarely exercise new layouts against every operator or CLI flag. Whenever a wave adds or widens a representation, encoding, or execution mode, add an integration matrix crossing each representation with every consuming operator and mode, and prefer exhaustive dispatch over scattered width or kind checks.
-- **Differential and cross-backend parity:** Run available fuzzers and differential checks across every tier and backend (interpreter, JIT, compiled, GPU) to catch silent semantic drift between implementations.
-- **Fixed-hardware performance and memory non-regression:** Benchmark the previous release against the candidate on the same machine for cold/warm startup, throughput, and peak RSS, and flag any unexpected fallback to a slower tier.
-- **Packaged-artifact clean-environment check:** Smoke-test the final packaged artifact with dev toolchains, build tools, and legacy sidecar binaries removed from `PATH` and disk.
-- **Backend-parity & failure-path enforcement:** Whenever a soundness fix lands in one engine or storage mode (e.g. CPU exact/compact/spill, JIT, interpreter, GPU), enforce and test the same invariant across every sibling engine and storage mode. Include timed saturation/failure-path checks (e.g. large full tables, capacity exhaustion, cancellation) alongside happy-path benchmarks so hangs and livelocks on error paths surface before release.
-- **Whole-subsystem adversarial audit (beyond PR diffs):** Per-PR diff reviews only inspect changed lines, and small-spec fuzzers rarely hit bit-packing caps, hostile text, or failure-path saturation. Before a release, run a fresh whole-subsystem adversarial audit targeting: (1) unchecked bitfield packing, fixed-width counter wraps, and narrowing casts, (2) post-hoc text/regex scraping of generated code or hostile-text injection (prefer typed tracking by construction), (3) frontend-vs-backend split ownership (loaders, config parsers, evaluators), (4) speculative, cancelled, or pruned paths leaking side effects, and (5) failure-path termination under resource exhaustion.
-- **Lock every bug before merge:** Every reproduced user report, cross-version regression, and blocking review finding gets a concrete regression fixture wired into CI before its PR merges.
-
 ## PR stacks
 
 When the run coordinates stacked PRs, read [stacks.md](references/stacks.md).
