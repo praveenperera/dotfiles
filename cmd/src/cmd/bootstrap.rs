@@ -232,9 +232,9 @@ pub fn run_with_flags(sh: &Shell, flags: Bootstrap) -> Result<()> {
 }
 
 pub fn config(sh: &Shell) -> Result<()> {
-    // the linked CLAUDE.md and AGENTS.md are generated, so refuse to deploy ones
-    // that drifted from agents/instructions
-    Instructions::new(crate::dotfiles_dir()?).check()?;
+    // the linked CLAUDE.md and AGENTS.md are generated, so flag ones that drifted
+    // from agents/instructions without blocking the rest of the config
+    Instructions::new(crate::dotfiles_dir()?).warn_on_drift()?;
 
     if let Os::MacOS = Os::current() {
         listen_queue::ensure(sh)?;

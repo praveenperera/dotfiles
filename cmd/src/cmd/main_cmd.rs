@@ -234,8 +234,8 @@ pub enum MainCmd {
     },
 
     /// Render or check CLAUDE.md and AGENTS.md from agents/instructions
-    #[command(arg_required_else_help = true)]
-    Instructions {
+    #[command(visible_alias = "ru", arg_required_else_help = true)]
+    Rules {
         #[command(subcommand)]
         subcommand: crate::cmd::instructions::InstructionsCmd,
     },

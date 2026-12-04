@@ -13,7 +13,7 @@ fn repo_root() -> PathBuf {
 
 fn instructions(root: &Path, action: &str) -> Output {
     Command::new(env!("CARGO_BIN_EXE_cmd"))
-        .args(["instructions", action, "--root"])
+        .args(["rules", action, "--root"])
         .arg(root)
         .output()
         .unwrap()
@@ -95,7 +95,7 @@ fn fragment_edit_fails_check_until_rerendered() {
     assert!(message.contains("claude/CLAUDE.md"), "{message}");
     assert!(message.contains("agents/AGENTS.md"), "{message}");
     assert!(message.contains("agents/GEMINI.md"), "{message}");
-    assert!(message.contains("cmd instructions render"), "{message}");
+    assert!(message.contains("cmd rules render"), "{message}");
 
     let render = instructions(root, "render");
     assert!(render.status.success(), "{}", stderr(&render));
@@ -139,7 +139,7 @@ fn checkout_with_a_missing_fragment_fails_instead_of_using_another_checkout() {
 
     // no --root, so the root comes from the current directory
     let check = Command::new(env!("CARGO_BIN_EXE_cmd"))
-        .args(["instructions", "check"])
+        .args(["ru", "check"])
         .current_dir(root.join("claude"))
         .output()
         .unwrap();

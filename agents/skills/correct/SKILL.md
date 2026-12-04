@@ -31,7 +31,7 @@ Group mistakes into classes (a class counts once it happened twice, or once when
 ## Apply and prove
 
 - For repository fixes: fix the highest-impact classes now (one logical change each), prove each new check fails against a real past mistake, and run the repo's formatter, linter, and tests. Commit only when asked.
-- For global skills or instructions: unless already authorized to edit them, present a compact proposal first. Remember global `CLAUDE.md`, `AGENTS.md`, and `GEMINI.md` are generated from `~/code/dotfiles/agents/instructions/` via `cmd instructions render`.
+- For global skills or instructions: unless already authorized to edit them, present a compact proposal first. Remember global `CLAUDE.md`, `AGENTS.md`, and `GEMINI.md` are generated from `~/code/dotfiles/agents/instructions/` via `cmd rules render`.
 
 ## Reply
 

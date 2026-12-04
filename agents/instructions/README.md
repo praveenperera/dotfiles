@@ -10,11 +10,11 @@ Each fragment is plain Markdown made of `# ` sections. A client section with the
 After an edit, run from anywhere in this checkout:
 
 ```bash
-cmd instructions render   # rewrite the generated files
-cmd instructions check    # fail if any generated file differs from a fresh render
+cmd rules render   # or `cmd ru render`: rewrite the generated files
+cmd rules check    # fail if any generated file differs from a fresh render
 ```
 
-`cmd bootstrap` and `cmd config` run the check before they link anything, and `cargo test` in `cmd/` runs it against the checked-in files.
+`cmd bootstrap` and `cmd config` warn, naming each stale file, when a generated file differs from a fresh render, then carry on linking. `cargo test` in `cmd/` fails on the same drift in the checked-in files.
 
 ## Antigravity
 

@@ -17,7 +17,7 @@ pub const FRAGMENTS_DIR: &str = "agents/instructions";
 
 const COMMON_FRAGMENT: &str = "common.md";
 
-const GENERATED_NOTE: &str = "<!-- Generated from agents/instructions by `cmd instructions render`; edit those fragments, not this file -->";
+const GENERATED_NOTE: &str = "<!-- Generated from agents/instructions by `cmd rules render`; edit those fragments, not this file -->";
 
 /// One generated instruction file and the client fragment layered over `common.md`
 struct Target {
@@ -109,6 +109,32 @@ impl Instructions {
 
     /// Fails, naming each drifted file, when a generated file differs from a fresh render
     pub fn check(&self) -> Result<()> {
+        let drifted = self.drifted()?;
+        if !drifted.is_empty() {
+            bail!("{}", self.drift_message(&drifted));
+        }
+
+        println!("{}", "agent instructions match their fragments".green());
+        Ok(())
+    }
+
+    /// Prints a warning, naming each drifted file and the command that fixes it,
+    /// when a generated file differs from a fresh render
+    pub fn warn_on_drift(&self) -> Result<()> {
+        let drifted = self.drifted()?;
+        if !drifted.is_empty() {
+            eprintln!(
+                "{} {}",
+                "warning:".yellow().bold(),
+                self.drift_message(&drifted)
+            );
+        }
+
+        Ok(())
+    }
+
+    /// Generated files whose content differs from a fresh render
+    fn drifted(&self) -> Result<Vec<&'static str>> {
         let mut drifted = Vec::new();
         for (target, rendered) in self.rendered()? {
             let path = self.0.join(target.output);
@@ -117,16 +143,15 @@ impl Instructions {
             }
         }
 
-        if !drifted.is_empty() {
-            bail!(
-                "{} out of date with {FRAGMENTS_DIR} in {}; edit the fragments, then run `cmd instructions render`",
-                drifted.join(", "),
-                self.0.display(),
-            );
-        }
+        Ok(drifted)
+    }
 
-        println!("{}", "agent instructions match their fragments".green());
-        Ok(())
+    fn drift_message(&self, drifted: &[&str]) -> String {
+        format!(
+            "{} out of date with {FRAGMENTS_DIR} in {}; edit the fragments, then run `cmd rules render` (`cmd ru render`)",
+            drifted.join(", "),
+            self.0.display(),
+        )
     }
 
     fn rendered(&self) -> Result<Vec<(&'static Target, String)>> {

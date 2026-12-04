@@ -142,7 +142,7 @@ pub fn run(sh: &Shell, args: &[OsString]) -> Result<()> {
             Ok(())
         }
         MainCmd::Ship { subcommand } => ship::run_with_flags(subcommand),
-        MainCmd::Instructions { subcommand } => instructions::run(subcommand),
+        MainCmd::Rules { subcommand } => instructions::run(subcommand),
         MainCmd::Skill { subcommand } => {
             let skill_flags = skill::Skill { subcommand };
             skill::run_with_flags(sh, skill_flags)

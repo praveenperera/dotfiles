@@ -1,4 +1,4 @@
-<!-- Generated from agents/instructions by `cmd instructions render`; edit those fragments, not this file -->
+<!-- Generated from agents/instructions by `cmd rules render`; edit those fragments, not this file -->
 
 # Standards
 
