@@ -60,16 +60,15 @@ A common split: the root decides the design (with an Astra second opinion only o
 
 ## Opus 5.5 effort levels
 
-Use `medium` and `high` for Opus 5.5 (`medium` is the default). Use `low` where the table below says. Never run Opus at `xhigh` unless the user asks for it, and never use `max`.
+Use `medium` and `high` for Opus 5.5 (`medium` is the default). Never run Opus at `xhigh` unless the user asks for it, and never use `max`.
 
 Effort controls how much the model verifies, tests edge cases, and uses its own judgment. It is not a general quality dial. Higher effort reduces failures from missed edge cases, untested bugs, and incomplete fixes. It does not fix a wrong approach or a misread requirement; fix the prompt, spec, or model choice instead.
 
-| Effort   | Use for                                                                                                                                                                  |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `low`    | Fast work where the user stays in the loop: brainstorming, sketches, easy or mechanical changes, and a first implementation of a detailed spec that the root will review |
-| `medium` | Feature implementation with a clear spec, tests, migrations, fix passes, cleanups, and docs                                                                              |
-| `high`   | Work where verification or edge cases matter: brownfield bug fixes, investigation and root-cause analysis, triage, verification, computer use, and Claude-only reviews   |
-| `xhigh`  | User-requested only. Hard problems with many hidden edge cases (storage engines, parsers, sanitizers, concurrency, performance) when `high` clearly falls short          |
+| Effort   | Use for                                                                                                                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `medium` | Feature implementation with a clear spec, tests, migrations, fix passes, cleanups, and docs                                                                            |
+| `high`   | Work where verification or edge cases matter: brownfield bug fixes, investigation and root-cause analysis, triage, verification, computer use, and Claude-only reviews |
+| `xhigh`  | User-requested only. Hard problems with many hidden edge cases (storage engines, parsers, sanitizers, concurrency, performance) when `high` clearly falls short        |
 
 Guidance for delegation:
 
@@ -118,6 +117,7 @@ No agent waits in the foreground for a long build, test suite, CI watch, benchma
   4. Once the work is done, run `homebased thread report --summary "<report>" [--file report.md]` as the last step of the turn. It is refused while a task, job, T3 subagent, or child thread of its own still owes the child a result. homebased sends the report to the parent and settles the child once the turn ends.
 
   For a wait under an hour, a child thread can use the background wait that a T3 subagent uses.
+
 - **T3 subagent on a Claude model.** It does no long work and starts no long wait. A T3 subagent that finds its work is long reports `blocked`, so the parent can hand the work to a child thread. For a shorter command it must not wait on in the foreground:
   1. Submit it from its own session with `homebased task run`.
   2. Start `homebased wait --next --final-only <ids>` as a background Bash command with `timeout: 7200000`, register it with `t3_background_wait`, and end the turn. `--final-only` still prints interim events but exits only when a target ends. A wait accepts only ids submitted from the same session on the same machine.
@@ -125,6 +125,7 @@ No agent waits in the foreground for a long build, test suite, CI watch, benchma
   4. Report only a final state: done, failed, or blocked with a reason the root must act on. Never end a turn with only "still waiting".
 
   While a background wait is live, T3 counts the subagent as waiting and does not wake the parent. A turn that ends with no live wait and no final result wakes the parent for nothing. `homebased wait --long` cannot sleep here, because T3 reports the subagent to its parent when its turn ends; it waits up to 115 minutes instead and says that long work belongs in a child thread.
+
 - **T3 subagent on a Codex model.** Codex cannot run a background command that wakes it, so every event would start a turn and wake the parent. Give Codex subagents only work that finishes inside a turn, such as reviews, and send long work to a child thread.
 - **Worker** (`HOMEBASED_TASK_ID` is set). Follow the homebased worker rules: submit the command, report `waiting --on <task-or-job-id>` with notes on what each outcome means and what to do next, and exit. `--on` takes ids of GPU queue jobs submitted from this machine as well as task ids, so park on the job itself instead of a placeholder task. Homebased starts the continuation on its own, and the root does nothing. `homebased wait --long` is refused in a worker. Do not write a `RESUME.md`.
 
