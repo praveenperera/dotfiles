@@ -34,6 +34,7 @@ Every tool call the root makes re-reads the root's whole context. At 170K, a roo
 - The root never waits on, polls or relays an agent's tasks or jobs. Do not call `task_status` on a running T3 subagent or read an agent's thread in a loop. A T3 subagent's completion and a child thread's report wake the root.
 - The root waits only on its own work: T3 subagent completions and child-thread reports, which arrive by themselves, and the homebased tasks and jobs it submitted.
 - Track child threads through their link to the root, not from memory: `homebased --json thread context --children` lists them next to T3 subagents, each with a `child_thread` record, and the root shows `waiting` until every child thread has reported.
+- Settle each child thread as soon as its work is complete, rather than in a batch at the end of the run. Once you accept a child's final report and owe it no follow-up, check its `settled` flag in `homebased --json thread context --children`. homebased settles a child after its report unless a later message or turn reopened it, so when the flag is still `false`, settle it yourself with `t3_thread_organize`, passing its `environmentId` when it runs on another machine. Unsettled finished children clutter the thread list and keep their stall and context watches alive.
 - A notification that says nothing changed is a defect in the brief. Tell that agent once how to keep its wait alive or sleep, and fix the template for the next brief.
 
 ## Keep agents short-lived
