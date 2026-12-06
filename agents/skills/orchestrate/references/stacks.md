@@ -17,4 +17,3 @@
 - Before launching parallel branches, compare core files they touch. On overlap, serialize them or assign the refactor to one branch and list those files under the other's "Not yours"; log the overlap and choice in the state file.
 - The root owns rebases and merge order: route fixes to the lowest PR they belong in, then have upper PRs rebased.
 - Only the user merges unless they say otherwise; record merge order and command in the state file.
-- Link every layer with `link_pull_requests`.
