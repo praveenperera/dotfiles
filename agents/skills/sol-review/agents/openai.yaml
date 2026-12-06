@@ -3,4 +3,4 @@ interface:
   short_description: "Run a Sol xhigh (optional +terra) review, then triage"
   default_prompt: "Use $sol-review to review this change with Sol (add +terra for Sol + Terra) and triage findings."
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true
