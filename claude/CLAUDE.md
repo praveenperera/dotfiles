@@ -70,3 +70,7 @@
 
 - `homebased t3` can add projects and start threads across Fleet machines (see `fleet`).
 - MCP servers via `codemode-mcp`: `linear`, `gmail`, `zoho_infraops`, `calendar`, `reminders`, `xcode`, `secrets`, `onepassword`, `logins`, `superalert`, `superlogical`, `deepwiki`, `context7`, `cloudflare_docs`, `openai_docs`.
+
+# Glossary
+
+- CSD - Compaction Safe Docs
