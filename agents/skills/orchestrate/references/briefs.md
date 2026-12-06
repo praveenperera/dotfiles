@@ -7,7 +7,7 @@ An agent knows only its brief. Use [use-agents](../../use-agents/SKILL.md) for w
 Check these before sending. A brief missing one does not go out.
 
 - **Rules and progress:** the Rules line pointing to `<run-dir>/TASKS.md`, section "Rules", and the Progress line with this agent's own progress file path.
-- **Review loop:** an explicit Review loop line. The default is the loop in [sol-review](../../sol-review/SKILL.md), all before the PR opens: fresh, unguided Sol reviews at that skill's effort by round, its Fix / Known limit / Drop triage, and its stop rule instead of a fixed round count. The PR opens as a draft (`draft: true`) unless the user asked for ready. This holds for every orchestrated PR, however small, and overrides a repo's ship plan draft setting; the root marks a draft ready only when the user asks for ready or authorizes the merge.
+- **Review loop:** an explicit Review loop line. The default is [sol-review](../../sol-review/SKILL.md) before the PR opens. The PR opens as a draft (`draft: true`) unless the user asked for ready. This holds for every orchestrated PR, however small, and overrides a repo's ship plan draft setting; the root marks a draft ready only when the user asks for ready or authorizes the merge.
 - **Not yours:** each parallel branch that touches files next to this scope, by branch name (and its agent, if useful), along with what else the agent must not touch.
 
 ## Template
@@ -30,7 +30,7 @@ Progress (child thread; omit for a read-only T3 subagent): after each item, upda
 Long work (child thread): follow "Long work" in ~/.agents/skills/use-agents/SKILL.md. Submit long work yourself and sleep on it with `homebased wait --long`. Send one report with `homebased thread report` once you are done, failed or blocked; it settles this thread. A progress update, such as "downloads are running", is not a report.
 Long work (T3 subagent): this is read-only leaf work that finishes in this turn. Start no waits and no agents; if the work needs either, report blocked. End the turn only with a final report.
 
-Review loop: when the change is verified and before opening the PR, follow ~/.agents/skills/sol-review/SKILL.md on this branch<, with +terra> (or <provider and model>): fresh unguided reviews through delegate_task at its effort by round, its Fix / Known limit / Drop triage, and delta reviews until its stop rule. If a concern survives two fixes, report blocked with it as a design problem. Open the PR as a draft (`draft: true`)<, or ready if the user asked>, with the known limits in its body. <For a brief that produces no PR: skip review, or name the review.> Report the final verdict, not each round, with the head SHA it covered, the reviewer model and effort, and the known limits.
+Review loop: when the change is verified and before opening the PR, run ~/.agents/skills/sol-review/SKILL.md on this branch<, with +terra> (or <provider and model>) through delegate_task. If a concern survives two fixes, report blocked with it as a design problem. Open the PR as a draft (`draft: true`)<, or ready if the user asked>, with the known limits in its body. <For a brief that produces no PR: skip review, or name the review.> Report the final verdict, not each round.
 
 Shared resources: do not delete files, reorder queues, rebase or merge other PRs, or take locks that are not yours. List what you need in your report.
 
@@ -42,9 +42,6 @@ Report only a final state, and start it with one sentence on what the result mea
 
 ## Notes
 
-- Do not mention context sizes, limits or compaction in a brief, or in a message to an agent. The root's watches handle compaction. An agent that knows its limit stops early to hand off.
-- Point to the state file instead of pasting rules into the brief, so a correction lands in one place.
 - The state file, the PR bar file and any other file a brief links to live on the root's machine. For an agent on another machine, such as `code.local`, use the "another machine" Rules line and give every other root-side file the same `ssh <host> cat <path>` form, or `scp <host>:<path> .` for a file it needs locally. Check once that the host can read the file over ssh before the first brief to that machine. Do not paste the rules into the brief or a message instead; a pasted copy goes stale at the next correction.
 - Put an agent's progress file on the machine it runs on, and record that machine and path in the state file. The root reads it over ssh when it replaces the agent.
-- Name the agent in any message that corrects it. When a correction applies to several agents, send it to each one.
 - Only a child thread's brief may grant nested delegation. When it does, name the model and effort it may use and how many reviews it may start.
