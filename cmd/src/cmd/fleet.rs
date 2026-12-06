@@ -17,8 +17,17 @@ const DFU_COMMAND: &str = "/home/praveen/.local/bin/dfu";
 const MINI_HOST: &str = "praveen@main";
 /// The Mac mini's Homebased Fleet name
 const MINI_FLEET_NAME: &str = "main";
+/// Bare-metal RTX 5090 host `forge`, over LAN SSH (Tailscale SSH from `code` is blocked)
+const FORGE_HOST: &str = "praveen@192.168.1.30";
+/// `forge`'s Homebased Fleet name
+const FORGE_FLEET_NAME: &str = "forge";
+/// System `hostctl` binary installed on bare-metal hosts such as `forge`
+const HOSTCTL_BIN: &str = "/usr/local/sbin/hostctl";
 /// Pulls dotfiles on the Mac mini; `~` expands in its remote shell
 const MINI_PULL: &str = "GIT_TERMINAL_PROMPT=0 git -C ~/code/dotfiles up";
+/// Pulls dotfiles on `forge` without relying on a linked `~/.gitconfig` `up` alias
+const FORGE_PULL: &str = "GIT_TERMINAL_PROMPT=0 git -C ~/code/dotfiles pull --rebase --prune && \
+    GIT_TERMINAL_PROMPT=0 git -C ~/code/dotfiles submodule update --init --recursive";
 /// Where the update pane records fleet-update's exit code, since tmux exits 0
 /// when its session ends, whatever the command in it returned
 const STATUS_DIR: &str = "/home/praveen/.local/state/fleet-update";
@@ -31,10 +40,14 @@ const GPU_AB_UPDATE: &str = "set -o pipefail; \
 /// Terminal type for ssh and tmux when the caller has no usable one
 const FALLBACK_TERM: &str = "xterm-256color";
 
-/// Macs that `fleet update` reaches through a queued Homebased task instead of
-/// ssh; Homebased sends it once the machine answers, so the mba, which is often
-/// asleep, runs it when it wakes and the Mac mini runs it at once
-const QUEUED_MACHINES: &[&str] = &["mba", "main"];
+/// Machines that `fleet update` reaches through a queued Homebased task instead
+/// of ssh in safe mode; Homebased sends it once the machine answers, so the mba,
+/// which is often asleep, runs it when it wakes while main and forge run at once
+const QUEUED_SAFE_MACHINES: &[&str] = &["mba", "main", "forge"];
+
+/// Machines that still use a queued Homebased task under `--all`; `forge` runs
+/// `hostctl update --all` interactively over ssh instead so `sudo` works
+const QUEUED_FULL_MACHINES: &[&str] = &["mba", "main"];
 
 /// Homebased coalesce key, so the updates a sleeping machine missed run once
 const UPDATE_COALESCE_KEY: &str = "fleet-update";
@@ -53,8 +66,8 @@ pub struct Fleet {
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum FleetCmd {
-    /// Pull ~/code/dotfiles with git up on ai5090, code, and the Mac mini
-    /// (main), through ssh from any other machine
+    /// Pull ~/code/dotfiles with git up on ai5090, code, forge, and the Mac
+    /// mini (main), through ssh from any other machine
     ///
     /// A failed pull on one does not stop the others; it exits non-zero
     /// when any of them failed
@@ -62,12 +75,12 @@ pub enum FleetCmd {
     DotfilesUp,
 
     /// Pull ~/code/dotfiles, then update Codex, Claude Code, Grok Build, and
-    /// installed cmd, cln, Homebased, codemode-mcp, and gpu-ab on ai5090 and
-    /// code; update cmd and any installed cln, aps, Homebased, codemode-mcp,
-    /// and gpu-ab on the calling machine too if it was not updated remotely.
-    /// Each Homebased update also checks out the Homebased skill at the
-    /// matching release tag, and codemode-mcp and gpu-ab install their latest
-    /// release binaries
+    /// installed cmd, cln, Homebased, codemode-mcp, and gpu-ab on ai5090, code,
+    /// and forge; update cmd and any installed cln, aps, Homebased,
+    /// codemode-mcp, and gpu-ab on the calling machine too if it was not
+    /// updated remotely. Each Homebased update also checks out the Homebased
+    /// skill at the matching release tag, and codemode-mcp and gpu-ab install
+    /// their latest release binaries
     ///
     /// It also deploys the homelab files each machine runs, as pushed to
     /// homelab's origin/master, through ~/code/homelab/scripts/fleet-sync
@@ -76,10 +89,14 @@ pub enum FleetCmd {
     /// path proxy on ai5090, code, the Mac mini, and the mba, each only when
     /// it changed
     ///
-    /// The Mac mini (main) and the mba get their update as a queued Homebased
-    /// task that runs `fleet update --local` there. The mini runs it at once;
-    /// the mba, which is often asleep, runs it once someone has used it for two
-    /// minutes, and queued updates it missed collapse to one
+    /// The Mac mini (main), the mba, and (in safe mode) forge get their update
+    /// as a queued Homebased task that runs `fleet update --local` there; on
+    /// bare-metal `hostctl` hosts such as forge, `--local` delegates to
+    /// `hostctl update` plus `homebased-skill-sync`. Under `--all`, forge runs
+    /// `hostctl update --all` interactively over LAN ssh so sudo works for APT
+    /// upgrades and T3 Code. The mini and forge run at once; the mba, which is
+    /// often asleep, runs it once someone has used it for two minutes, and
+    /// queued updates it missed collapse to one
     ///
     /// Run on a machine other than ai5090 and code, such as the mini, it also
     /// pulls that machine's ~/code/dotfiles before updating its tools
@@ -187,6 +204,20 @@ fn run_dfu(sh: &Shell) -> Result<()> {
         });
     }
 
+    if on_forge(sh) {
+        pull_dotfiles(&mut failures);
+    } else {
+        step(&mut failures, "forge", || {
+            eprintln!("\nUpdating forge");
+            cmd!(
+                sh,
+                "ssh -o BatchMode=yes -o ConnectTimeout=10 {FORGE_HOST} {FORGE_PULL}"
+            )
+            .run()?;
+            Ok(())
+        });
+    }
+
     finish(failures)
 }
 
@@ -197,7 +228,28 @@ fn pull_dotfiles(failures: &mut Vec<String>) {
         let dotfiles = dotfiles
             .to_str()
             .ok_or_else(|| eyre!("non-UTF-8 path {}", dotfiles.display()))?;
-        run_attached("git", &["-C", dotfiles, "up"])
+        let has_alias = Command::new("git")
+            .args(["config", "--get", "alias.up"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success());
+        if has_alias {
+            run_attached("git", &["-C", dotfiles, "up"])
+        } else {
+            run_attached("git", &["-C", dotfiles, "pull", "--rebase", "--prune"])?;
+            run_attached(
+                "git",
+                &[
+                    "-C",
+                    dotfiles,
+                    "submodule",
+                    "update",
+                    "--init",
+                    "--recursive",
+                ],
+            )
+        }
     });
 }
 
@@ -206,7 +258,7 @@ fn run_update(sh: &Shell, mode: UpdateMode) -> Result<()> {
     unlock_keychain_for_gh(sh);
 
     // queued first, so a remote failure below cannot skip a queued machine
-    queue_machine_updates(sh);
+    queue_machine_updates(sh, mode);
 
     let local = on_ai5090(sh);
     require_update_command(local)?;
@@ -234,12 +286,24 @@ fn run_update(sh: &Shell, mode: UpdateMode) -> Result<()> {
         remote_result(local, mode)
     });
 
+    if mode == UpdateMode::Full && !on_forge(sh) {
+        step(&mut failures, "forge", || {
+            let (program, args) = forge_full_update_argv();
+            let args = args.iter().map(String::as_str).collect::<Vec<_>>();
+            run_attached(program, &args)
+        });
+    }
+
     // fleet-update pulls ai5090 and code, and a queued update pulls the
-    // machine it runs on, but this machine is neither when it is the mini or
-    // the mba
+    // machine it runs on, but this machine is neither when it is the mini,
+    // the mba, or forge
     if !updated_by_remote_script(sh) {
-        pull_dotfiles(&mut failures);
-        update_tools(sh, &mut failures);
+        if has_hostctl() {
+            run_hostctl_update(sh, mode, &mut failures);
+        } else {
+            pull_dotfiles(&mut failures);
+            update_tools(sh, &mut failures);
+        }
     }
 
     finish(failures)
@@ -274,9 +338,55 @@ fn run_local_update(sh: &Shell) -> Result<()> {
     unlock_keychain_for_gh(sh);
 
     let mut failures = Vec::new();
-    pull_dotfiles(&mut failures);
-    update_tools(sh, &mut failures);
+    if has_hostctl() {
+        run_hostctl_update(sh, UpdateMode::Safe, &mut failures);
+    } else {
+        pull_dotfiles(&mut failures);
+        update_tools(sh, &mut failures);
+    }
     finish(failures)
+}
+
+/// Update a bare-metal `hostctl`-managed host (`forge`, `storm`) and sync the Homebased skill
+fn run_hostctl_update(sh: &Shell, mode: UpdateMode, failures: &mut Vec<String>) {
+    step(failures, "hostctl update", || {
+        let mut args = vec!["update"];
+        if mode == UpdateMode::Full {
+            args.push("--all");
+        }
+        run_attached(HOSTCTL_BIN, &args)
+    });
+
+    if has_tool(sh, "homebased") {
+        step(failures, "homebased skill", || {
+            let sync = dotfiles_dir()?.join(HOMEBASED_SKILL_SYNC);
+            let sync = sync
+                .to_str()
+                .ok_or_else(|| eyre!("non-UTF-8 path {}", sync.display()))?;
+            run_attached(sync, &[])
+        });
+    }
+}
+
+fn has_hostctl() -> bool {
+    std::path::Path::new(HOSTCTL_BIN).is_file()
+}
+
+/// Interactive ssh command that runs `hostctl update --all` on `forge`
+fn forge_full_update_argv() -> (&'static str, Vec<String>) {
+    let remote = format!(
+        "{HOSTCTL_BIN} update --all && if command -v homebased >/dev/null 2>&1 && [ -x \"$HOME/code/dotfiles/{HOMEBASED_SKILL_SYNC}\" ]; then \"$HOME/code/dotfiles/{HOMEBASED_SKILL_SYNC}\"; fi"
+    );
+    (
+        "ssh",
+        vec![
+            "-tt".to_owned(),
+            "-o".to_owned(),
+            "ConnectTimeout=10".to_owned(),
+            FORGE_HOST.to_owned(),
+            remote,
+        ],
+    )
 }
 
 /// Update cmd and any installed cln, aps, Homebased, codemode-mcp, and gpu-ab on this machine
@@ -438,17 +548,24 @@ fn finish(failures: Vec<String>) -> Result<()> {
     Err(eyre!("update failed for {}", failures.join(", ")))
 }
 
+fn queued_machines(mode: UpdateMode) -> &'static [&'static str] {
+    match mode {
+        UpdateMode::Safe => QUEUED_SAFE_MACHINES,
+        UpdateMode::Full => QUEUED_FULL_MACHINES,
+    }
+}
+
 /// Queue `fleet update --local` on each queued machine other than this one
 ///
 /// A failure here only warns: the rest of the fleet still updates
-fn queue_machine_updates(sh: &Shell) {
+fn queue_machine_updates(sh: &Shell, mode: UpdateMode) {
     if !has_tool(sh, "homebased") {
-        eprintln!("homebased is not installed, so no update is queued for the mba or main");
+        eprintln!("homebased is not installed, so no update is queued for mba, main, or forge");
         return;
     }
 
     let this_machine = local_fleet_name();
-    for machine in QUEUED_MACHINES {
+    for machine in queued_machines(mode) {
         if this_machine.as_deref() == Some(*machine) {
             continue;
         }
@@ -768,6 +885,13 @@ fn on_ai5090(sh: &Shell) -> bool {
         .is_ok_and(|name| is_ai5090_host(&name))
 }
 
+fn on_forge(sh: &Shell) -> bool {
+    local_fleet_name().as_deref() == Some(FORGE_FLEET_NAME)
+        || cmd!(sh, "hostname -s")
+            .read()
+            .is_ok_and(|name| is_forge_host(&name))
+}
+
 fn updated_by_remote_script(sh: &Shell) -> bool {
     cmd!(sh, "hostname -s")
         .read()
@@ -778,6 +902,10 @@ fn is_ai5090_host(hostname: &str) -> bool {
     hostname.trim() == "ai5090"
 }
 
+fn is_forge_host(hostname: &str) -> bool {
+    hostname.trim() == FORGE_FLEET_NAME
+}
+
 fn is_remote_updated_host(hostname: &str) -> bool {
     matches!(hostname.trim(), "ai5090" | "code")
 }
@@ -785,8 +913,10 @@ fn is_remote_updated_host(hostname: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{
-        fallback_term, is_ai5090_host, is_remote_updated_host, pane_command, runs_update,
-        shell_quote, update_argv, UpdateMode, FALLBACK_TERM, HOST, STATUS_DIR, UPDATE_COMMAND,
+        fallback_term, forge_full_update_argv, is_ai5090_host, is_forge_host,
+        is_remote_updated_host, pane_command, queued_machines, runs_update, shell_quote,
+        update_argv, UpdateMode, FALLBACK_TERM, FORGE_HOST, HOST, HOSTCTL_BIN, STATUS_DIR,
+        UPDATE_COMMAND,
     };
 
     #[test]
@@ -896,5 +1026,18 @@ mod tests {
         );
         assert_eq!(args[7], shell_quote(&pane_command(UpdateMode::Full)));
         assert_eq!(args.len(), 8);
+    }
+
+    #[test]
+    fn safe_mode_queues_forge_while_full_mode_runs_hostctl_over_ssh() {
+        assert_eq!(queued_machines(UpdateMode::Safe), ["mba", "main", "forge"]);
+        assert_eq!(queued_machines(UpdateMode::Full), ["mba", "main"]);
+        assert!(is_forge_host("forge\n"));
+        assert!(!is_forge_host("code"));
+
+        let (program, args) = forge_full_update_argv();
+        assert_eq!(program, "ssh");
+        assert_eq!(args[..4], ["-tt", "-o", "ConnectTimeout=10", FORGE_HOST]);
+        assert!(args[4].starts_with(&format!("{HOSTCTL_BIN} update --all")));
     }
 }

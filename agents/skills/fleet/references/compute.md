@@ -8,6 +8,8 @@ Submit every GPU run through the resource queue, smoke tests included, such as a
 
 `ai5090` has about 61 GiB of usable RAM. Incus limits `code` to that minus 6 GiB (about 55 GiB) and 28 GiB of swap. Submit non-Docker jobs through Homebased; `homebased.service` caps them together at the container's memory minus 8 GiB with 8 GiB of swap, and a job over the cap is OOM-killed. Check the live values with `free -h` and `systemctl --user show homebased.service -p MemoryMax -p MemoryCurrent`.
 
+`forge` is bare metal (no Incus) with about 60 GiB of usable RAM, zswap (`zstd`, 20% pool) backed by an 8 GiB `/swapfile`, and an RTX 5090 (32 GB VRAM, 475 W enforced power limit) exposed via Homebased `gpu0`. Its `homebased.service` is also capped at host RAM minus 8 GiB with 8 GiB of swap, while `sshd`, `tailscaled`, `earlyoom`, and `hostctl-rescue.service` stay pinned in protected `rescue.slice` (`https://forge.camel-scylla.ts.net/rescue/`). Docker containers on `forge` run outside `homebased.service`, so pass equal `--memory` and `--memory-swap` flags there too.
+
 Docker containers run under the `code` Docker daemon, outside `homebased.service`, so its cap does not reach them even when a Homebased task starts them. Cap each nested Docker job, so that one job cannot use the full container limit. Leave several GiB for the kernel, SSH, Incus, and other work in `code`. For a single training job, pass both flags and keep them equal so the container cannot fill host swap:
 
 ```bash
