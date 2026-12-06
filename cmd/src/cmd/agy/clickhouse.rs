@@ -9,7 +9,7 @@ use url::Url;
 use crate::runtime::current_thread_runtime;
 
 pub struct ClickHouse {
-    // reqwest pools connections on the runtime that opened them, so every insert uses this one
+    // reqwest binds connections to the runtime that opened them, so every insert uses this one
     runtime: tokio::runtime::Runtime,
     client: Client,
     endpoint: String,
@@ -19,8 +19,11 @@ pub struct ClickHouse {
 
 impl ClickHouse {
     pub fn new(endpoint: &str, user: &str, password: &str) -> Result<Self> {
+        // no idle pool: the runtime only turns inside block_on, so a pooled connection never sees
+        // ClickHouse close it after keep_alive_timeout, and the next POST hits a broken pipe
         let client = Client::builder()
             .timeout(Duration::from_secs(600))
+            .pool_max_idle_per_host(0)
             .build()?;
 
         Ok(Self {
@@ -36,13 +39,14 @@ impl ClickHouse {
     /// `{name:Type}` placeholder in the query so values are never spliced into it
     pub fn select(&self, query: &str, params: &[(&str, &str)]) -> Result<String> {
         let mut url = Url::parse(&format!("{}/", self.endpoint))?;
-        url.query_pairs_mut().append_pair("query", query);
         for (name, value) in params {
             url.query_pairs_mut()
                 .append_pair(&format!("param_{name}"), value);
         }
 
-        self.send(url, Vec::new(), "running a query")
+        // the query goes in the body: ClickHouse 26 refuses a POST with no body, since reqwest
+        // sends an empty one without a Content-Length header
+        self.send(url, query.as_bytes().to_vec(), "running a query")
     }
 
     /// Inserts rows into `chat.<table>`, waiting until ClickHouse has written them

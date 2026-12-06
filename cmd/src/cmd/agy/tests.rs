@@ -502,14 +502,19 @@ fn a_fresh_watcher_sends_only_unsent_calls() {
 /// holds, rather than send every call of a changed conversation again
 #[test]
 fn an_upload_without_call_records_skips_calls_clickhouse_holds() {
-    use wiremock::matchers::{method, query_param};
+    use wiremock::matchers::{body_string, header, method};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let server = runtime.block_on(async {
         let server = MockServer::start().await;
+        // ClickHouse refuses a POST without a Content-Length, so the query must travel as a body
         Mock::given(method("POST"))
-            .and(query_param("query", super::STORED_CALLS))
+            .and(body_string(super::STORED_CALLS))
+            .and(header(
+                "content-length",
+                super::STORED_CALLS.len().to_string().as_str(),
+            ))
             .respond_with(
                 ResponseTemplate::new(200)
                     .set_body_string("antigravity:cascade-1\t1\nantigravity:other\t9\n"),
