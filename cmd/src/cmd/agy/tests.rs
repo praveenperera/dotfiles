@@ -587,17 +587,17 @@ fn an_upload_without_call_records_skips_calls_clickhouse_holds() {
 fn each_clickhouse_request_opens_its_own_connection() {
     use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpListener;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
 
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
-    let accepted = Arc::new(AtomicUsize::new(0));
-    let counter = Arc::clone(&accepted);
+    // the connection each request arrived on, by the order the server accepted it
+    let served = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&served);
     std::thread::spawn(move || {
-        for stream in listener.incoming() {
+        for (connection, stream) in listener.incoming().enumerate() {
             let Ok(stream) = stream else { break };
-            counter.fetch_add(1, Ordering::SeqCst);
+            let log = Arc::clone(&log);
             // answer every request on the connection and keep it open, as ClickHouse does until
             // its keep_alive_timeout
             std::thread::spawn(move || {
@@ -621,6 +621,7 @@ fn each_clickhouse_request_opens_its_own_connection() {
                     }
                     let mut body = vec![0; length];
                     reader.read_exact(&mut body).unwrap();
+                    log.lock().unwrap().push(connection);
                     writer
                         .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: keep-alive\r\n\r\nok")
                         .unwrap();
@@ -633,7 +634,9 @@ fn each_clickhouse_request_opens_its_own_connection() {
         super::clickhouse::ClickHouse::new(&format!("http://{address}"), "chat", "x").unwrap();
     assert_eq!(clickhouse.select("SELECT 1", &[]).unwrap(), "ok");
     clickhouse.insert("requests", b"{}\n").unwrap();
-    assert_eq!(accepted.load(Ordering::SeqCst), 2);
+    // counting accepts alone would pass a pool that opened a spare connection but reused the
+    // first, so check which connection served each request
+    assert_eq!(*served.lock().unwrap(), [0, 1]);
 }
 
 #[test]
