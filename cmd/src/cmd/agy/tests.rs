@@ -502,14 +502,16 @@ fn a_fresh_watcher_sends_only_unsent_calls() {
 /// holds, rather than send every call of a changed conversation again
 #[test]
 fn an_upload_without_call_records_skips_calls_clickhouse_holds() {
-    use wiremock::matchers::{body_string, header, method};
+    use wiremock::matchers::{body_string, header, method, query_param_is_missing};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let server = runtime.block_on(async {
         let server = MockServer::start().await;
-        // ClickHouse refuses a POST without a Content-Length, so the query must travel as a body
+        // ClickHouse refuses a POST without a Content-Length, so the query must travel as a body,
+        // and only there, since ClickHouse joins a URL query and a body into one
         Mock::given(method("POST"))
+            .and(query_param_is_missing("query"))
             .and(body_string(super::STORED_CALLS))
             .and(header(
                 "content-length",
@@ -576,6 +578,62 @@ fn an_upload_without_call_records_skips_calls_clickhouse_holds() {
         request_ids(&inserted_requests()),
         ["cascade-1:2", "cascade-1:0", "cascade-1:1", "cascade-1:2"]
     );
+}
+
+/// ClickHouse closes an idle connection after its keep_alive_timeout, which the client's
+/// runtime never sees between requests, so each request must open its own connection rather than
+/// write to a pooled one the server may have closed
+#[test]
+fn each_clickhouse_request_opens_its_own_connection() {
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::net::TcpListener;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let accepted = Arc::new(AtomicUsize::new(0));
+    let counter = Arc::clone(&accepted);
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(stream) = stream else { break };
+            counter.fetch_add(1, Ordering::SeqCst);
+            // answer every request on the connection and keep it open, as ClickHouse does until
+            // its keep_alive_timeout
+            std::thread::spawn(move || {
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut writer = stream;
+                loop {
+                    let mut length = 0;
+                    loop {
+                        let mut line = String::new();
+                        if reader.read_line(&mut line).unwrap_or(0) == 0 {
+                            return;
+                        }
+                        if line == "\r\n" {
+                            break;
+                        }
+                        if let Some((name, value)) = line.split_once(':') {
+                            if name.eq_ignore_ascii_case("content-length") {
+                                length = value.trim().parse().unwrap();
+                            }
+                        }
+                    }
+                    let mut body = vec![0; length];
+                    reader.read_exact(&mut body).unwrap();
+                    writer
+                        .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: keep-alive\r\n\r\nok")
+                        .unwrap();
+                }
+            });
+        }
+    });
+
+    let clickhouse =
+        super::clickhouse::ClickHouse::new(&format!("http://{address}"), "chat", "x").unwrap();
+    assert_eq!(clickhouse.select("SELECT 1", &[]).unwrap(), "ok");
+    clickhouse.insert("requests", b"{}\n").unwrap();
+    assert_eq!(accepted.load(Ordering::SeqCst), 2);
 }
 
 #[test]
