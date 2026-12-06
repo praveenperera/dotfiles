@@ -1,6 +1,6 @@
 ---
 name: sol-review
-description: Review one change with GPT-6.2 Sol at xhigh (optionally paired with GPT-6.1 Terra at max for risky changes), then triage findings against the code and fix only reachable failures. Use only when the user explicitly asks for a Sol or Codex review, invokes $sol-review or /sol-review, or an orchestrate brief's Review loop names this skill. Never start one unasked.
+description: Run a GPT-6.2 Sol review (optionally + Terra) of one change and triage the findings. Use only when the user asks for a Sol or Codex review, or an orchestrate brief names this skill.
 ---
 
 # Sol review
