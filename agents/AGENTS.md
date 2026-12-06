@@ -77,6 +77,7 @@
 
 - CSD - Compaction Safe Docs
 - CH - ClickHouse (db on code)
+- pw - private workbench (`~/code/private-workbench`)
 
 # Skills
 
