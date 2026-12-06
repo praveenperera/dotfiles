@@ -75,6 +75,7 @@
 # Glossary
 
 - CSD - Compaction Safe Docs
+- CH - ClickHouse (db on code)
 
 # Skills
 
