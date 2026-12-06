@@ -60,11 +60,13 @@ Compact limits: root `200k`, Claude T3 subagents and child threads `250k`, Codex
 ```bash
 # root: at start and after any restart or manual /compact, at its recorded limit
 homebased --json thread watch --context-above <recorded-limit> --action compact
-# each Claude T3 subagent or child thread on launch
+# each Claude T3 subagent, by the thread id delegate_task returned
 homebased --json thread watch <thread-id> --context-above 250k --action compact
-# stalls for live direct agents; rerun after launching more
+# stalls for T3 subagents; rerun after starting more
 homebased --json thread watch --children --stalled-after 20m
 ```
+
+`homebased t3 launch --child` arms both watches on a child thread itself (no context watch for a non-Claude child). Record the ids from its `watches.armed`, and run each command in `watches.failed` by hand.
 
 - Never use `--children` for context watches (no model filter; stacks duplicate limits) or omit `--action compact` (notify-only wakes the root needlessly).
 - Rewrite the state file at each phase boundary. After any compaction, re-read it first, use its Operations ids and commands, and add anything missing.
