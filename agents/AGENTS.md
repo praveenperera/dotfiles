@@ -63,7 +63,6 @@
 - Prefer `eyre` (`color-eyre` for CLIs) over `anyhow`, and `turso` + `toasty` over raw SQLite.
 - Fix clippy lints directly instead of silencing them with `allow`/`warn` unless justified; use `cargo fix --allow-dirty` only when the working tree is clean of unrelated changes.
 - Use named imports, inline `{var}` capture in format/log macros, and `#[cfg(test)]` only on `mod tests` / `mod test_support`. `info` and `error` logs may start uppercase.
-- On the Linux container `code`, keep Cargo build output off tmpfs (never `CARGO_TARGET_DIR=/tmp/...`); use a separate disk-backed target dir for concurrent builds instead of cleaning a shared one.
 
 # Docker image builds
 

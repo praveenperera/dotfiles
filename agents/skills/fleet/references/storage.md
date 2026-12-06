@@ -19,7 +19,7 @@ The host and Mac mini do not mount `/shared` or `/data`. All of these are Incus 
 ## Where to write
 
 - Write new datasets, preprocessing output, and training runs under `/shared`.
-- Put large scratch work, extracted archives, and build output under `/build`. Do not set `CARGO_TARGET_DIR` to `/tmp`; `/tmp` is tmpfs.
+- Put large scratch work, extracted archives, and build output under `/build`.
 - Keep large caches and downloads, such as model hubs or dataset mirrors, under `/shared` or `/build`, not in `~/.cache` or `~/code`, which are on the Kingston. Put a cache on the same mount as the trees that hardlink from it: uv's cache is under `/build` because most venvs are, so create new venvs under `/build` too. When a tool has no setting for its cache path, link its default directory to the new location, as `~/.vesuvius` is.
 - Read finished data from `/data` or `/shared`. Older `/shared` paths for moved trees are symlinks into `/data`, so existing scripts keep working.
 - Keep the Lexar below about 70 percent full and the TEAM and the Kingston below about 80 percent. All three are DRAM-less, and writes slow sharply once a drive's write cache fills.
