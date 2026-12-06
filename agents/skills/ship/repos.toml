@@ -56,6 +56,17 @@ steps = ["commit", "push", "deploy", "clean"]
 deploy = ["just deploy <item>"]
 notes = "Run `just deploy <item>` once per stack or item the change touched; see the deploy recipe comment for item names. Never run it without an item, since that opens an fzf picker"
 
+[repos."praveenperera/books-sync"]
+steps = ["sol", "commit", "push", "deploy", "clean"]
+deploy = [
+  "docker buildx build -t 192.168.1.14:5000/book-sync:v<next> --load .",
+  "docker save 192.168.1.14:5000/book-sync:v<next> | gzip -1 | ssh root@media 'gunzip | docker load && docker push 192.168.1.14:5000/book-sync:v<next>'",
+  "sed -i 's#192.168.1.14:5000/book-sync:v[0-9]*#192.168.1.14:5000/book-sync:v<next>#' ~/code/homelab/stacks/media/docker-compose.yml",
+  "git -C ~/code/homelab commit -m 'Deploy book-sync v<next> with <summary>' stacks/media/docker-compose.yml",
+  "scp ~/code/homelab/stacks/media/docker-compose.yml root@media:/opt/stack/docker-compose.yml && ssh root@media 'cd /opt/stack && docker compose up -d book-sync'",
+]
+notes = "Commit straight to master. <next> is one past the `book-sync:vN` tag in ~/code/homelab/stacks/media/docker-compose.yml. Before the scp, check `ssh root@media cat /opt/stack/docker-compose.yml` matches the homelab copy apart from this change. Migrations apply on startup. If nginx.conf in the homelab media stack changed too, scp it to /opt/stack/nginx.conf and run `docker exec nginx nginx -s reload` (check the container name). Verify `docker inspect book-sync` shows the new image and healthy, then load https://media.camel-scylla.ts.net/books/ and the changed pages"
+
 [repos."praveenperera/lookout-hub"]
 steps = ["commit", "push", "deploy", "clean"]
 deploy = [
