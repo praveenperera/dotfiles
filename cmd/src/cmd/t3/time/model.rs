@@ -9,7 +9,7 @@ use serde_json::Value;
 
 /// Bumped when `Collection` changes shape, so a machine running an older
 /// `cmd` is reported as out of date instead of being misread
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// Half-open UTC range `[since, until)` that prompts and views must fall in
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,6 +39,7 @@ pub enum Source {
     T3,
     ClaudeCode,
     Codex,
+    Antigravity,
     #[serde(rename = "clickhouse")]
     ClickHouse,
 }
@@ -49,6 +50,7 @@ impl Source {
             Self::T3 => "T3",
             Self::ClaudeCode => "Claude Code transcripts",
             Self::Codex => "Codex rollouts",
+            Self::Antigravity => "Antigravity CLI",
             Self::ClickHouse => "ClickHouse",
         }
     }
@@ -60,10 +62,11 @@ impl Source {
 pub enum Agent {
     Claude,
     Codex,
+    Antigravity,
 }
 
-/// A Claude Code or Codex session id, the key that T3, the local transcripts,
-/// and ClickHouse all record
+/// A Claude Code, Codex, or Antigravity session id, the key that T3, the local
+/// transcripts, and ClickHouse all record
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct SessionId {
     pub agent: Agent,
@@ -75,6 +78,7 @@ impl fmt::Display for SessionId {
         let agent = match self.agent {
             Agent::Claude => "claude",
             Agent::Codex => "codex",
+            Agent::Antigravity => "antigravity",
         };
 
         write!(formatter, "{agent}:{}", self.id)
@@ -303,7 +307,9 @@ pub fn typed_block(text: &str) -> bool {
     }
 
     if text.starts_with('<') {
-        return text.starts_with("<command-name>") || text.starts_with("<command-message>");
+        return text.starts_with("<command-name>")
+            || text.starts_with("<command-message>")
+            || text.starts_with("<t3_code_instructions>");
     }
 
     !INJECTED_PREFIXES
@@ -397,6 +403,11 @@ mod tests {
         let cases = [
             (json!("fix the failing test"), true),
             (json!("<command-name>/ship</command-name>"), true),
+            (
+                json!("<t3_code_instructions>\n## T3 Code\n</t3_code_instructions>\n<user_request>hi</user_request>"),
+                true,
+            ),
+            (json!("<SYSTEM_MESSAGE>task done</SYSTEM_MESSAGE>"), false),
             (json!("<system-reminder>context</system-reminder>"), false),
             (json!("HOMEBASED_EVENT {\"event\":\"TASK_DONE\"}"), false),
             (

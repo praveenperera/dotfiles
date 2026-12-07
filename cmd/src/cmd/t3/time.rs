@@ -1,7 +1,7 @@
 //! `cmd t3 time`: estimates the time spent working in agent threads across
-//! every machine, from T3's message log and local Claude Code and Codex
-//! transcripts, and checks the proxy's ClickHouse chat history for sessions
-//! no machine reported
+//! every machine, from T3's message log and local Claude Code, Codex, and
+//! Antigravity transcripts, and checks the proxy's ClickHouse chat history for
+//! sessions no machine reported
 
 mod clickhouse;
 mod estimate;
@@ -110,6 +110,10 @@ fn collect_local(machine: String, window: &Window, clickhouse: bool) -> Collecti
     collection.add(Source::T3, t3db::collect(window));
     collection.add(Source::ClaudeCode, transcripts::collect_claude(window));
     collection.add(Source::Codex, transcripts::collect_codex(window));
+    collection.add(
+        Source::Antigravity,
+        transcripts::collect_antigravity(window),
+    );
     if clickhouse {
         collection.add(Source::ClickHouse, clickhouse::collect(window));
     }

@@ -10,8 +10,8 @@
 
 mod calls;
 mod clickhouse;
-mod conversation;
-mod proto;
+pub(crate) mod conversation;
+pub(crate) mod proto;
 mod quota;
 mod rows;
 mod state;

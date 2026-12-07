@@ -160,9 +160,9 @@ fn sql_time(at: DateTime<Utc>) -> String {
     )
 }
 
-/// Bounds and the conversations worth reading: main Claude Code and Codex
-/// sessions, without subagents, whose ids end in `:agent:<id>` or which
-/// name a parent session
+/// Bounds and the conversations worth reading: main Claude Code, Codex, and
+/// Antigravity sessions, without subagents, whose ids end in `:agent:<id>` or
+/// which name a parent session
 fn preamble(window: &Window) -> String {
     format!(
         "WITH
@@ -172,7 +172,7 @@ fn preamble(window: &Window) -> String {
   sessions AS (
     SELECT DISTINCT session_id FROM chat.nodes
     WHERE role = 'user' AND ts >= since AND ts < until
-      AND match(session_id, '^(claude|claude-code|codex):') AND session_id NOT LIKE '%:agent:%'
+      AND match(session_id, '^(claude|claude-code|codex|antigravity):') AND session_id NOT LIKE '%:agent:%'
       AND session_id NOT IN (
         SELECT session_id FROM chat.requests WHERE parent_session_id != '' AND ts >= lookback
       )
@@ -195,6 +195,7 @@ fn prompts_sql(window: &Window) -> String {
     SELECT request_id FROM chat.requests
     WHERE ts >= lookback AND ts < until AND session_id IN (SELECT session_id FROM sessions)
       AND (startsWith(session_id, 'codex:')
+        OR startsWith(session_id, 'antigravity:')
         OR tools IN (SELECT hash FROM chat.blobs WHERE kind = 'tools' AND bytes >= {MAIN_AGENT_TOOLS_MIN_BYTES}))
   ),
   firsts AS (
@@ -220,10 +221,14 @@ SELECT f.session_id AS session, f.message AS message, toString(f.at) AS at, b.bl
 FROM sent AS f
 INNER JOIN (
   SELECT hash,
-    any(if(JSONType(content, 'content') = 'String',
-      [('text', substring(trimLeft(JSONExtractString(content, 'content')), 1, 64))],
-      arrayMap(x -> (JSONExtractString(x, 'type'), substring(trimLeft(JSONExtractString(x, 'text')), 1, 64)),
-        JSONExtractArrayRaw(content, 'content')))) AS blocks
+    any(if(JSONHas(content, 'parts'),
+      arrayMap(x -> (if(JSONHas(x, 'functionResponse'), 'tool_result', if(JSONHas(x, 'text'), 'text', '')),
+          substring(trimLeft(JSONExtractString(x, 'text')), 1, 64)),
+        JSONExtractArrayRaw(content, 'parts')),
+      if(JSONType(content, 'content') = 'String',
+        [('text', substring(trimLeft(JSONExtractString(content, 'content')), 1, 64))],
+        arrayMap(x -> (JSONExtractString(x, 'type'), substring(trimLeft(JSONExtractString(x, 'text')), 1, 64)),
+          JSONExtractArrayRaw(content, 'content'))))) AS blocks
   FROM chat.blobs
   WHERE kind = 'message' AND hash IN (SELECT message FROM sent)
   GROUP BY hash
@@ -247,10 +252,10 @@ WHERE ts >= since AND ts < until + INTERVAL {REPLY_LOOKAHEAD_HOURS} HOUR AND NOT
     )
 }
 
-/// Each session's working directory, from the environment block Claude Code
-/// puts in a system message and the `<cwd>` Codex puts in its environment
-/// context, and whether T3 ran it, which its context says. Stored content is
-/// JSON, so `/` arrives escaped as `\/`
+/// Each session's working directory, from Claude Code's system block, Codex's
+/// `<cwd>`, or Antigravity's `Command Working Directory:` in its system prompt,
+/// and whether T3 ran it, which its context says. Stored content is JSON, so
+/// `/` arrives escaped as `\/`
 fn contexts_sql(window: &Window) -> String {
     format!(
         r#"{preamble},
@@ -258,17 +263,25 @@ fn contexts_sql(window: &Window) -> String {
     SELECT session_id, message FROM chat.nodes
     WHERE role IN ('system', 'developer', 'user') AND depth <= 8
       AND session_id IN (SELECT session_id FROM sessions)
+    UNION DISTINCT
+    SELECT session_id, system AS message FROM chat.requests
+    WHERE ts >= lookback AND ts < until AND system != ''
+      AND session_id IN (SELECT session_id FROM sessions)
   )
 SELECT h.session_id AS session, anyIf(c.cwd, c.cwd != '') AS cwd, max(c.t3) AS t3
 FROM heads AS h
 INNER JOIN (
-  SELECT hash, any(if(position(content, 'Primary working directory: ') > 0,
-      extract(replaceAll(content, '\\/', '/'), 'Primary working directory: ([^\\\\"]+)'),
-      extract(replaceAll(content, '\\/', '/'), '<cwd>([^<]+)</cwd>'))) AS cwd,
+  SELECT hash, any(multiIf(
+      position(content, 'Primary working directory: ') > 0,
+        extract(replaceAll(content, '\\/', '/'), 'Primary working directory: ([^\\\\"]+)'),
+      position(content, '<cwd>') > 0,
+        extract(replaceAll(content, '\\/', '/'), '<cwd>([^<]+)</cwd>'),
+      extract(replaceAll(content, '\\/', '/'), 'Command Working Directory: ([^\\\\"]+)'))) AS cwd,
     toUInt8(max(position(content, '{T3_MARKER}') > 0)) AS t3
   FROM chat.blobs
-  WHERE kind = 'message' AND hash IN (SELECT message FROM heads)
+  WHERE kind IN ('message', 'system') AND hash IN (SELECT message FROM heads)
     AND (position(content, 'Primary working directory: ') > 0 OR position(content, '<cwd>') > 0
+      OR position(content, 'Command Working Directory: ') > 0
       OR position(content, '{T3_MARKER}') > 0)
   GROUP BY hash
 ) AS c ON c.hash = h.message
@@ -305,6 +318,7 @@ fn session_id(text: &str) -> Option<SessionId> {
     let agent = match prefix {
         "claude" | "claude-code" => Agent::Claude,
         "codex" => Agent::Codex,
+        "antigravity" => Agent::Antigravity,
         _ => return None,
     };
 
@@ -459,15 +473,29 @@ mod tests {
             prompt("claude-code:t3", "m1", "10:50", "fix the bug"),
             // typed the day before, so it only orders the occurrences
             prompt("claude:t3", "m0", "01 09:00", "start"),
+            // a T3 Antigravity session whose first user message carries T3 instructions
+            prompt(
+                "antigravity:ag1",
+                "m4",
+                "10:15",
+                "<t3_code_instructions>\n## T3 Code",
+            ),
             // a scripted review run with no T3 context
             prompt("claude:script", "m3", "11:00", "Review this change"),
         ];
-        let replies = vec![ReplyRow {
-            session: "claude:t3".to_owned(),
-            done: "2026-11-02 10:05:00.000".to_owned(),
-        }];
+        let replies = vec![
+            ReplyRow {
+                session: "claude:t3".to_owned(),
+                done: "2026-11-02 10:05:00.000".to_owned(),
+            },
+            ReplyRow {
+                session: "antigravity:ag1".to_owned(),
+                done: "2026-11-02 10:18:00.000".to_owned(),
+            },
+        ];
         let contexts = vec![
             context("claude:t3", "/home/user/code/app", 1),
+            context("antigravity:ag1", "/home/user/code/dotfiles", 1),
             context("claude:script", "/home/user/code/app", 0),
         ];
 
@@ -493,6 +521,11 @@ mod tests {
                 ),
                 ("10:20".to_owned(), Some("/home/user/code/app"), None),
                 ("10:40".to_owned(), Some("/home/user/code/app"), None),
+                (
+                    "10:15".to_owned(),
+                    Some("/home/user/code/dotfiles"),
+                    Some("10:18".to_owned())
+                ),
             ]
         );
     }
