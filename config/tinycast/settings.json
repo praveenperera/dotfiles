@@ -64,6 +64,9 @@
       },
       "com.apple.Safari": {
         "shortcut": "ctrl+opt+shift+cmd+y"
+      },
+      "com.spotify.client": {
+        "shortcut": "ctrl+opt+shift+cmd+s"
       }
     }
   },
