@@ -78,6 +78,17 @@ fn prints_the_plan_and_how_this_host_runs_it() {
             ],
             &["t3_background_wait"],
         ),
+        (
+            "+settle soul",
+            "t3-antigravity",
+            &[
+                "plan: sol 6.2 xhigh review → commit → push → deploy → clean → settle\n",
+                "host: t3-antigravity\n",
+                "sol via: delegate_task",
+                "wait: submit through homebased and end the turn",
+            ],
+            &["skipped:", "t3_background_wait"],
+        ),
     ];
 
     for &(words, host, want, unwanted) in cases {

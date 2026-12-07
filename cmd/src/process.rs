@@ -90,6 +90,7 @@ pub fn command_line(pid: u32) -> Option<String> {
 pub enum T3Agent {
     Claude,
     Codex,
+    Antigravity,
 }
 
 impl T3Agent {
@@ -98,6 +99,7 @@ impl T3Agent {
         match name {
             "claude" => Some(Self::Claude),
             "codex" => Some(Self::Codex),
+            "antigravity" => Some(Self::Antigravity),
             _ => None,
         }
     }
@@ -127,9 +129,9 @@ pub fn in_t3_session_with(
 
 /// The agent of the T3 Code thread that runs this process, or `None` outside one
 ///
-/// Unlike [`in_t3_session`], the nearest Claude or Codex session decides, so a
-/// command a T3 Codex thread runs reports Codex, and one run by a `claude -p` that
-/// such a thread started reports nothing
+/// Unlike [`in_t3_session`], the nearest Claude, Codex, or Antigravity session
+/// decides, so a command a T3 Codex or Antigravity thread runs reports that agent,
+/// and one run by a `claude -p` that such a thread started reports nothing
 pub fn t3_agent() -> Option<T3Agent> {
     t3_agent_with(std::process::id(), Process::lookup, command_line)
 }
@@ -281,7 +283,7 @@ mod tests {
     }
 
     #[test]
-    fn t3_agent_is_the_nearest_claude_or_codex_under_t3_serve() {
+    fn t3_agent_is_the_nearest_agent_under_t3_serve() {
         let parents = HashMap::from([
             (100, "/Users/me/.t3/runtime/t3 serve".to_owned()),
             (200, "zsh -l".to_owned()),
@@ -298,6 +300,19 @@ mod tests {
                 vec![(9, 7, "cmd"), (7, 8, "zsh"), (8, 100, "/opt/bin/codex")],
                 Some(T3Agent::Codex),
             ),
+            (
+                "antigravity thread through a shell",
+                vec![
+                    (9, 7, "cmd"),
+                    (7, 8, "zsh"),
+                    (
+                        8,
+                        100,
+                        "/Users/me/.t3/tools/antigravity-acp/darwin-arm64/versions/abc/antigravity",
+                    ),
+                ],
+                Some(T3Agent::Antigravity),
+            ),
             // the nearest agent decides, so a claude a codex thread started is not T3
             (
                 "claude under a codex thread",
@@ -310,8 +325,23 @@ mod tests {
                 None,
             ),
             (
+                "claude under an antigravity thread",
+                vec![
+                    (9, 8, "cmd"),
+                    (8, 7, "claude"),
+                    (7, 6, "zsh"),
+                    (6, 100, "antigravity"),
+                ],
+                None,
+            ),
+            (
                 "codex under a shell",
                 vec![(9, 8, "cmd"), (8, 200, "codex")],
+                None,
+            ),
+            (
+                "antigravity under a shell",
+                vec![(9, 8, "cmd"), (8, 200, "antigravity")],
                 None,
             ),
             ("no agent", vec![(9, 8, "cmd"), (8, 100, "node")], None),
