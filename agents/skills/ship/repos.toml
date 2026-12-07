@@ -168,6 +168,16 @@ notes = "`just bump` only edits the version files and `just release github` only
 
 # -- PR gated
 
+[repos."avencera/cloudlease"]
+steps = ["sol", "commit", "push", "pr", "merge", "deploy", "clean"]
+deploy = [
+  "ssh main 'cd ~/code/cloudlease && git switch master && git pull --ff-only'",
+  "ssh main 'cd ~/code/cloudlease && pnpm install --frozen-lockfile && PATH=$HOME/.local/worker-build-0.8.5/bin:$PATH pnpm run build:machines && cargo install --locked --path crates/cloudlease-cli'",
+  "ssh main 'cd ~/p4d-deploy && cp -a build build.pre-<item> && cp wrangler.jsonc wrangler.jsonc.pre-<item> && rm -rf build && cp -a ~/code/cloudlease/apps/machines/build build && cp ~/code/cloudlease/apps/machines/wrangler.jsonc wrangler.jsonc'",
+  "ssh main 'cloudlease deploy check ~/p4d-deploy && cloudlease deploy deploy ~/p4d-deploy --message \"<summary>\"'",
+]
+notes = "Skip deploy when the work touches nothing under apps/machines/, crates/ or infra/aws-*. Deploy is the machines Worker, from ~/p4d-deploy on the Mac mini (`ssh main`), which holds the Cloudflare login; <item> is a short kebab-case name for the change. Before deploying, diff ~/p4d-deploy/wrangler.jsonc against origin/master's apps/machines/wrangler.jsonc as it was before this change and stop on any other difference, since the deploy sets every var in the file. When the change touches infra/aws-machines or infra/aws-operator, run `terraform plan` there on the Mac mini (its state and terraform.tfvars live only there), carry the change into terraform.tfvars, show the plan, and apply before the Worker deploy. The queue Worker (apps/queue) and Modal app deploy separately; see their READMEs. The Mac mini's global worker-build is 0.9.0, which refuses this repo's pinned worker crate, so the build uses the worker-build CI pins (.github/workflows/ci.yml, 0.8.5 on 2026-12-07) from ~/.local/worker-build-0.8.5 (`cargo install worker-build --version <v> --locked --root ~/.local/worker-build-<v>` when CI moves). CI runs `just check`; wait for it with `cmd ship watch-pr <n>` (no Greptile here)"
+
 [repos."avencera/codemode-mcp"]
 steps = ["commit", "push", "pr", "greptile", "merge", "deploy", "clean"]
 greptile = true
