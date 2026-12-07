@@ -17,8 +17,8 @@ pub fn config_path() -> Result<PathBuf> {
     Ok(fsutil::home_dir()?.join(".config/cmd/thread-time.toml"))
 }
 
-/// The machine `code` runs ClickHouse, so by default its collector reads it
-const DEFAULT_CLICKHOUSE_MACHINE: &str = "code";
+/// The machine `forge` runs ClickHouse, so by default its collector reads it
+const DEFAULT_CLICKHOUSE_MACHINE: &str = "forge";
 
 /// `~/.config/cmd/thread-time.toml`, which overrides Homebased discovery
 #[derive(Debug, Default, Deserialize)]
@@ -29,7 +29,7 @@ pub struct Config {
     /// Discovered machines to leave out
     #[serde(default)]
     skip: Vec<String>,
-    /// Machine whose collector reads ClickHouse [default: code]
+    /// Machine whose collector reads ClickHouse [default: forge]
     clickhouse: Option<String>,
 }
 

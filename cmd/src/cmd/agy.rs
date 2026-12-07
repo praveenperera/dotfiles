@@ -75,7 +75,7 @@ pub enum AgyCmd {
 /// Where the chat history ClickHouse is and how to sign in to it
 #[derive(Debug, Clone, Args)]
 pub struct ConnectionArgs {
-    #[arg(long, default_value = "http://code.camel-scylla.ts.net:8123")]
+    #[arg(long, default_value = "http://forge.camel-scylla.ts.net:8123")]
     endpoint: String,
 
     #[arg(long, default_value = "chat")]

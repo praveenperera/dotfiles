@@ -21,7 +21,7 @@ use super::model::{
 use crate::{fsutil, runtime};
 
 /// The proxy's ClickHouse, which binds only its LAN and Tailscale addresses
-const DEFAULT_URL: &str = "http://code.local:8123";
+const DEFAULT_URL: &str = "http://forge.local:8123";
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -55,7 +55,7 @@ struct Credentials {
     password: String,
 }
 
-/// `~/.config/chat-history/clickhouse.env`, which setup.sh writes on `code`
+/// `~/.config/chat-history/clickhouse.env`, which setup.sh writes on `forge`
 fn credentials() -> Result<Option<Credentials>> {
     let path: PathBuf = fsutil::home_dir()?.join(".config/chat-history/clickhouse.env");
     let Ok(text) = std::fs::read_to_string(&path) else {
