@@ -2,16 +2,17 @@
 
 Outbound messages written as a person to other people: webinar or meeting chat Q&A, Slack/Teams messages, emails, DMs, forum posts, and support tickets. Default to a cut. Match what a person would actually type in that channel rather than preserving every detail from an internal draft or spec. Skip the add-soul guide for routine operational messages; keep the tone plain and direct.
 
-## Ask the root question
+## Combine and ask the root question
 
-When several detailed questions share one underlying answer, collapse them into one higher-level question instead of interrogating every edge case — and collapse rather than splitting a dense list into even more messages.
+Combine related questions across the whole draft into fewer, broader asks instead of keeping one message per original item or splitting a dense list into even more messages.
 
-- Five format questions about field names, array syntax, and null values collapse into one ask: `Are you releasing an official OpenAPI spec or validator?`
+- If several questions across different items stem from the same missing artifact (a schema, validator, scoring script, or policy doc), merge them into one ask for that artifact. Five format questions about field names, array syntax, and null values collapse into one ask: `Are you releasing an official OpenAPI spec or validator?`
+- Aim for fewer messages than the draft started with. A 7-question draft should usually shrink to 3–4 short questions, not split into 10 one-liners.
 - Do not ask conditional follow-ups in advance (`and if not, must we X, and if so, how do we Y?`). Ask the primary question first and let the reply drive any follow-up.
 
 ## Match the channel
 
-- **Live chat and webinar Q&A:** one ask per message, one short plain sentence if possible (two at most). Write in plain first person (`Can we...`, `Should we...`) rather than third-person policy language (`Can a licensed team...`, `Can Enterprise accounts...`). No numbered `(1)/(2)` sub-questions, no bullet lists, no code blocks, and no multi-clause legal framing. Moderators skip or skim dense walls of text.
+- **Live chat and webinar Q&A:** combine overlapping items first so you send fewer messages overall, and keep each message to one short plain sentence if possible (two at most). Write in plain first person (`Can we...`, `Should we...`) rather than third-person policy language (`Can a licensed team...`, `Can Enterprise accounts...`). No numbered `(1)/(2)` sub-questions, no bullet lists, no code blocks, and no multi-clause legal framing. Moderators skip or skim dense walls of text.
 - **Email, forum posts, and support tickets:** more context is fine when it saves a round trip, but lead with the concrete ask in plain language and keep background to what changes the answer. Group related asks cleanly instead of packing several questions into one run-on sentence.
 
 ## Cut spec-dump clutter
