@@ -6,14 +6,14 @@ Outbound messages written as a person to other people: webinar or meeting chat Q
 
 Combine related questions across the whole draft into fewer, single-part root asks instead of keeping one message per original item, splitting a dense list into even more messages, or gluing two questions together with `and`.
 
-- Look for a single one-part question whose answer resolves several items at once (for example, asking for a missing schema, validator, scoring script, or policy doc). Drop the individual sub-questions that artifact would answer, and add one short plain reason why you're asking so the question isn't overly blunt (`is X or Y official, and can you share the scoring script?` → `Can you share the scoring script? The FAQ and rubric disagree on a few metrics and edge cases.`).
-- Five format questions about field names, array syntax, and empty/null values collapse into one ask: `Are you releasing an official OpenAPI spec or validator?`
+- Look for a single one-part question whose answer resolves several items at once (a missing schema, validator, scoring script, or policy doc). When the same artifact would resolve questions across multiple tasks or components, widen one ask to cover all of them instead of asking per task. Drop the individual sub-questions it would answer, and add one short plain sentence naming the main conflict or gap so the ask isn't blunt (`is X or Y official, and can you share the scoring script?` → `Can you share the scoring script? The FAQ and rubric disagree on a few metrics and edge cases.`).
+- Five format questions about field names, array syntax, and empty/null values across endpoints collapse into one ask: `Are you releasing an official OpenAPI spec or validator for all endpoints? The docs conflict on a few field names and empty values.`
 - Aim for fewer messages than the draft started with. A 7-question draft should usually shrink to 3–4 short questions, not split into 10 one-liners.
 - Do not ask conditional follow-ups in advance (`and if not, must we X, and if so, how do we Y?`). Ask the primary question first and let the reply drive any follow-up.
 
 ## Match the channel
 
-- **Live chat and webinar Q&A:** combine overlapping items first so you send fewer messages overall, and keep each message to one short plain sentence if possible (two at most). Write in plain first person (`Can we...`, `Should we...`) rather than third-person policy language (`Can a licensed team...`, `Can Enterprise accounts...`). No numbered `(1)/(2)` sub-questions, no bullet lists, no code blocks, and no multi-clause legal framing. Moderators skip or skim dense walls of text.
+- **Live chat and webinar Q&A:** combine overlapping items first so you send fewer messages overall, and keep each message to 1–2 short plain sentences (the ask, plus one brief reason when context helps). Write in plain first person (`Can we...`, `Should we...`) rather than third-person policy language (`Can a licensed team...`, `Can Enterprise accounts...`). No numbered `(1)/(2)` sub-questions, no bullet lists, no code blocks, and no multi-clause legal framing. Moderators skip or skim dense walls of text.
 - **Email, forum posts, and support tickets:** more context is fine when it saves a round trip, but lead with the concrete ask in plain language and keep background to what changes the answer. Group related asks cleanly instead of packing several questions into one run-on sentence.
 
 ## Cut spec-dump clutter
