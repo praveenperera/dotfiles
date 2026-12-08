@@ -6,7 +6,7 @@ Outbound messages written as a person to other people: webinar or meeting chat Q
 
 Combine related questions across the whole draft into fewer, single-part root asks instead of keeping one message per original item, splitting a dense list into even more messages, or gluing two questions together with `and`.
 
-- Look for a single one-part question whose answer resolves several items at once (for example, asking for a missing schema, validator, scoring script, or policy doc). Drop every sub-question that artifact would answer instead of asking both the root question and the sub-questions (`is X or Y official, and can you share the scoring script?` → `Can you share the scoring script?`).
+- Look for a single one-part question whose answer resolves several items at once (for example, asking for a missing schema, validator, scoring script, or policy doc). Drop the individual sub-questions that artifact would answer, and add one short plain reason why you're asking so the question isn't overly blunt (`is X or Y official, and can you share the scoring script?` → `Can you share the scoring script? The FAQ and rubric disagree on a few metrics and edge cases.`).
 - Five format questions about field names, array syntax, and empty/null values collapse into one ask: `Are you releasing an official OpenAPI spec or validator?`
 - Aim for fewer messages than the draft started with. A 7-question draft should usually shrink to 3–4 short questions, not split into 10 one-liners.
 - Do not ask conditional follow-ups in advance (`and if not, must we X, and if so, how do we Y?`). Ask the primary question first and let the reply drive any follow-up.
