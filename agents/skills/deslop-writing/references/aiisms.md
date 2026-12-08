@@ -163,14 +163,14 @@ Only a reproduce doc is an audit log. Everywhere else, keep the headline evidenc
 
 ### Over-specification and parenthetical stuffing
 
-AI drafts try to cover every edge case in one pass, turning ordinary messages and questions into dense spec sheets. Watch for:
+AI drafts try to cover every edge case in one pass, turning ordinary messages, comments, and questions into dense spec sheets. Watch for:
 
 - stacked parentheticals qualifying every noun, option, or caveat
-- multi-question cramming: numbered `(1)/(2)` sub-questions or chained conditionals (`and if not, must we X, and if so, how do we Y?`) packed into one message
-- symptom lists: asking several narrow edge-case questions instead of the single broader decision or reference that settles all of them
+- multi-part cramming: numbered `(1)/(2)` sub-questions or chained conditionals (`and if not, must we X, and if so, how do we Y?`) packed into one message
+- symptom lists: asking several narrow edge-case questions instead of asking one level up for the broader decision, answer, or reference that settles all of them
 - spec clutter in conversational channels: document section numbers, raw field literals, implementation details, or preemptive disclaimers where plain language works
 
-Ask one level up in plain words, add a short reason why it came up, drop caveats that do not change the answer, and let the reply drive follow-ups.
+Ask one level up in plain words, add one short plain sentence explaining why it came up, and drop every narrower question or caveat it settles. Let the reply drive follow-ups instead of branching ahead. When simplifying to plain language, keep exact domain, product, and metric names instead of replacing them with loose paraphrases.
 
 > Before: For v2 webhooks, docs section 3.4 says empty events send `"items": []` while section 3.6 mentions `"items": null` — which exact payload should we expect? Also, is `event_id` still prefixed (`"evt_123"` vs. bare `"123"`), and where is the TypeScript schema mentioned in the changelog?
 >

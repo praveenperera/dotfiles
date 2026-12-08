@@ -15,7 +15,7 @@ Also read the guide for the type of writing. It sets how much detail to keep, th
 
 - blog posts, READMEs, announcements, and other introductory writing: [references/blog-and-readme.md](references/blog-and-readme.md)
 - docs under `docs/`, reference pages, guides, runbooks, and reproduce notes: [references/docs.md](references/docs.md)
-- outbound messages and questions such as webinar or meeting chat Q&A, Slack/Teams messages, emails, DMs, forum posts, and support tickets: [references/messages-and-chat.md](references/messages-and-chat.md)
+- outbound messages such as live chat, Q&A, email, DMs, forum posts, and support tickets: [references/messages-and-chat.md](references/messages-and-chat.md)
 - agent output such as replies to the user, reports, PR descriptions, and issue comments: [references/agent-output.md](references/agent-output.md)
 
 For other writing, such as fiction or academic papers, use the catalog and the brief alone.
