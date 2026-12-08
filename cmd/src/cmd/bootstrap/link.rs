@@ -13,9 +13,9 @@ use xshell::{cmd, Shell};
 use crate::{fsutil, util::has_tool, CMD_TOOLS};
 
 use super::{
-    ManagedDirEntry, Os, OsxDefaults, SyncSymlinkOutcome, Zshrc, ANTIGRAVITY_RULES,
-    CONFIG_FILE_OR_DIR, CUSTOM_CONFIG_DIR_ENTRIES, CUSTOM_CONFIG_OR_DIR, DOTFILES,
-    MAC_ONLY_CUSTOM_CONFIG_OR_DIR, T3_ANTIGRAVITY_PROVIDERS_DIR,
+    ManagedDirEntry, Os, OsxDefaults, SyncSymlinkOutcome, Zshrc, ANTIGRAVITY_HOOKS,
+    ANTIGRAVITY_RULES, CONFIG_FILE_OR_DIR, CUSTOM_CONFIG_DIR_ENTRIES, CUSTOM_CONFIG_OR_DIR,
+    DOTFILES, MAC_ONLY_CUSTOM_CONFIG_OR_DIR, T3_ANTIGRAVITY_PROVIDERS_DIR,
 };
 
 const DOTFILES_GIT_TOOLS_EXTENSION: &str = "dotfiles.dotfiles-git-tools-0.0.1";
@@ -246,14 +246,16 @@ fn build_link_specs(home: &Path, dotfiles_dir: &Path) -> Result<Vec<LinkSpec>> {
         target: home.join(dest),
     }));
 
-    specs.extend(
-        antigravity_config_dirs(home)?
-            .into_iter()
-            .map(|config_dir| LinkSpec {
-                source: dotfiles_dir.join(ANTIGRAVITY_RULES),
-                target: config_dir.join("GEMINI.md"),
-            }),
-    );
+    for config_dir in antigravity_config_dirs(home)? {
+        specs.push(LinkSpec {
+            source: dotfiles_dir.join(ANTIGRAVITY_RULES),
+            target: config_dir.join("GEMINI.md"),
+        });
+        specs.push(LinkSpec {
+            source: dotfiles_dir.join(ANTIGRAVITY_HOOKS),
+            target: config_dir.join("hooks.json"),
+        });
+    }
 
     let zed_debug_target = match Os::current() {
         Os::MacOS => home.join("Library/Application Support/Zed/debug.json"),
@@ -703,6 +705,22 @@ mod tests {
         ];
         expected.sort();
         assert_eq!(rule_targets, expected);
+
+        let hooks = dotfiles_dir.join("antigravity/hooks.json");
+        let mut hook_targets = specs
+            .iter()
+            .filter(|spec| spec.source == hooks)
+            .map(|spec| spec.target.clone())
+            .collect::<Vec<_>>();
+        hook_targets.sort();
+
+        let mut expected_hooks = vec![
+            home.join(".gemini/config/hooks.json"),
+            providers.join("instance-a/config/hooks.json"),
+            providers.join("instance-b/config/hooks.json"),
+        ];
+        expected_hooks.sort();
+        assert_eq!(hook_targets, expected_hooks);
     }
 
     #[test]

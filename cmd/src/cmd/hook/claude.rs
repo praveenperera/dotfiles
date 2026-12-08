@@ -10,11 +10,11 @@
 //! per tool call, so this path starts no async runtime and forks nothing except
 //! `ps` for the rare checks that need the process tree
 
-mod agent;
-mod bash;
+pub(super) mod agent;
+pub(super) mod bash;
 mod commit;
 mod monitor;
-mod shell;
+pub(super) mod shell;
 mod text;
 
 use std::io::Read;

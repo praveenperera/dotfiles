@@ -18,4 +18,4 @@ cmd rules check    # fail if any generated file differs from a fresh render
 
 ## Antigravity
 
-`cmd config` links `agents/GEMINI.md` as `GEMINI.md`, and writes a `skills.json` that exposes `~/.agents/skills` by absolute path, into `~/.gemini/config/` for the standalone Antigravity CLI. It does the same in `config/` under every instance dir in `~/.t3/userdata/providers/antigravity/`. T3 starts Antigravity with `--gemini-dir` set to that instance dir, which replaces `~/.gemini`, so rerun `cmd config` after T3 creates a new Antigravity provider instance.
+`cmd config` links `agents/GEMINI.md` as `GEMINI.md` and `antigravity/hooks.json` as `hooks.json`, and writes a `skills.json` that exposes `~/.agents/skills` by absolute path, into `~/.gemini/config/` for the standalone Antigravity CLI. It does the same in `config/` under every instance dir in `~/.t3/userdata/providers/antigravity/`. T3 starts Antigravity with `--gemini-dir` set to that instance dir, which replaces `~/.gemini`, so rerun `cmd config` after T3 creates a new Antigravity provider instance.

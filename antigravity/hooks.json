@@ -1,0 +1,16 @@
+{
+  "cmd-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "schedule|manage_task|run_command|call_mcp_tool|mcp_t3-code_watch_pull_request|mcp_t3-code_tool_call|mcp_t3-code_delegate_task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.local/bin/cmd hook agy pre-tool-use 2>/dev/null || echo '{\"decision\":\"allow\"}'",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

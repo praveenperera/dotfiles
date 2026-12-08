@@ -26,13 +26,17 @@ struct BashInput {
 }
 
 /// Reads `true` as true and any other value as false, as the jq check did
-fn only_true<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+pub(in crate::cmd::hook) fn only_true<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<bool, D::Error> {
     Ok(Value::deserialize(deserializer)? == Value::Bool(true))
 }
 
 /// Reads a JSON whole number, and any other value as unset, so a malformed
 /// timeout never blocks a call
-fn whole_number<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<u64>, D::Error> {
+pub(in crate::cmd::hook) fn whole_number<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<u64>, D::Error> {
     // a model sometimes quotes the number
     Ok(match Value::deserialize(deserializer)? {
         Value::String(text) => text.trim().parse().ok(),
@@ -114,6 +118,17 @@ pub fn ci_wait_reason() -> String {
     )
 }
 
+/// Whether `command` blocks on CI or a release run inside the turn
+pub(in crate::cmd::hook) fn is_ci_wait(command: &str) -> bool {
+    let script = Script::parse(command);
+
+    // a wait handed to homebased is one of its arguments, never a command that
+    // runs here, so a submission needs no exemption and cannot cover another
+    // command on the same line
+    let polls = script.runs(|command| command.program() == "sleep") && script.runs(calls_gh_ci);
+    script.runs(watches_ci) || polls
+}
+
 /// A CI or release wait run in the turn, such as `gh run watch` or a sleep loop
 /// around `gh pr checks`, holds the thread for as long as CI takes, and agents
 /// chain 10-minute foreground chunks to get around the Bash timeout. CI time is
@@ -126,13 +141,7 @@ pub fn ci_wait(input: &HookInput) -> Decision {
         return Decision::Allow;
     };
 
-    let script = Script::parse(&bash.command);
-
-    // a wait handed to homebased is one of its arguments, never a command that
-    // runs here, so a submission needs no exemption and cannot cover another
-    // command on the same line
-    let polls = script.runs(|command| command.program() == "sleep") && script.runs(calls_gh_ci);
-    if script.runs(watches_ci) || polls {
+    if is_ci_wait(&bash.command) {
         return Decision::Deny(ci_wait_reason());
     }
 
@@ -140,6 +149,20 @@ pub fn ci_wait(input: &HookInput) -> Decision {
 }
 
 pub const COMMIT_SUBJECT_REASON: &str = "This commit message has no blank line after its subject, so git would show the whole first paragraph as the subject. Put an empty line between the subject and the body, then commit again.";
+
+/// Whether `command` runs a `git commit` whose message puts the body right
+/// after the subject without a blank line
+pub(in crate::cmd::hook) fn has_joined_commit_subject(command: &str) -> bool {
+    // most calls never commit, so skip the parse for them
+    if !command.contains("commit") {
+        return false;
+    }
+
+    Script::parse(command)
+        .invocations()
+        .filter_map(|command| commit::message(&command))
+        .any(commit::joins_subject)
+}
 
 /// Agents writing a commit message in a heredoc sometimes put the body on the
 /// line right after the subject, about one Opus commit in 75 in late 2026, and
@@ -151,17 +174,7 @@ pub fn commit_subject(input: &HookInput) -> Decision {
         return Decision::Allow;
     };
 
-    // most calls never commit, so skip the parse for them
-    if !bash.command.contains("commit") {
-        return Decision::Allow;
-    }
-
-    let joined = Script::parse(&bash.command)
-        .invocations()
-        .filter_map(|command| commit::message(&command))
-        .any(commit::joins_subject);
-
-    match joined {
+    match has_joined_commit_subject(&bash.command) {
         true => Decision::Deny(COMMIT_SUBJECT_REASON.to_owned()),
         false => Decision::Allow,
     }
