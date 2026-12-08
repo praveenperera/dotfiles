@@ -15,9 +15,10 @@ Also read the guide for the type of writing. It sets how much detail to keep, th
 
 - blog posts, READMEs, announcements, and other introductory writing: [references/blog-and-readme.md](references/blog-and-readme.md)
 - docs under `docs/`, reference pages, guides, runbooks, and reproduce notes: [references/docs.md](references/docs.md)
+- outbound messages and questions such as webinar or meeting chat Q&A, Slack/Teams messages, emails, DMs, forum posts, and support tickets: [references/messages-and-chat.md](references/messages-and-chat.md)
 - agent output such as replies to the user, reports, PR descriptions, and issue comments: [references/agent-output.md](references/agent-output.md)
 
-For other writing, such as email, fiction, or academic papers, use the catalog and the brief alone.
+For other writing, such as fiction or academic papers, use the catalog and the brief alone.
 
 When writing as Praveen Perera (his blog posts, project READMEs, or Avencera copy), also read [references/voice-praveen.md](references/voice-praveen.md) and treat it as the supplied voice sample.
 
@@ -28,7 +29,7 @@ For drafts and rewrites, also read [references/add-soul.md](references/add-soul.
 Infer the mode from the request. Ask only when the requested output would materially differ.
 
 - **Draft**: create prose from facts, notes, or an outline
-- **Rewrite**: revise supplied prose while preserving its claims and recognizable voice. A **copyedit** keeps every detail; a **cut** (tighten, condense, or adapt for a blog or general audience) drops secondary detail on purpose. Treat requests to shorten, tighten, or retarget as a cut, and follow the type guide's default otherwise.
+- **Rewrite**: revise supplied prose while preserving its claims and recognizable voice. A **copyedit** keeps every detail; a **cut** drops secondary detail on purpose to fit the audience or channel. Treat requests to shorten, tighten, or retarget, as well as rewrites for conversational or length-constrained channels (blogs, READMEs, live chat, Q&A, short emails), as a cut, and follow the type guide's default otherwise.
 - **Audit**: identify formulaic patterns without rewriting the whole piece
 
 ## Establish the brief
@@ -49,14 +50,14 @@ Accuracy is absolute. Never alter, distort, or fabricate anything you keep:
 - stance, humor, dialect, contractions, cultural markers, and intentional repetition
 - required headings, calls to action, citations, and channel constraints
 
-Retention depends on the mode. A copyedit keeps every detail. A cut keeps the headline claims, the evidence behind them, and what the reader needs to act, and drops secondary numbers, micro-benchmarks, intermediate bug counts, and verification receipts entirely, pointing to a linked doc or table when one exists. Dropping a detail is allowed, and so is a clearly marked approximation in introductory prose (`around 26 seconds`, `~40 s`, `over 2.1 billion`) when the exact figure stays in a table, diagram, or linked doc. Silently changing an exact figure, or rounding, merging, or paraphrasing it into something the source does not say, is not.
+Retention depends on the mode. A copyedit keeps every detail. A cut keeps the core claim, ask, or evidence the reader needs to act, and drops secondary detail entirely: side caveats, document/FAQ section numbers, redundant edge cases, secondary numbers, micro-benchmarks, intermediate bug counts, and verification receipts, pointing to a linked doc or table when one exists and collapsing overlapping micro-questions into one root ask when the channel calls for brevity. Dropping a detail is allowed, and so is a clearly marked approximation in introductory prose (`around 26 seconds`, `~40 s`, `over 2.1 billion`) when the exact figure stays in a table, diagram, or linked doc. Silently changing an exact figure, or rounding, merging, or paraphrasing it into something the source does not say, is not.
 
 Do not normalize regional English toward American English. Do not add slang, typos, fragments, anecdotes, emotion, or personal experience merely to simulate humanity. A deliberate fragment can stay or be added when the add-soul guide supports it and the speaker and channel permit it. Do not replace empty rhetoric with a new fact, instruction, motive, or consequence; delete it when the source provides no concrete meaning to preserve. Never promise human authorship or detector evasion.
 
 ## Edit from meaning
 
 1. Identify the main claims and concrete evidence.
-2. Fix the structure before the sentences: merge thin sections, cut redundant tables and recaps, and match the target length and detail level. Paragraph-by-paragraph rewrites inside an AI outline still read like an AI outline.
+2. Fix the structure before the sentences: merge thin sections, collapse overlapping micro-questions into the root ask, cut redundant tables and recaps, and match the target length and detail level. Paragraph-by-paragraph rewrites inside an AI outline still read like an AI outline.
 3. When cutting technical writing, cut redundant tables, secondary numbers, and prose summaries first. Keep code snippets, data layouts, and diagrams that show the actual artifact; never replace them with a paragraph describing them.
 4. Draft or reconstruct the passage from those claims instead of swapping synonyms sentence by sentence.
 5. Remove core formulas from the catalog unless quoting or discussing them.

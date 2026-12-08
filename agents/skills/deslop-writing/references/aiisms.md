@@ -161,6 +161,21 @@ Only a reproduce doc is an audit log. Everywhere else, keep the headline evidenc
 >
 > After: I also timed the settings against each other on the RTX 5090.
 
+### Over-specification and parenthetical stuffing
+
+AI drafts try to cover every edge case in one pass, turning ordinary messages and questions into dense spec sheets. Watch for:
+
+- stacked parentheticals qualifying every noun, option, or caveat (`(vs. Y)`, `(excluding A–D)`, `(kept non-public, with ...)`, `(as in the PDF)`)
+- multi-question cramming: numbered `(1)/(2)` sub-questions or chained conditionals (`and if not, must we X, and if so, how do we Y?`) packed into a single message
+- micro-question sprawl: asking five field-level format edge cases instead of the single root question that resolves all of them (such as whether a formal schema will be released)
+- conversational clutter: internal FAQ/section numbers, schema wildcards, or preemptive compliance disclaimers dropped into chat, Q&A, or short emails where plain language works
+
+Ask the root question in plain words, drop caveats that do not change the answer, and let the reply drive follow-ups.
+
+> Before: For v2 webhooks, docs section 3.4 says empty events send `"items": []` while section 3.6 mentions `"items": null` — which exact payload should we expect? Also, is `event_id` still prefixed (`"evt_123"` vs. bare `"123"`), and where is the TypeScript schema mentioned in the changelog?
+>
+> After: Are you releasing a formal schema for the v2 webhook payloads? A few field formats in the docs conflict.
+
 ### Chatbot residue and automatic praise
 
 Remove interface language from finished copy: `Certainly`, `Of course`, `Great question`, `You're absolutely right`, `I hope this helps`, `let me know`, `would you like me to`, and offers to expand or continue. Also remove leaked planning notes such as `Let me check`, `Now I'll`, or `The user wants`.
@@ -306,7 +321,7 @@ This test covers what you keep, not what you cut. When the user asks to tighten 
 5. **Purpose test**: Does each heading, list, table, bold phrase, rhetorical question, and em dash help this reader perform the task?
 6. **Voice-match test**: Does the revision still sound like the source writer, including their English variety and stance?
 7. **Meaning-diff test**: Did any kept fact, actor, relationship, uncertainty, motive, permission, obligation, or instruction change?
-8. **Length test**: In a cut, does the result match the requested length and detail level, with code, data layouts, and diagrams intact?
+8. **Channel and detail test**: Does the detail level fit this channel and reader? In a cut or short message, strip parenthetical caveats and collapse overlapping micro-questions into one root ask, while keeping code, data layouts, and diagrams intact in technical pieces.
 9. **Residue test**: Remove chatbot offers, self-evaluation, editing notes, and workflow language from reader-facing copy.
 
 ## Research basis
