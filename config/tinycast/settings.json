@@ -62,6 +62,9 @@
       "org.whispersystems.signal-desktop": {
         "shortcut": "ctrl+opt+shift+cmd+3"
       },
+      "com.tinyspeck.slackmacgap": {
+        "shortcut": "ctrl+opt+shift+cmd+4"
+      },
       "com.apple.Safari": {
         "shortcut": "ctrl+opt+shift+cmd+y"
       },
