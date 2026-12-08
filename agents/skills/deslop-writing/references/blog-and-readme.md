@@ -8,7 +8,7 @@ Keep a README small: what the project is, why it exists or what it beats (one he
 
 ## Blog posts
 
-Make one argument. Merge sections that cannot carry their own heading. Cut a table that repeats what the prose already shows, and cut prose that restates an adjacent table or diagram. Let the table carry the exact breakdown and keep the prose to the takeaway instead of piling four to six figures into one paragraph (`26.9 s, 25.8 s, 0.5 s, ~27,800, 284`). Show the actual code, data layout, or diagram rather than a paragraph describing it.
+Make one argument. Merge sections that cannot carry their own heading. Cut a table that repeats what the prose already shows, and cut prose that restates an adjacent table or diagram. Let the table carry the exact breakdown and keep the prose to the takeaway instead of piling four to six figures into one paragraph. Show the actual code, data layout, or diagram rather than a paragraph describing it.
 
 ### Teaser summaries before the body
 

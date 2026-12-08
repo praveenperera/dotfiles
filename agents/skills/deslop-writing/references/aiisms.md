@@ -145,17 +145,17 @@ Discuss limitations where they arise. End on the last useful fact, the actual de
 
 ### Lab-notebook provenance
 
-Technical docs drift into a lab log written for an auditor: each result carries how, when and where it was produced. Watch for:
+Technical docs drift into a lab log written for an auditor: each result carries how, when, and where it was produced. Watch for:
 
-- dates, build or commit labels used as timestamps (`on an earlier v0.2 build`, `this release build`, `the build before`), `in one GPU job`, `in the same job`
-- measurement logistics: `whole command, process start to exit`, `median of 6 pairs run in alternating order`, warm-up runs, `waited for a quiet host`, load thresholds, driver strings, containers, rented machines, `the 5090's host`
-- check bookkeeping: `passes 181 of 181 checks`, `gates`, `gated back on`, `arms`, internal stage labels such as `P0`, `P1`, `P0-H`, and internal tier names when the reader never selects them
-- defensive time qualifiers: `so far`, `not yet`, `at the time`, `has run only on` repeated per claim
-- verification receipts inline: fixture counts, memcheck passes, cross-hardware sanity checks (`72 regression fixtures`, `104 configs under 250 KB`, `clean on all 20 runs`)
-- preemptive parenthetical caveats that hedge every benchmark with side conditions or alternate flags
-- debug-log precision: exact wrong counts from bugs fixed during development (`16,375,079 vs 16,959,159`)
+- build, run, or date timestamps attached to ordinary claims (`on an earlier build`, `in the same job`)
+- measurement logistics repeated inline: warm-up runs, timing boundaries, host state, driver strings, and machine setup
+- internal bookkeeping: pass counts, gate names, experiment arms, and internal phase or tier labels the reader never selects
+- defensive time qualifiers (`so far`, `not yet`, `at the time`) repeated per claim
+- inline verification receipts: fixture counts, sanitizer passes, and sanity-check tallies
+- preemptive parenthetical caveats hedging every measurement with side conditions or alternate flags
+- debug-log precision: exact wrong counts from bugs fixed during development
 
-Only a reproduce doc is an audit log. Everywhere else, keep the headline evidence and push secondary tables and verification receipts to a linked doc. Write for the person using the thing. Give the result in plain words (`matches villa's maps within 2/255`), keep what the reader needs to act on (a flag, an env var, a requirement, a real limitation), and put the method once in the reproduce doc or the data file instead of on every number. Keep a version, date or commit only when the reader needs it to reproduce something.
+Only a reproduce doc is an audit log. Everywhere else, keep the headline evidence and push secondary tables and verification receipts to a linked doc. Write for the person using the thing: state results in plain words, keep what the reader needs to act on (flags, config, requirements, real limits), and put the method once in the reproduce doc or data file instead of on every number. Keep a version, date, or commit only when the reader needs it to reproduce something.
 
 > Before: The comparison was repeated on 2026-11-10, on an earlier v0.2 build, in one GPU job on the RTX 5090, which waited for a quiet host and ran every configuration once untimed before the timed rounds.
 >
@@ -165,12 +165,12 @@ Only a reproduce doc is an audit log. Everywhere else, keep the headline evidenc
 
 AI drafts try to cover every edge case in one pass, turning ordinary messages and questions into dense spec sheets. Watch for:
 
-- stacked parentheticals qualifying every noun, option, or caveat (`(vs. Y)`, `(excluding A–D)`, `(kept non-public, with ...)`, `(as in the PDF)`)
-- multi-question cramming: numbered `(1)/(2)` sub-questions or chained conditionals (`and if not, must we X, and if so, how do we Y?`) packed into a single message
-- micro-question sprawl: asking five field-level format edge cases instead of the single root question that resolves all of them (such as whether a formal schema will be released)
-- conversational clutter: internal FAQ/section numbers, schema wildcards, or preemptive compliance disclaimers dropped into chat, Q&A, or short emails where plain language works
+- stacked parentheticals qualifying every noun, option, or caveat
+- multi-question cramming: numbered `(1)/(2)` sub-questions or chained conditionals (`and if not, must we X, and if so, how do we Y?`) packed into one message
+- symptom lists: asking several narrow edge-case questions instead of the single broader decision or reference that settles all of them
+- spec clutter in conversational channels: document section numbers, raw field literals, implementation details, or preemptive disclaimers where plain language works
 
-Ask the root question in plain words, drop caveats that do not change the answer, and let the reply drive follow-ups.
+Ask one level up in plain words, add a short reason why it came up, drop caveats that do not change the answer, and let the reply drive follow-ups.
 
 > Before: For v2 webhooks, docs section 3.4 says empty events send `"items": []` while section 3.6 mentions `"items": null` — which exact payload should we expect? Also, is `event_id` still prefixed (`"evt_123"` vs. bare `"123"`), and where is the TypeScript schema mentioned in the changelog?
 >
@@ -321,7 +321,7 @@ This test covers what you keep, not what you cut. When the user asks to tighten 
 5. **Purpose test**: Does each heading, list, table, bold phrase, rhetorical question, and em dash help this reader perform the task?
 6. **Voice-match test**: Does the revision still sound like the source writer, including their English variety and stance?
 7. **Meaning-diff test**: Did any kept fact, actor, relationship, uncertainty, motive, permission, obligation, or instruction change?
-8. **Channel and detail test**: Does the detail level fit this channel and reader? In a cut or short message, strip parenthetical caveats and collapse overlapping micro-questions into one root ask, while keeping code, data layouts, and diagrams intact in technical pieces.
+8. **Channel and detail test**: Does the detail level fit this channel and reader? In a cut or short message, strip parenthetical caveats and ask one level up when questions overlap, while keeping code, data layouts, and diagrams intact in technical pieces.
 9. **Residue test**: Remove chatbot offers, self-evaluation, editing notes, and workflow language from reader-facing copy.
 
 ## Research basis
