@@ -62,11 +62,9 @@ fn checked_in_files_match_a_render_of_the_fragments() {
     assert!(render.status.success(), "{}", stderr(&render));
 
     for generated in GENERATED {
-        assert_eq!(
-            read(dir.path(), generated),
-            read(&repo, generated),
-            "{generated}"
-        );
+        let rendered = read(dir.path(), generated);
+        assert!(rendered.starts_with("# Standards\n"), "{generated}");
+        assert_eq!(rendered, read(&repo, generated), "{generated}");
     }
 }
 

@@ -1,5 +1,3 @@
-<!-- Generated from agents/instructions by `cmd rules render`; edit those fragments, not this file -->
-
 # Standards
 
 - Model domain state and ownership with types to exclude invalid states; prefer the proper owner over caller-specific conditionals. Repeated fixes in one area signal a wrong model—fix the model and drop shortcuts before finishing.
@@ -73,6 +71,6 @@
 
 # Glossary
 
-- CSD - Compaction Safe Docs
-- CH - ClickHouse (db on code)
-- pw - private workbench (`~/code/private-workbench`)
+- CSD/csd - Compaction Safe Docs
+- CH/sh - ClickHouse (db on code)
+- pw/PW - private workbench (`~/code/private-workbench`)

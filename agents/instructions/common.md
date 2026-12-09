@@ -67,6 +67,6 @@
 
 # Glossary
 
-- CSD - Compaction Safe Docs
-- CH - ClickHouse (db on code)
-- pw - private workbench (`~/code/private-workbench`)
+- CSD/csd - Compaction Safe Docs
+- CH/sh - ClickHouse (db on code)
+- pw/PW - private workbench (`~/code/private-workbench`)

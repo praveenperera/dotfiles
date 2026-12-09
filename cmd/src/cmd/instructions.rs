@@ -17,8 +17,6 @@ pub const FRAGMENTS_DIR: &str = "agents/instructions";
 
 const COMMON_FRAGMENT: &str = "common.md";
 
-const GENERATED_NOTE: &str = "<!-- Generated from agents/instructions by `cmd rules render`; edit those fragments, not this file -->";
-
 /// One generated instruction file and the client fragment layered over `common.md`
 struct Target {
     fragment: &'static str,
@@ -195,13 +193,11 @@ fn render(common: &Sections, client: &Sections) -> String {
         }
     }
 
-    let body = sections
+    sections
         .iter()
         .map(|(heading, body)| format!("{heading}\n\n{body}\n"))
         .collect::<Vec<_>>()
-        .join("\n");
-
-    format!("{GENERATED_NOTE}\n\n{body}")
+        .join("\n")
 }
 
 /// Top-level `# ` sections of a fragment, as (heading line, trimmed body) in order
