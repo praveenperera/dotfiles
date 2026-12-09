@@ -5,7 +5,7 @@ description: Run a GPT-6.2 Sol review (optionally + Terra) of one change and tri
 
 # Sol review
 
-Run GPT-6.2 Sol (`gpt-6.2-sol`) at `high` on one change. Use Sol `xhigh` and/or add GPT-6.1 Terra (`gpt-6.1-terra`) at `max` in parallel only when explicitly requested (`xhigh`, `+terra`), or run both (Sol `xhigh` + Terra `max`) when the change touches security or money handling (auth, permissions, crypto, keys, secrets, funds, payments, wallets, signing, or key/fund backup/restore).
+Run GPT-6.2 Sol (`gpt-6.2-sol`) on one change (`xhigh` for round 1, `high` for round 2+). Keep Sol at `xhigh` for rounds 1-3 and/or add GPT-6.1 Terra (`gpt-6.1-terra`) at `max` in parallel when explicitly requested (`xhigh`, `+terra`), or run both (Sol `xhigh` + Terra `max`) when the change touches security or money handling (auth, permissions, crypto, keys, secrets, funds, payments, wallets, signing, or key/fund backup/restore).
 
 Run only on explicit user request (`$sol-review`, `/sol-review`, Sol/Codex review) or an [orchestrate](../orchestrate/SKILL.md) brief's Review loop; finishing a change is not a request.
 
@@ -14,7 +14,7 @@ Save raw reviewer output and the final report in `_scratch/sol-review/<timestamp
 ## Run the review
 
 1. Target the current PR head, or the branch diff against its base when there is no PR. Record the head SHA; reviews of older commits do not count.
-2. Start each reviewer in a fresh read-only session: one `delegate_task` per reviewer on Codex in T3, or `codex exec` from [codex-cli.md](../use-agents/references/codex-cli.md) elsewhere. Effort (round 1 = initial, +1 per delta): default is Sol `high`; when escalated (by request or for security/money handling), Sol `xhigh` and/or Terra `max` apply for rounds 1-3, stepping down to Sol `high` / Terra `xhigh` for round 4+.
+2. Start each reviewer in a fresh read-only session: one `delegate_task` per reviewer on Codex in T3, or `codex exec` from [codex-cli.md](../use-agents/references/codex-cli.md) elsewhere. Effort (round 1 = initial, +1 per delta): default is Sol `xhigh` for round 1, stepping down to Sol `high` for round 2+; when escalated (by request or for security/money handling), Sol `xhigh` and/or Terra `max` apply for rounds 1-3, stepping down to Sol `high` / Terra `xhigh` for round 4+.
 3. Ask only to review the PR (or branch against base) and report each finding with severity and `path:line`. Give no hints, hypotheses, focus areas, or earlier findings.
 4. If a requested model is unavailable or out of usage, report it and stop; never substitute.
 
