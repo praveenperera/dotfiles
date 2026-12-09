@@ -30,7 +30,14 @@ Verify every finding in the code before acting. Judge by reachability, likelihoo
 
 Run repo checks (formatter, linter, tests), then run one fresh Sol delta review (round 2, `high`) on the new head covering only whether the round 1 fixes are right and broke nothing. Re-run Terra only if a fix changed design (ownership, state model, public interface, or data format). Run any required repo review gates on the new head.
 
-Stop after round 2 by default. In round 2+, fix only concrete regressions introduced by the earlier fixes; record newly invented hypotheticals or unrelated areas as known limits instead of chasing them. Only run beyond round 2 when explicitly escalated (user request or security/money handling) or when a round 1 fix itself caused a concrete regression that needs a quick check. Stop whenever the delta review is clean or only known limits and low-severity notes remain; if one concern survives two fixes, stop and report it as a design problem.
+Stop after round 2 by default. In round 2+, fix only concrete regressions introduced by the earlier fixes; record newly invented hypotheticals or unrelated areas as known limits instead of chasing them. Only run extra Sol rounds when explicitly escalated (user request or security/money handling). Stop whenever the delta review is clean or only known limits and low-severity notes remain; if one concern survives two fixes, stop and report it as a design problem.
+
+**At the Sol round cap:** if the final Sol round still required fixes (not clean when the cap is reached), apply those fixes, run repo checks, and run **one final cross-model review** on the new head in a fresh read-only session (same unguided prompt, no hints or earlier findings):
+
+- If the implementer agent is **Gemini 4 Neon** (`gemini-4-neon`): run a final **Opus 5.5** (`claude-opus-5-5`) review at `high`.
+- If the implementer agent is **Opus 5.5** (`claude-opus-5-5`): run a final **Gemini 4 Neon** (`gemini-4-neon`) review at `high`.
+
+Triage that final review with the same rules (fix only confirmed concrete failures on realistic user paths and re-run repo checks), then stop—do not start another review round after it. If it flags a recurring concern or design flaw, report it as a design problem.
 
 This skill authorizes local fixes and checks only; commit, push, or edit a PR only when separately authorized.
 
