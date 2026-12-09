@@ -15,13 +15,14 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
-use chrono::Local;
+use chrono::{DateTime, Local, Utc};
 use eyre::{bail, Result};
 
 use super::clickhouse::ClickHouse;
 use super::quota::{self, Login};
 use super::rows::Recorder;
 use super::state::{Fingerprint, State};
+use super::tier;
 use super::{
     default_dirs, default_state_path, import_changed, listable_conversation_files, Sink, Stored,
 };
@@ -34,6 +35,10 @@ const IMPORT_EVERY: Duration = Duration::from_secs(2 * 60);
 const HEARTBEAT_EVERY: Duration = Duration::from_secs(15 * 60);
 /// How often a database that couldn't be read is tried again once agy is idle
 const IDLE_RETRY_EVERY: Duration = Duration::from_secs(15 * 60);
+/// How often the subscription tier is checked while agy is busy
+const TIER_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+/// A weekly reset moving forward past this threshold signals a fresh week or a mid-week upgrade
+const RESET_JUMP_SECS: i64 = 3600;
 
 /// Whether the account's newest stored call came before its newest poll that read Gemini's weekly
 /// bucket, or there is no call at all, so there is nothing for a poll to catch up on
@@ -62,6 +67,9 @@ pub fn run(home: &Path, clickhouse: &ClickHouse) -> Result<()> {
     let mut last_import: Option<Instant> = None;
     let mut last_poll: Option<Instant> = None;
     let mut last_beat: Option<Instant> = None;
+    let mut last_tier: Option<Instant> = None;
+    let mut last_weekly_reset: Option<DateTime<Utc>> = None;
+    let mut active_account: Option<String> = None;
     let mut had_login = None;
     log("watching agy's conversations");
 
@@ -127,6 +135,12 @@ pub fn run(home: &Path, clickhouse: &ClickHouse) -> Result<()> {
         }
 
         let login = Login::find(home);
+        let current_account = login.as_ref().map(|login| login.account.clone());
+        if current_account != active_account {
+            active_account = current_account;
+            last_tier = None;
+            last_weekly_reset = None;
+        }
         if had_login != Some(login.is_some()) {
             had_login = Some(login.is_some());
             match &login {
@@ -136,16 +150,35 @@ pub fn run(home: &Path, clickhouse: &ClickHouse) -> Result<()> {
         }
 
         if let Some(login) = login {
+            // check once on startup or after a login switch so an upgrade made while idle is caught
+            if last_tier.is_none() {
+                last_tier = Some(now);
+                sync_tier(home, &login, clickhouse);
+            }
             if busy && due(last_poll, POLL_EVERY, now) {
                 last_poll = Some(now);
                 match quota::poll(home, &login, clickhouse) {
-                    Ok(_) => last_beat = None,
+                    Ok(usage) => {
+                        last_beat = None;
+                        let reset_jumped = observe_weekly_reset(&usage, &mut last_weekly_reset);
+                        if reset_jumped || due(last_tier, TIER_EVERY, now) {
+                            last_tier = Some(now);
+                            sync_tier(home, &login, clickhouse);
+                        }
+                    }
                     Err(error) => log(&format!("quota poll failed: {error:#}")),
                 }
             } else if !busy && due(last_beat, HEARTBEAT_EVERY, now) {
                 last_beat = Some(now);
-                if let Err(error) = beat(home, &login, clickhouse) {
-                    log(&format!("heartbeat failed: {error:#}"));
+                match beat(home, &login, clickhouse) {
+                    Ok(Some(usage)) => {
+                        if observe_weekly_reset(&usage, &mut last_weekly_reset) {
+                            last_tier = Some(now);
+                            sync_tier(home, &login, clickhouse);
+                        }
+                    }
+                    Ok(None) => {}
+                    Err(error) => log(&format!("heartbeat failed: {error:#}")),
                 }
             }
         }
@@ -199,15 +232,47 @@ fn uploaded(seen: &BTreeMap<PathBuf, Fingerprint>, state: &State) -> bool {
 
 /// Records a heartbeat when the last good poll still holds, and otherwise polls once, since calls
 /// came after it: a session whose last poll failed, or one that ended while the watcher restarted
-fn beat(home: &Path, login: &Login, clickhouse: &ClickHouse) -> Result<()> {
+fn beat(home: &Path, login: &Login, clickhouse: &ClickHouse) -> Result<Option<quota::Usage>> {
     let holds = clickhouse.select(POLL_HOLDS, &[("account", &login.account)])?;
     match holds.trim() {
-        "1" => quota::heartbeat(login, clickhouse),
+        "1" => {
+            quota::heartbeat(login, clickhouse)?;
+            Ok(None)
+        }
         "0" => {
             log("calls came after the last good Gemini poll, so polling once");
-            quota::poll(home, login, clickhouse).map(|_| ())
+            quota::poll(home, login, clickhouse).map(Some)
         }
         other => bail!("ClickHouse answered {other:?} to whether the last poll holds"),
+    }
+}
+
+/// Tracks `gemini-weekly`'s reset time and returns true when it moves more than an hour later
+fn observe_weekly_reset(usage: &quota::Usage, last_reset: &mut Option<DateTime<Utc>>) -> bool {
+    let Some(reset) = usage
+        .buckets()
+        .find(|bucket| bucket.id == "gemini-weekly" && bucket.reset_time.timestamp() > 0)
+        .map(|bucket| bucket.reset_time)
+    else {
+        return false;
+    };
+    let jumped = last_reset.is_some_and(|prev| (reset - prev).num_seconds() > RESET_JUMP_SECS);
+    if last_reset.is_none_or(|prev| reset > prev) {
+        *last_reset = Some(reset);
+    }
+    jumped
+}
+
+fn sync_tier(home: &Path, login: &Login, clickhouse: &ClickHouse) {
+    match tier::sync(home, login, clickhouse) {
+        Ok(tier::SyncOutcome::Recorded { tier, plan, since }) => {
+            log(&format!(
+                "Gemini plan changed to {} (${}/mo, tier {}) from {since} UTC",
+                plan.name, plan.monthly_usd, tier.id
+            ));
+        }
+        Ok(tier::SyncOutcome::Unchanged { .. }) => {}
+        Err(error) => log(&format!("tier sync failed: {error:#}")),
     }
 }
 

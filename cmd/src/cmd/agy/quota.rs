@@ -175,7 +175,7 @@ pub(super) fn usage_data(stdout: &str) -> Result<Value> {
 }
 
 /// The agy binary T3 Code installed most recently
-fn cli_binary(home: &Path) -> Result<PathBuf> {
+pub(super) fn cli_binary(home: &Path) -> Result<PathBuf> {
     let tools = home.join(".t3/tools/antigravity-acp");
     let platforms = fs::read_dir(&tools).wrap_err_with(|| {
         format!(
@@ -194,7 +194,7 @@ fn cli_binary(home: &Path) -> Result<PathBuf> {
     newest(binaries).ok_or_else(|| eyre!("no agy binary under {}", tools.display()))
 }
 
-fn cli_home(home: &Path) -> PathBuf {
+pub(super) fn cli_home(home: &Path) -> PathBuf {
     let base = std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| home.join(".local/state"));
@@ -203,7 +203,7 @@ fn cli_home(home: &Path) -> PathBuf {
 
 /// Copies T3's login into the CLI's home when it is missing there or T3's is newer, as after a new
 /// sign-in in T3; otherwise the CLI keeps the copy it refreshed itself
-fn seed_login(login: &Login, cli_home: &Path) -> Result<()> {
+pub(super) fn seed_login(login: &Login, cli_home: &Path) -> Result<()> {
     let target = cli_home.join(CLI_TOKEN);
     let modified = |path: &Path| fs::metadata(path).and_then(|meta| meta.modified());
     let stale = match modified(&target) {

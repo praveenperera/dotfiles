@@ -17,6 +17,7 @@ mod rows;
 mod state;
 #[cfg(test)]
 mod tests;
+mod tier;
 mod watch;
 
 use std::collections::HashMap;
@@ -160,6 +161,21 @@ pub fn run(subcommand: AgyCmd) -> Result<()> {
                     "  {}: {left:.1}% left, resets {}",
                     bucket.id, bucket.reset_time
                 );
+            }
+            match tier::sync(&home, &login, &clickhouse) {
+                Ok(tier::SyncOutcome::Unchanged { tier, plan }) => {
+                    println!(
+                        "  plan: {} (${}/mo, {})",
+                        plan.name, plan.monthly_usd, tier.id
+                    );
+                }
+                Ok(tier::SyncOutcome::Recorded { tier, plan, since }) => {
+                    println!(
+                        "  plan: {} (${}/mo, {}, recorded from {since} UTC)",
+                        plan.name, plan.monthly_usd, tier.id
+                    );
+                }
+                Err(error) => eprintln!("warning: could not sync Gemini tier: {error:#}"),
             }
             Ok(())
         }

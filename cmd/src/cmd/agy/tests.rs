@@ -10,6 +10,7 @@ use super::proto::{
 use super::quota;
 use super::rows::{Recorder, Request, Session};
 use super::state::State;
+use super::tier;
 use super::{finish_dump, import, import_changed, start_dump, ConnectionArgs, ImportArgs, Sink};
 use prost::Message;
 use rusqlite::Connection;
@@ -745,4 +746,141 @@ fn a_failed_usage_run_is_an_error() {
     assert!(format!("{error:#}").contains("authentication failed"));
     // without a login, agy prints its error to stderr and nothing to stdout
     assert!(quota::usage_data("").is_err());
+}
+
+#[test]
+fn parses_tier_from_acp_session_new() {
+    let reply: serde_json::Value = serde_json::json!({
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+            "sessionId": "236e5088-0cf4-4f20-a89b-98b129278f72",
+            "_meta": {
+                "antigravity": {
+                    "tier": {
+                        "id": "g1-ultra-tier",
+                        "name": "Google AI Ultra",
+                        "upgradeUri": ""
+                    }
+                }
+            }
+        }
+    });
+    let parsed = tier::parse_session_new(&reply).unwrap();
+    assert_eq!(
+        parsed.session_id.as_deref(),
+        Some("236e5088-0cf4-4f20-a89b-98b129278f72")
+    );
+    assert_eq!(
+        parsed.tier,
+        tier::Tier {
+            id: "g1-ultra-tier".into(),
+            name: "Google AI Ultra".into(),
+        }
+    );
+    assert_eq!(
+        tier::account_prefix("gemini-58e88b33-a@example.com.json").unwrap(),
+        "gemini-58e88b33"
+    );
+    assert!(tier::account_prefix("gemini").is_err());
+}
+
+#[test]
+fn syncs_gemini_tier_to_clickhouse_only_when_plan_changes() {
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::net::TcpListener;
+    use std::sync::{Arc, Mutex};
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let inserted = Arc::new(Mutex::new(Vec::<String>::new()));
+    let latest_plan = Arc::new(Mutex::new("Ultra Lite".to_owned()));
+
+    let inserted_srv = Arc::clone(&inserted);
+    let latest_srv = Arc::clone(&latest_plan);
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { break };
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut request_line = String::new();
+            if reader.read_line(&mut request_line).unwrap_or(0) == 0 {
+                continue;
+            }
+            let mut length = 0usize;
+            loop {
+                let mut line = String::new();
+                if reader.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                    break;
+                }
+                if let Some((name, value)) = line.split_once(':') {
+                    if name.eq_ignore_ascii_case("content-length") {
+                        length = value.trim().parse().unwrap();
+                    }
+                }
+            }
+            let mut body = vec![0; length];
+            reader.read_exact(&mut body).unwrap();
+            let text = String::from_utf8(body).unwrap();
+
+            let reply = if request_line.contains("INSERT") {
+                inserted_srv.lock().unwrap().push(text.clone());
+                let row: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+                *latest_srv.lock().unwrap() = row["plan"].as_str().unwrap().to_owned();
+                String::new()
+            } else if text.contains("chat.plan_tiers") {
+                if request_line.contains("param_tier=g1-ultra-tier") {
+                    "Ultra\t200\t10\n".to_owned()
+                } else {
+                    String::new()
+                }
+            } else if text.contains("chat.account_plans") {
+                format!("{}\n", latest_srv.lock().unwrap())
+            } else {
+                String::new()
+            };
+            let header = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                reply.len()
+            );
+            stream.write_all(header.as_bytes()).unwrap();
+            stream.write_all(reply.as_bytes()).unwrap();
+        }
+    });
+
+    let clickhouse =
+        super::clickhouse::ClickHouse::new(&format!("http://{address}"), "chat", "x").unwrap();
+    let ultra = tier::Tier {
+        id: "g1-ultra-tier".into(),
+        name: "Google AI Ultra".into(),
+    };
+
+    // first sync sees Ultra Lite -> Ultra and inserts one row
+    let first = tier::sync_tier(
+        "gemini-58e88b33-a@example.com.json",
+        ultra.clone(),
+        &clickhouse,
+    )
+    .unwrap();
+    assert!(matches!(first, tier::SyncOutcome::Recorded { .. }));
+    assert_eq!(inserted.lock().unwrap().len(), 1);
+    let recorded: serde_json::Value =
+        serde_json::from_str(inserted.lock().unwrap()[0].trim()).unwrap();
+    assert_eq!(recorded["account"], "gemini-58e88b33");
+    assert_eq!(recorded["plan"], "Ultra");
+    assert_eq!(recorded["monthly_usd"], 200.0);
+    assert_eq!(recorded["quota_weight"], 10.0);
+
+    // second sync sees Ultra already current and writes nothing
+    let second = tier::sync_tier("gemini-58e88b33-a@example.com.json", ultra, &clickhouse).unwrap();
+    assert!(matches!(second, tier::SyncOutcome::Unchanged { .. }));
+    assert_eq!(inserted.lock().unwrap().len(), 1);
+
+    // an unknown tier fails loudly instead of writing a bogus row
+    let unknown = tier::Tier {
+        id: "g1-unknown-tier".into(),
+        name: "Mystery".into(),
+    };
+    let err =
+        tier::sync_tier("gemini-58e88b33-a@example.com.json", unknown, &clickhouse).unwrap_err();
+    assert!(format!("{err:#}").contains("g1-unknown-tier"));
 }
