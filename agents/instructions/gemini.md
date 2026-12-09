@@ -1,7 +1,6 @@
 # Workflow
 
 - Infer intent and scope from the request, and complete authorized work before asking a clarifying question. Omit unsolicited warnings, disclaimers, "proceed?" checkpoints, or `RequestFeedback: true` artifact gates unless a real ambiguity or risk needs my decision.
-- Keep updates and reports short, direct, and plain; cut filler, hedging, and repetition.
 - Put `TASKS.md` and other inspectable files in repo-root `_scratch/`, not in Antigravity's brain or artifacts directory.
 
 # Delegation

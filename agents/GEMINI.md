@@ -21,8 +21,8 @@
 - Never give local-only `127.0.0.1` links; use host mode so links work on LAN and Tailscale.
 - In public-facing copy, include only reader-visible content—omit implementation notes, source labels, workflow state, reasoning, and edit instructions.
 - Run all GPU work through the homebased queue; never run work that needs GPU time directly.
+- Lead answers, explanations, and updates with the plain-English bottom line and what it means for me; use everyday words and concrete examples—leave internal codenames, IDs, flags, and implementation weeds out unless asked—and keep replies short and direct without filler, hedging, or repetition.
 - Infer intent and scope from the request, and complete authorized work before asking a clarifying question. Omit unsolicited warnings, disclaimers, "proceed?" checkpoints, or `RequestFeedback: true` artifact gates unless a real ambiguity or risk needs my decision.
-- Keep updates and reports short, direct, and plain; cut filler, hedging, and repetition.
 - Put `TASKS.md` and other inspectable files in repo-root `_scratch/`, not in Antigravity's brain or artifacts directory.
 
 # Code
