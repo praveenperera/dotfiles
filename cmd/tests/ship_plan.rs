@@ -36,7 +36,7 @@ fn prints_the_plan_and_how_this_host_runs_it() {
         (
             "soul high",
             "t3-claude",
-            &["plan: sol 6.2 high review → commit → push → deploy → clean\n"],
+            &["plan: sol 6.1 high review → commit → push → deploy → clean\n"],
             &[],
         ),
         // a lone `+` word after `--` is a word, not an option
@@ -50,7 +50,7 @@ fn prints_the_plan_and_how_this_host_runs_it() {
             "+settle soul",
             "none",
             &[
-                "plan: sol 6.2 xhigh review → commit → push → deploy → clean\n",
+                "plan: sol 6.1 xhigh review → commit → push → deploy → clean\n",
                 "skipped: settle (not in a T3 thread)\n",
                 "host: none\n",
                 "sol via: the Codex review command",
@@ -63,7 +63,7 @@ fn prints_the_plan_and_how_this_host_runs_it() {
             "t3-claude",
             &[
                 "host: t3-claude\n",
-                "sol via: delegate_task",
+                "sol via: delegate_task with the Codex provider and model gpt-6.1-sol",
                 "pass its task id to t3_background_wait",
             ],
             &[],
@@ -82,9 +82,9 @@ fn prints_the_plan_and_how_this_host_runs_it() {
             "+settle soul",
             "t3-antigravity",
             &[
-                "plan: sol 6.2 xhigh review → commit → push → deploy → clean → settle\n",
+                "plan: sol 6.1 xhigh review → commit → push → deploy → clean → settle\n",
                 "host: t3-antigravity\n",
-                "sol via: delegate_task",
+                "sol via: delegate_task with the Codex provider and model gpt-6.1-sol",
                 "wait: submit through homebased and end the turn",
             ],
             &["skipped:", "t3_background_wait"],
