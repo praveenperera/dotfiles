@@ -29,8 +29,8 @@
 # Code
 
 - Do not write Python unless a Python-only library is strictly required (such as PyTorch/vLLM tensor math behind a minimal Rust `torchkit` boundary) or explicitly asked to work in Python:
-  - **All durable / non-one-off code** (CLIs, services, libraries, anything kept in a repo or `private-workbench/tools`, and heavy custom Parquet/Arrow/PDF pipelines): **Rust**.
-  - **Throwaway one-off scripts** (API probes, concurrent HTTP fetchers, log/JSON/XML/CSV glue): **Go** (prefer stdlib-only so builds stay sub-second and low-RAM).
+  - **Anything reused more than once or twice** (CLIs, services, libraries, anything kept in a repo or `private-workbench/tools`, and heavy custom Parquet/Arrow/PDF pipelines): **Rust**.
+  - **True throwaway one-off scripts** (API probes, concurrent HTTP fetchers, log/JSON/XML/CSV glue run once or twice and discarded): **Go** (prefer stdlib-only so builds stay sub-second and low-RAM).
   - **Quick read-only queries & ad-hoc CSV/JSON/Parquet filtering:** shell tools (`jq`, `rg`, `duckdb`).
 - Comment why, not what: start inline comments lowercase and doc comments capitalized, with no trailing periods and no conversation-dependent context. Document every public library API.
 - Prefer ReScript for new JavaScript-targeting application logic when practical. When TypeScript is required, use Effect to model expected errors and dependencies explicitly, and validate external data with Effect Schema instead of unchecked assertions.
