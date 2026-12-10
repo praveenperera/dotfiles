@@ -119,7 +119,15 @@ const TOOLS_VIA_SHELL_SCRIPT: &[(&str, &str, &[&str])] = &[
     ("https://setup.atuin.sh", "atuin", &["--non-interactive"]),
 ];
 
-const LINUX_TOOLS_MINIMAL: &[&str] = &["ca-certificates", "curl", "unzip", "xsel", "wget", "gpg"];
+const LINUX_TOOLS_MINIMAL: &[&str] = &[
+    "ca-certificates",
+    "curl",
+    "golang-go",
+    "unzip",
+    "xsel",
+    "wget",
+    "gpg",
+];
 
 const LINUX_TOOLS_FULL: &[&str] = &[
     "ca-certificates",

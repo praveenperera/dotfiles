@@ -2,6 +2,12 @@
 # snapshots this file at startup; interactive shells stay on zsh
 . "$HOME/.cargo/env"
 
+# tarball Go installs live outside Homebrew; keep `go` and `go install` tools on PATH
+if [ -d "$HOME/.local/go/bin" ]; then
+  export PATH="$PATH:$HOME/.local/go/bin"
+fi
+export PATH="$HOME/go/bin:$PATH"
+
 # zshrc defines these, and Ubuntu ships only python3 and pip3
 alias python=python3
 alias pip=pip3
