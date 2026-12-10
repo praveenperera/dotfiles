@@ -4,8 +4,8 @@ Making a model server faster on one machine: vLLM, SGLang, llama.cpp, ExLlama or
 
 ## Day 0
 
-- **Write down the targets and limits.** Targets: c1 decode, cN decode, prefill at several lengths, TTFT, startup. Limits: the memory cap, the context that must stay stable, and which lossy trades are allowed (int8 or FP8 prefill GEMMs, FP8 KV). Label every lossy result as lossy.
-- **Inventory the machine and server.** Record the accelerator, its memory and whether that memory is unified, the driver, the engine version or commit, the model and its revision, the quantization, and the current launch command.
+- **Write down the targets and limits.** Targets: c1 decode, cN decode, prefill at several lengths, TTFT, startup. Limits: the memory cap, the context that must stay stable, the features that must keep working (vision, tools, reasoning), and which lossy trades are allowed (int8 or FP8 prefill GEMMs, FP8 KV, lower-precision SSM state). Label every lossy result as lossy.
+- **Inventory the machine and server.** Record the accelerator, its memory and whether that memory is unified, the driver, the engine version or commit, the model and its revision, the quantization, and the current launch command. List the installed engine's own options for each target (its `--help` and config source at the pinned commit), not only the ones the deployment's wrapper passes.
 - **Measure, don't trust spec sheets.** Measure device-copy bandwidth, large-GEMM throughput, and clocks under load.
 - **Compute the ceilings.** They are this track's gap-and-floor table:
   - **Decode** is bandwidth bound. Bytes per token are the dense weights, plus active experts (top-k ÷ experts × expert bytes), plus the LM head, plus the KV read at the working context. Divide by the measured bandwidth. Speculative decoding divides the target's bytes by the accepted length and adds the draft's bytes; the draft's LM head is often the biggest part.
@@ -13,6 +13,7 @@ Making a model server faster on one machine: vLLM, SGLang, llama.cpp, ExLlama or
   - **TTFT** floor: one forward pass plus tokenizing and scheduling. **Startup** floor: reading the weights plus allocation, with JIT caches warm.
   - **KV**: bytes per token per layer × the layers that have KV (hybrid models have few). This gives how many full-length sequences fit under the cap.
   - If a target is above its ceiling, say so early and show the arithmetic.
+- **Predict memory and backend before the first launch, then check the launch against it.** From the checkpoint's metadata, sum stored weight bytes by dtype, and add what the engine adds on load: unpacked or re-quantized weights and tables kept in host memory. Write down the backend you expect (attention, quantization kernels, graph mode) and the KV bytes per token. Compare each with the first launch's log and allocations, like for like: packed against loaded weights, logical against allocated KV bytes. Read the tensor list or the engine's allocator source for any gap that could move a ceiling or change the next experiment. One 43.6 GiB checkpoint loaded 22.3 GiB on GPU because a 19.1 GiB n-gram table stayed in host RAM; one hybrid model allocated 65.4 against 32 KiB/token because of its sliding-window block groups.
 - **Dense decode is often already at the roof.** On Apple silicon, llama.cpp, MLX and vLLM-Metal ran dense models at 90-101% of measured bandwidth, so kernels had nothing to gain. MoE decode ran at 71-84% because of a near-constant 3.6-3.8 ms per token (many small kernels, a serial routing chain, less-tuned head sizes); custom Metal kernels recovered about half of that.
 
 ## Timing with gpu-ab
@@ -20,10 +21,10 @@ Making a model server faster on one machine: vLLM, SGLang, llama.cpp, ExLlama or
 - **An arm is a launcher script, frozen as `{bin}`.** It starts the server with the arm's config and waits for health. Then it runs the fixed client panel and writes metrics and outputs to `{out}`. Finally it aborts in-flight requests, waits for the drain, and stops the server with a timeout. Never force-kill mid-batch: a forced stop mid-prefill has caused GPU page faults. Start the server in its own process group, kill the group at the end, and fail the arm if any of its processes remain: an idle leftover server can slip under gpu-ab's contention checks and skew later arms. gpu-ab hashes only the script, so point it at an engine, weights and configs that stay unchanged for the whole run (read-only or content-addressed copies), and have it write their hashes or image digests into `{out}`; a recorded version alone doesn't stop a file from changing between arms. Start from the [adapter template](https://github.com/praveenperera/gpu-ab/blob/master/docs/adapters/example.toml), which already has a higher-is-better tok/s metric, and read [the verdict rule](https://github.com/praveenperera/gpu-ab#the-verdict) before trusting a result.
 - **One change per experiment, derived from the current best.** Put the difference in the script or in `--ctl-env`/`--exp-env`. Give each metric its own bench (c1 decode, c4 decode, 32K cold prefill, time to healthy), since an adapter reads one number per arm.
 - **Guard the other targets before keeping a win.** Run the remaining target metrics as guard benches on the candidate, and keep it only if none regresses by more than ~3% (or the limit the user set): a c1 decode win can cost c4 throughput or TTFT.
-- **Fingerprint every arm.** Hash greedy outputs for changes that claim to be lossless. Use a gate script for lossy trades; it should also reject looping output and failed requests.
-- **Keep JIT, compile and autotune caches outside the arm** and persist them. gpu-ab's warmup arms absorb the first boot after a cache miss (one vLLM boot ran 36 tok/s against 90 warm).
+- **Fingerprint every arm.** Hash greedy outputs for changes that claim to be lossless. Use a gate script for lossy trades; it should also reject looping output and failed requests. Also write the served context limit (vLLM `max_model_len` from `/v1/models`, llama.cpp per-slot `n_ctx` from `/props`) and, where the engine reports them, KV capacity in tokens, block size and allocated bytes per token into `{out}`, with the formula for any derived value. Fail an arm whose context limit is below the Day 0 limit, or whose limit or KV capacity differs from the control's when that isn't the change under test.
+- **Keep JIT, compile and autotune caches outside the arm** and persist them. gpu-ab's warmup arms absorb the first boot after a cache miss (one vLLM boot ran 36 tok/s against 90 warm). The cache key includes the compiler, toolkit, target architecture, flags and cache path: hold them the same across arms, grep each launch log for compiles, and rerun an arm that compiled inside its timed window.
 - **gpu-ab supports NVIDIA and Apple GPUs.** On AMD or Intel hosts, follow the same protocol by hand: paired ABBA arms in one queued run, A/A noise first, and every arm's output checked.
-- **Run the server through the GPU queue** like any other GPU work. The queue cancels a job whose processes hold no GPU context for 5 minutes, so warm the page cache, or check that the engine opens its context before a long weight load. (This hasn't been tried with a server yet.)
+- **Run every server arm through the GPU queue.** The homebased queue cancels a job whose processes hold no GPU context for 5 minutes, so find when the engine opens its context relative to the weight load. Download, convert and compile whatever needs no GPU before the lease, and fill device-dependent caches in a queued warmup job or gpu-ab's warmup arms, never inside a timed arm. Warm the page cache only when the target isn't cold start. When a load dies, read the queue's termination reason and the kernel log for an OOM kill before blaming the engine: a stale toolkit path triggered a FlashInfer compile that tripped the idle-GPU alert, and a 19.1 GiB host-resident table OOM-killed a load under host RAM pressure.
 
 ## Counting
 
@@ -51,7 +52,7 @@ Making a model server faster on one machine: vLLM, SGLang, llama.cpp, ExLlama or
 A config is "best" only after it passes these on the candidate itself:
 
 - **Long-context retrieval:** 3 random codes at different depths of a ~50% document and then a ~100% one, all answered exactly. Speed alone doesn't prove the context works. Test the engine directly, because gateways often cut requests at 600 s.
-- **A concurrent full-length soak**, when the KV pool is sized for N users.
+- **A concurrent full-length soak** on every candidate: the required number of requests at once, each the required prompt plus output, all admitted together and finished under the memory cap. A capacity counter can fail a candidate early; it can't pass one.
 - **A memory-cap watchdog that kills the run at the cap.** On unified memory, GPU allocations bypass cgroups and MemAvailable; one MemAvailable delta showed 14 GiB of a real 29.4 GiB. Sum driver residency (Linux DRM: `drm-resident-*` in `/proc/<pid>/fdinfo`, deduplicated by `drm-client-id`) plus cgroup `anon`. On Apple, use `ioreg`/`vm_stat`, and remember that `iogpu.wired_limit_mb` caps usable memory.
 - **Output sanity:** flag looping output, failed requests, a GPU under ~60% busy in the window, prefill inside the decode window, and KV-bound admission. One "record" of 117 tok/s was a model looping through a numbered list.
 
@@ -61,9 +62,11 @@ A config is "best" only after it passes these on the candidate itself:
 2. **Decode graphs** (CUDA or XPU): often 2× c1 on their own.
 3. **Speculative decoding**, as above.
 4. **Concurrency and KV sizing.** Set max running requests and the KV pool to N × context.
+   - On a memory-tight host, set max running requests to the required peak rather than the default, measure graph memory before and after, and confirm N requests are admitted at once under load.
+   - Disabling a vision or audio tower frees its memory; test it only when Day 0 doesn't list that feature as required.
    - On hybrid SSM/GDN models, state slots cap concurrency, not KV tokens. SGLang silently stays at 1 request until `--max-mamba-cache-size` is raised.
-   - Enable prefix caching explicitly and confirm `cached_tokens` > 0. Some engines turn it off silently for hybrid models.
-5. **Prefill.** Tune the chunk size (throughput against decode stalls) and try a faster attention library. Int8/FP8 GEMMs are a labelled trade. Avoid padding cliffs in grouped MoE GEMMs. Capture prefill graphs at 256-512 tokens at most; a 2,048-token capture used 6.3 GB and crashed.
+   - Enable prefix caching explicitly and confirm `cached_tokens` > 0 on a repeated prefix longer than one cache block. Some engines turn it off silently for hybrid models; where it stays on, a prefix shorter than the state block never hits. On one 30-layer GDN model, `float32` state alignment inflated the block size to 1,088 tokens (2,112 in FP8), leaving 7.5% (0% in FP8) prefix hits on ~750-token shared prefixes; `bfloat16` state halved the block size to 576 and lifted hits to 22.5%. A lower-precision state is a labelled lossy trade: rerun the accuracy gate and the loop check (see the `!!!` trap).
+5. **Prefill.** Tune the chunk size (throughput against decode stalls) and try a faster attention library. Changing the chunk size can change the KV reservation (see the vLLM traps): rerun the capacity check. Int8/FP8 GEMMs are a labelled trade. Avoid padding cliffs in grouped MoE GEMMs. Capture prefill graphs at 256-512 tokens at most; a 2,048-token capture used 6.3 GB and crashed.
 6. **Kernel thread and tile sizes.** Defaults are often tuned for a bigger card: moving 4096 threads to 1024 took one card's c1 from 48.5 to 56.9.
 7. **Kernel work:** nsys, ncu and the ISA, under tracks A and B. Under graphs, fusing small kernels rarely helps; three correct fusions gave 0%, because the time is inside the big kernels.
 
@@ -73,13 +76,15 @@ Other trades:
 - FP8 KV halves memory but halved one flash-attention kernel's throughput.
 - q8_0 KV in llama.cpp lost 40% on a model with KV in only 16 of 64 layers.
 
-When a result looks odd, suspect the measurement first: chunk counting, prompt length, cache hits, thermals, power. When higher acceptance doesn't raise tok/s, the draft costs too much; measure per-step time.
+When a result looks odd, suspect the measurement first: chunk counting, prompt length, cache hits, thermals, power, and whether both sides count the same quantity. If the measurement holds, read the engine's formula for it or run one bounded isolation test before moving on. When higher acceptance doesn't raise tok/s, the draft costs too much; measure per-step time.
 
 ## Engine traps
 
 - **vLLM**
   - On unified memory, `gpu_memory_utilization` is compared against free host RAM, and values near 0.985 are refused.
   - On Intel XPU, only `FULL_DECODE_ONLY` graphs worked.
+  - On models with sliding-window layers, the per-request KV reservation depends on `--max-num-batched-tokens`, so a chunk-size change moves how many full-context requests fit (in vLLM 0.34.1rc1, raising 2048 to 4096 cut effective KV from 375K to 141K tokens). Compare the startup allocation and full-context admission before and after.
+  - With a speculative draft on a hybrid model, the target's and the draft's KV layers are grouped and padded together (in vLLM 0.34.1rc1, adding a 3-layer draft to a 48/8-layer target gave `gcd(48,8,3)=1`, multiplying KV groups 12 to 99 and bytes per token 3.9×). Compare allocated bytes per token with speculation off and on.
 - **SGLang**
   - `--num-continuous-decode-steps` does nothing while speculative decoding is on.
   - Shared-expert fusion is enabled only for some backends.
@@ -90,10 +95,11 @@ When a result looks odd, suspect the measurement first: chunk counting, prompt l
 
 ## Plateau, qualify, publish
 
-- **Plateau:** declare one when three levers in a row land inside the noise. Write a STATUS entry in the decision log with:
+- **Plateau:** declare one when three levers in a row land inside the noise and no gap between a Day 0 prediction and a measurement (weight bytes, KV bytes per token, a ceiling) is both unexplained and big enough to change the next step. Write a STATUS entry in the decision log with:
   - the best numbers against the baseline and the ceiling;
   - what limits further gains, with evidence;
-  - the remaining levers, ranked, with their costs.
+  - the remaining levers, ranked, with their costs;
+  - any gap still unexplained when the time box ends: its size, the evidence, and what it does to the ceiling.
 - **Pin everything:** the base image by digest, the engine and kernels by commit, Python packages by version (fail on a `pip freeze` diff), and the weights by revision. Build from a clean checkout of the recipe commit, never a dirty tree or a local patch. Diff the launch against the benchmarked config mechanically.
 - **Acceptance gates on the clean build:**
   - the server loads and `/v1/models` lists the model;

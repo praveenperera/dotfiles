@@ -3,6 +3,7 @@
 Running workers, advisors or reviewers on kernel tasks. Shorthands as in SKILL.md.
 
 - The root copies the rules that apply into `PW/playbooks/kernel-worker-brief-template.md`, so workers get a bounded brief with stop rules, attempt caps, known risks, and the ambitious design to build first. Word briefs precisely, because workers read them literally: "don't publish during verification" was read as "rewrite the publish recipe".
+- A Track G brief says whether the worker may launch the engine directly instead of through the deployment's wrapper, and lists the features, concurrency, context and lossy limits that must keep holding.
 - The root owns the decision log. Workers report decisions and rule candidates; the root logs them, and the user decides what goes into the skill.
 - **Use two model families for different jobs.** Sol forecasts best (6 confirmed against 4 for Opus); Opus diagnoses best from raw nsys SQLite and takes bolder numerical routes that need audits. Run both on different routes for hard problems, Opus behind a wall-time limit (one run took 1.5 h plus a 3 h hang). Use xhigh for Sol; ask the user before running Opus at xhigh.
 - **Give every advisor the same files, card, build and an idle-GPU trace**, and score them against measurements. Partial results, mixed baselines (A100 PCIe against SXM4) or contended traces make calls unscoreable. More project context didn't help: the advisor with the most ranked last.
