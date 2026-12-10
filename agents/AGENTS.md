@@ -28,6 +28,7 @@
 
 # Code
 
+- Do not write Python for new code, scripts, CLIs, data processing, or tooling—use Rust instead (or shell tools like `jq`/`duckdb` for quick read-only queries). Reach for Python only when a Python-only library is strictly required (such as PyTorch/vLLM tensor math behind a minimal Rust `torchkit` boundary) or when explicitly asked to work in Python.
 - Comment why, not what: start inline comments lowercase and doc comments capitalized, with no trailing periods and no conversation-dependent context. Document every public library API.
 - Prefer ReScript for new JavaScript-targeting application logic when practical. When TypeScript is required, use Effect to model expected errors and dependencies explicitly, and validate external data with Effect Schema instead of unchecked assertions.
 - Remove deprecated code instead of leaving it in place unless asked to preserve the old path.
