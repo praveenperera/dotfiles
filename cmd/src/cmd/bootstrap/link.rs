@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use askama::Template;
 use colored::Colorize;
 use eyre::{eyre, Result};
+use toml_edit::{DocumentMut, Item, Table};
 use xshell::{cmd, Shell};
 
 use crate::{fsutil, util::has_tool, CMD_TOOLS};
@@ -45,6 +46,7 @@ pub(crate) fn config(sh: &Shell) -> Result<()> {
     setup_config_and_dotfiles(sh)?;
     install_vscode_extensions(sh)?;
     create_gitconfig_local(sh)?;
+    configure_cargo_dev_profile(sh)?;
     create_hardlinks(sh)?;
     refresh_registered_packs(sh);
     reload_configs(sh);
@@ -565,6 +567,67 @@ fn create_gitconfig_local(sh: &Shell) -> Result<()> {
     Ok(())
 }
 
+/// Ensures `~/.cargo/config.toml` trims dev debug info without disturbing machine-specific keys
+fn configure_cargo_dev_profile(sh: &Shell) -> Result<()> {
+    let path = fsutil::home_dir()?.join(".cargo/config.toml");
+    let existing = if sh.path_exists(&path) {
+        fs::read_to_string(&path)?
+    } else {
+        String::new()
+    };
+    let merged = merge_cargo_dev_profile(&existing)?;
+    if merged == existing {
+        return Ok(());
+    }
+
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    println!(
+        "{}",
+        "updating ~/.cargo/config.toml dev debug profile".green()
+    );
+    sh.write_file(&path, merged)?;
+    Ok(())
+}
+
+fn merge_cargo_dev_profile(existing: &str) -> Result<String> {
+    let mut doc: DocumentMut = existing
+        .parse()
+        .map_err(|err| eyre!("~/.cargo/config.toml is not valid TOML: {err}"))?;
+    let root = doc.as_table_mut();
+
+    let profile = toml_table_entry(root, "profile")?;
+    if profile.is_empty() {
+        profile.set_implicit(true);
+    }
+    let dev = toml_table_entry(profile, "dev")?;
+    if dev.get("debug").and_then(Item::as_str) != Some("line-tables-only") {
+        dev.insert("debug", toml_edit::value("line-tables-only"));
+    }
+    let package = toml_table_entry(dev, "package")?;
+    if package.is_empty() {
+        package.set_implicit(true);
+    }
+    let wildcard = toml_table_entry(package, "*")?;
+    if wildcard.get("debug").and_then(Item::as_bool) != Some(false) {
+        wildcard.insert("debug", toml_edit::value(false));
+    }
+
+    Ok(doc.to_string())
+}
+
+fn toml_table_entry<'a>(parent: &'a mut Table, key: &str) -> Result<&'a mut Table> {
+    let item = parent
+        .entry(key)
+        .or_insert_with(|| Item::Table(Table::new()));
+    if let Some(inline) = item.as_inline_table() {
+        *item = Item::Table(inline.clone().into_table());
+    }
+    item.as_table_mut()
+        .ok_or_else(|| eyre!("TOML key `{key}` must be a table"))
+}
+
 fn create_and_run_file(sh: &Shell, contents: &str, file: &str) -> Result<()> {
     let tmp_dir = sh.create_temp_dir()?;
     let tmp_path = tmp_dir.path().join(file);
@@ -583,8 +646,9 @@ mod tests {
     use tempfile::tempdir;
 
     use super::{
-        build_link_specs, create_hardlinks_in_bin_dir, parse_vscode_extensions,
-        prune_managed_dir_entry, write_antigravity_skills_manifest, ManagedDirEntry, Os,
+        build_link_specs, create_hardlinks_in_bin_dir, merge_cargo_dev_profile,
+        parse_vscode_extensions, prune_managed_dir_entry, write_antigravity_skills_manifest,
+        ManagedDirEntry, Os,
     };
 
     #[test]
@@ -925,5 +989,20 @@ mod tests {
                 "openai.chatgpt".to_owned()
             ]
         );
+    }
+
+    #[test]
+    fn merges_cargo_dev_profile_preserving_existing_settings() {
+        let existing = "\
+# machine settings
+[build]
+jobs = 6
+";
+        let merged = merge_cargo_dev_profile(existing).unwrap();
+        assert!(merged.contains("# machine settings"));
+        assert!(merged.contains("jobs = 6"));
+        assert!(merged.contains("[profile.dev]\ndebug = \"line-tables-only\""));
+        assert!(merged.contains("[profile.dev.package.\"*\"]\ndebug = false"));
+        assert_eq!(merge_cargo_dev_profile(&merged).unwrap(), merged);
     }
 }
