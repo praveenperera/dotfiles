@@ -393,12 +393,14 @@ export PATH="/opt/homebrew/opt/llvm/bin:$PATH"
 export PATH="/opt/homebrew/bin:$PATH"
 {% endif %}
 
-# enable sccache for rust projects
+# enable kache for rust projects
 {% if os == Os::MacOS %}
-export RUSTC_WRAPPER=$(which sccache)
-export SCCACHE_CACHE_SIZE="50G"
+if command -v kache >/dev/null 2>&1; then
+  export RUSTC_WRAPPER=$(command -v kache)
+fi
+export KACHE_MAX_SIZE="50GiB"
 # keep the compiler cache off the internal ssd when the cache disk is mounted
-[[ -n $DEV_CACHE_ROOT ]] && export SCCACHE_DIR="$DEV_CACHE_ROOT/sccache/shared"
+[[ -n $DEV_CACHE_ROOT ]] && export KACHE_CACHE_DIR="$DEV_CACHE_ROOT/kache"
 export HOMEBREW_NO_AUTO_UPDATE=1
 {% endif %}
 

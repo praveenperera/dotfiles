@@ -61,7 +61,7 @@ When a task needs more compute than these machines can give in time, rent it thr
 - Reuse the project's established checkout pattern and keep one writer per checkout. For long-lived agent slots such as `cove-wk1` through `cove-wk4`, use independent clones with private build and scratch directories. Use worktrees only where the project already prefers them.
 - On `code`, use `cp -a --reflink=always -- SOURCE NEW_DESTINATION` for large independent writable copies of fixtures, datasets, models, checkpoints, or SDKs. Run the copy inside the container, within one drive: active data under `/shared`, finished data under `/data`. See [storage.md](references/storage.md).
 - On the Linux container `code`, use the configured Cargo target directory. Use a separate target directory for isolated concurrent work instead of cleaning a shared target directory while another build may run.
-- Keep pnpm `packageImportMethod: auto`; it tries a CoW clone, then a hard link, and then a full copy. Use `sccache` for Rust compilation when the project configures it.
+- Keep pnpm `packageImportMethod: auto`; it tries a CoW clone, then a hard link, and then a full copy. Use `kache` for Rust compilation when the project configures it.
 - For managed storage, copy conditions, and optional Rust build seeds, read **Reflink workflows** in `ai5090/README.md`.
 
 Locate the homelab checkout if it is elsewhere. Check current configuration and live state when a task depends on an address, driver, installed tool, or available resource. Do not read tokens, `.env` files, or Terraform state to discover machine roles.

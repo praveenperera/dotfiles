@@ -63,8 +63,8 @@ if [ ! -x "$(command -v nix-env)" ] && [ $(uname) != "Darwin" ]  && [[ "$1" != "
     systemctl start nix-daemon.socket
 fi
 
-# unset RUSTC_WRAPPER if sccache is not installed
-if [ ! -x "$(command -v sccache)" ]; then
+# unset RUSTC_WRAPPER if the configured wrapper is not installed
+if [ -n "${RUSTC_WRAPPER:-}" ] && [ ! -x "$(command -v "$RUSTC_WRAPPER" 2>/dev/null)" ]; then
     unset RUSTC_WRAPPER
 fi
 

@@ -77,7 +77,6 @@ const TOOLS_FULL: &[&str] = &[
     "jq",
     "neovim",
     "ripgrep",
-    "sccache",
     "starship",
     "sk",
     "tmux",
@@ -144,7 +143,13 @@ const LINUX_TOOLS_FULL: &[&str] = &[
     "gpg",
 ];
 
-const CARGO_PKGS: &[&str] = &["bacon", "cargo-update", "cargo-nextest", "cargo-expand"];
+const CARGO_PKGS: &[&str] = &[
+    "bacon",
+    "cargo-update",
+    "cargo-nextest",
+    "cargo-expand",
+    "kache",
+];
 const DOTFILES: &[&str] = &[
     "zshrc",
     "zshenv",

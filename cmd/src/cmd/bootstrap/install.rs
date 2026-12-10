@@ -129,7 +129,6 @@ pub(super) fn install_brew_and_tools(sh: &Shell) -> Result<()> {
             .run()?;
     }
 
-    std::env::set_var("RUSTC_WRAPPER", "sccache");
     install_cargo_plugins(sh)?;
     cmd!(sh, "brew cleanup").run()?;
     cmd!(sh, "brew autoremove").run()?;
