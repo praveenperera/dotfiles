@@ -1,6 +1,6 @@
 # Providers, classes, and effective cost
 
-Live Worker classes, caps, and `/v1/health` checked on 2026-12-10 (commit `755a9f3`, Worker `0.2.0+755a9f311049`); provider pricing and stock rows checked on 2026-11-24 unless a row says otherwise. **Always check `~/code/cloudlease/apps/machines/wrangler.jsonc` and `curl -s https://cloudlease-machines.avencera.workers.dev/v1/health` (or `GET /v1/classes`) for live classes, caps, and enabled providers before sizing or quoting a run** — this file is a snapshot. A number that nobody has measured on our machines is listed under [Unconfirmed](#unconfirmed); update that list, and the tables, when a measurement comes in.
+Live Worker classes, caps, and `/v1/health` checked on 2026-12-11 (commit `da10f8f`, Worker `0.2.0+da10f8fde962`); provider pricing and stock rows checked on 2026-11-24 unless a row says otherwise. **Always check `~/code/cloudlease/apps/machines/wrangler.jsonc` and `curl -s https://cloudlease-machines.avencera.workers.dev/v1/health` (or `GET /v1/classes`) for live classes, caps, and enabled providers before sizing or quoting a run** — this file is a snapshot. A number that nobody has measured on our machines is listed under [Unconfirmed](#unconfirmed); update that list, and the tables, when a measurement comes in.
 
 ## Effective cost
 
@@ -52,22 +52,30 @@ Stock is a live fact. A stock-out on phoenixNAP or Latitude.sh fails the create 
 
 **Always check live state before quoting or creating a pool:** read `~/code/cloudlease/apps/machines/wrangler.jsonc` and run `curl -s https://cloudlease-machines.avencera.workers.dev/v1/health` (matching `version` to the git commit and checking each provider boolean; `GET /v1/classes` with a client or operator token also returns the live caps and classes).
 
-A pool may name only a class listed under `apps.homebased.classes` in `wrangler.jsonc` whose provider is enabled on `/v1/health` and not marked `needs_raised_cap`. Snapshot on 2026-12-10 (`cloudlease` master `755a9f3`, live Worker `0.2.0+755a9f311049`, `/v1/health`: `digitalocean: true`, `phoenixnap: true`, `aws: true`, `latitude: null`) [14]:
+A pool may name only a class listed under `apps.homebased.classes` in `wrangler.jsonc` whose provider is enabled on `/v1/health` and not marked `needs_raised_cap`. Snapshot on 2026-12-11 (`cloudlease` master `da10f8f`, live Worker `0.2.0+da10f8fde962`, `/v1/health`: `digitalocean: true`, `phoenixnap: true`, `aws: true`, `gcp: true`, `latitude: null`) [15]:
 
-| Setting | Live value (2026-12-10) | Notes |
+| Setting | Live value (2026-12-11) | Notes |
 | --- | --- | --- |
 | `max_machines_per_run` | `2` | |
 | `max_run_hours` | `2` | Caps every run even when a class's own `max_hours` is 4 or 12 |
 | `run_spend_cap_usd` | `$12.00` | Clients may only lower it |
 | `HOURLY_SPEND_CAP_CENTS` | `600` (`$6.00/h`) | Across every machine not yet confirmed gone; fits one machine of every class up to `aws-96c-nvme*` ($5.51/h) |
 | `heartbeat_ttl_secs` | `180` | |
-| `boot_grace_secs` | `480` (8 min) | Default for DO and AWS; 20 min phoenixNAP, 15 min Latitude.sh |
+| `boot_grace_secs` | `480` (8 min) | Default for DO, AWS, and immediate GCP; queued GCP Flex-start adds `flex_queue_secs` (18 min on `gcp-l4-flex`); 20 min phoenixNAP, 15 min Latitude.sh |
 
 Deployed non-AWS classes:
 
 - **DigitalOcean:** `do-s1-1g` (1 vCPU, 1 GB, `$0.00893/h`, `max_hours` 1). No `do-c16` class exists yet.
 - **phoenixNAP:** `pnap-s2-large` (`$0.407/h` with `/31` IP block, SEA → NLD, `max_hours` 1), `pnap-s2-small` (`$0.317/h`, SEA → NLD, `max_hours` 1).
 - **Latitude.sh:** none (`lat-m4-medium` dropped in `755a9f3` while Latitude.sh's control plane is offline; `latitude: null` on `/v1/health`).
+- **GCP Compute Engine (`MACHINES_CLASSES_GCP`, single-project pinned to `gen-lang-client-0828469940`):** four starter classes covering Spot, On-Demand, and Flex-start across CPU and L4 GPU VMs (all admitted under live caps; see [GCP Compute Engine](#gcp-compute-engine)) [15]:
+
+| Class | Machine type | Provisioning | Zones (fallback order) | Boot disk / local NVMe | Worker `$/h` ceiling | `max_hours` | Boot grace |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `gcp-n2-4c-spot` | `n2-standard-4` (4 vCPU, 16 GiB) | `spot` | `us-central1-a`, `us-central1-b`, `us-east1-b` | 50 GiB `pd-balanced` / none | `$0.12` | 4 | 8 min |
+| `gcp-e2-4c-od` | `e2-standard-4` (4 vCPU, 16 GiB) | `on_demand` | `us-central1-a`, `us-central1-b`, `us-east1-b` | 50 GiB `pd-balanced` / none | `$0.18` | 4 | 8 min |
+| `gcp-l4-spot` | `g2-standard-4` (4 vCPU, 16 GiB, 1x L4) | `spot` | `us-central1-a`, `us-east1-b`, `us-west1-b` | 100 GiB `pd-balanced` / 1x 375 GiB NVMe | `$0.60` | 4 | 8 min |
+| `gcp-l4-flex` | `g2-standard-4` (4 vCPU, 16 GiB, 1x L4) | `flex_start` (600s queue) | `us-central1-a`, `us-east1-b`, `us-west1-b` | 100 GiB `pd-balanced` / none | `$0.80` | 4 | 18 min |
 
 Deployed AWS Spot classes (`us-east-1`, zones `1f`, `1b`, `1d`; 30 requirement-based classes expanded from `crates/cloudlease-machines/catalog` and launched via EC2 CreateFleet `price-capacity-optimized`; `x*` types excluded). Each class's Worker `price_per_hour_usd` adds EBS root + IPv4 (`$0.01–$0.02/h`) to `spot_max_price_usd`; median actual Spot price across matching pools is typically about half of `spot_max_price_usd` [14]:
 
@@ -114,6 +122,18 @@ Add spot interruption to the cost of any AWS estimate [6]:
 - **Rates.** The Spot Advisor's monthly frequency of interruption in us-east-1 is 5 to 10% for `c7a` and 10 to 15% for `c8a`. The chance during one run of about an hour is far lower, a few percent per machine; the README estimates it and has not measured it.
 - **Cost of a loss.** AWS charges nothing for a spot machine it interrupts in its first hour. After that, a loss costs the hours that machine had run, about $0.40 to $1.20, plus the delay of rerunning its job.
 - **Mitigation.** The requirement-based classes launch through an EC2 `instant` CreateFleet (`price-capacity-optimized`) across all matching types and zones in the catalog (every launch offers the full pool set; no per-run pool exclusion is applied after an interruption).
+
+## GCP Compute Engine
+
+GCP Compute Engine VMs run in Praveen's single personal project `gen-lang-client-0828469940` (`ppraveen25@gmail.com`, billing `billingAccounts/01F7A9-33C44E-F1CDD1`), provisioned by `infra/gcp-machines` on `forge` (never apply `infra/gcp-machines` from `main`, where `gcloud` is authed to Sequence/InfraOps) [15].
+
+- **Single-account/project pinning.** Both `infra/gcp-machines` (`./tf.sh`, `./mint-key.sh`, and Terraform preconditions) and the Worker (`GCP_SERVICE_ACCOUNT_KEY` + `GCP_PROJECT` + `GCP_SERVICE_ACCOUNT_EMAIL` + `MACHINES_CONFIG.gcp_launch`) refuse any mismatched account, project, or billing account and fail closed across health, creates, alarms, deletes, and sweeps.
+- **Provisioning models.**
+  - **`spot`**: preemptible Spot VMs (`SPOT`, `instanceTerminationAction=DELETE`, multi-zone stockout fallback).
+  - **`on_demand`**: non-preemptible `STANDARD` VMs (multi-zone stockout fallback).
+  - **`flex_start`**: Dynamic Workload Scheduler (`FLEX_START`, `NO_RESERVATION`, `maxRunDuration` 10m–7d). Supports immediate multi-zone fallback (`flex_queue_secs: 0`) or queued DWS allocation (`flex_queue_secs: 90..=7200`, adding `flex_queue_secs` to boot grace).
+- **Billing & safety.** Compute Engine bills per second with a 60 s minimum. Every VM carries `maxRunDuration` + `instanceTerminationAction=DELETE` as a server-side deadline backstop, auto-deleted boot disk and local NVMe SSDs, `enable-oslogin=FALSE` + `block-project-ssh-keys=TRUE`, and the zero-privilege `cloudlease-machines-vm` service account with zero OAuth scopes. GPU classes (`gcp-l4-spot`, `gcp-l4-flex`) boot `ubuntu-accelerator-2404-amd64-with-nvidia-580` with pre-installed NVIDIA drivers.
+- **Presence & sweeps.** Presence checks read instance status (`TERMINATED`/`STOPPING` ends the lease `interrupted` and deletes immediately); the 5-minute `aggregatedList` sweep fails closed if any zone is unreachable or reports `PARTIAL_SUCCESS`.
 
 ## Worked example: the afv-clean reference run
 
@@ -163,6 +183,7 @@ Update this list, and the tables above, when a measurement lands.
 | AWS: its own billing lines for Phase 4f; the $0.035 is computed from instance times [11] | Cost Explorer, usually within a day |
 | AWS: boot on `c7a.4xlarge`, the fall-through type (about 19 s on `c8a.4xlarge` [11]) | The first `c7a` machine |
 | AWS: chance that a machine is interrupted during a run of about an hour (the README estimates a few percent) | The first spot runs |
+| GCP: live boot-to-joined, release-to-gone, Flex-start queue wait, and actual billing lines across `gcp-n2-4c-spot`, `gcp-e2-4c-od`, `gcp-l4-spot`, `gcp-l4-flex` | The first live GCP runs on `gen-lang-client-0828469940` |
 
 ## Sources
 
@@ -180,3 +201,4 @@ Update this list, and the tables above, when a measurement lands.
 12. `apps/machines/wrangler.jsonc` on cloudlease master 7ad650c, unchanged since 9f3ac11, the commit Phase 4f deployed
 13. AWS Data Transfer & CloudFront Pay-As-You-Go always-free tier (100 GB/mo direct AWS DTO + 1 TB/mo CloudFront DTO, $0 S3 → CloudFront origin fetch, $0 same-region EC2 → S3 without NAT gateway, 30 GB CloudFront object cap, AWS absent from Cloudflare Bandwidth Alliance), checked 2026-11-30; also recorded in `~/code/research/dev-infra/batch-compute-providers/README.md`
 14. `~/code/cloudlease/apps/machines/wrangler.jsonc` on master `755a9f3` ("Silence idle sweep alerts and drop Latitude class (#20)", 2026-12-08), live Worker `https://cloudlease-machines.avencera.workers.dev/v1/health` (`0.2.0+755a9f311049`, checked 2026-12-10), and `~/code/private-workbench/ops/cloudlease/machines-deploy.md` (deploys through 2026-12-04)
+15. `~/code/cloudlease/apps/machines/wrangler.jsonc` on master `da10f8f` (PRs #23, #24, #25, #27, 2026-12-11), live `infra/gcp-machines` apply on `gen-lang-client-0828469940` (`ppraveen25@gmail.com`), and live `/v1/health` (`0.2.0+da10f8fde962`, `gcp: true`, HTTP 200, checked 2026-12-11)
