@@ -3,6 +3,7 @@ mod install;
 mod link;
 mod listen_queue;
 mod release;
+mod spotlight;
 
 use askama::Template;
 use clap::{Parser, ValueEnum};
@@ -254,6 +255,7 @@ pub fn config(sh: &Shell) -> Result<()> {
 
     if let Os::MacOS = Os::current() {
         listen_queue::ensure(sh)?;
+        spotlight::ensure()?;
     }
 
     link::config(sh)?;

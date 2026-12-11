@@ -70,3 +70,4 @@ claude/daemon.lock
 claude/daemon.status.json
 claude/policy-limits.json*
 claude/remote-settings.json*
+/claude/session-env/
