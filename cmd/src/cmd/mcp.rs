@@ -307,10 +307,7 @@ fn read_mcp_snippet(entry: &McpEntry) -> Result<McpSnippet> {
 }
 
 fn parse_mcp_snippet(expected_name: &str, text: &str) -> Result<McpSnippet> {
-    let value = text.parse::<Value>()?;
-    let Value::Table(mut root) = value else {
-        return Err(eyre!("MCP snippet root must be a TOML table"));
-    };
+    let mut root = text.parse::<toml::Table>()?;
     let Some(Value::Table(mcp_servers)) = root.remove("mcp_servers") else {
         return Err(eyre!("MCP snippet must contain an [mcp_servers] table"));
     };
@@ -337,7 +334,7 @@ fn parse_mcp_snippet(expected_name: &str, text: &str) -> Result<McpSnippet> {
 
 fn read_project_config(config_path: &Path) -> Result<Value> {
     match fs::read_to_string(config_path) {
-        Ok(text) => Ok(text.parse::<Value>()?),
+        Ok(text) => Ok(toml::from_str(&text)?),
         Err(err) if err.kind() == ErrorKind::NotFound => Ok(Value::Table(Map::new())),
         Err(err) => Err(err).wrap_err_with(|| {
             format!(
@@ -487,7 +484,7 @@ mod tests {
     #[test]
     fn adds_mcp_to_empty_config() {
         let mut config = toml::Value::Table(toml::map::Map::new());
-        let server = "command = \"npx\"".parse::<toml::Value>().unwrap();
+        let server = toml::from_str("command = \"npx\"").unwrap();
 
         let status = merge_mcp_server(&mut config, "xcodebuildmcp", server).unwrap();
 
@@ -500,15 +497,16 @@ mod tests {
 
     #[test]
     fn preserves_unrelated_project_config() {
-        let mut config = r#"
+        let mut config = toml::from_str(
+            r#"
             model = "gpt-5.5"
 
             [projects."/tmp/example"]
             trust_level = "trusted"
-        "#
-        .parse::<toml::Value>()
+        "#,
+        )
         .unwrap();
-        let server = "command = \"npx\"".parse::<toml::Value>().unwrap();
+        let server = toml::from_str("command = \"npx\"").unwrap();
 
         merge_mcp_server(&mut config, "xcodebuildmcp", server).unwrap();
 
@@ -524,13 +522,14 @@ mod tests {
 
     #[test]
     fn skips_existing_mcp() {
-        let mut config = r#"
+        let mut config = toml::from_str(
+            r#"
             [mcp_servers.xcodebuildmcp]
             command = "existing"
-        "#
-        .parse::<toml::Value>()
+        "#,
+        )
         .unwrap();
-        let server = "command = \"npx\"".parse::<toml::Value>().unwrap();
+        let server = toml::from_str("command = \"npx\"").unwrap();
 
         let status = merge_mcp_server(&mut config, "xcodebuildmcp", server).unwrap();
 
