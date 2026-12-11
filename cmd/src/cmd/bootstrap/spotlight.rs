@@ -1,16 +1,61 @@
-//! Excludes `~/code` from macOS Spotlight Search Privacy
+//! Excludes `~/code` and agent data directories from macOS Spotlight Search Privacy
 //!
-//! Coding agents churn thousands of files under `~/code` (builds, dependencies, worktrees),
-//! which keeps `mds_stores` and `mdworker_shared` busy reindexing. Uses the same private
-//! CoreServices functions (`_MDCopyExclusionList` and `_MDSetExclusion`) that System Settings
-//! calls so the exclusion applies immediately and persists across dotfiles runs
+//! Coding agents churn thousands of files across repositories, worktrees, app-support
+//! stores, caches, and logs, which keeps `mds_stores` and `mdworker_shared` busy
+//! reindexing. Uses the same private CoreServices functions (`_MDCopyExclusionList`
+//! and `_MDSetExclusion`) that System Settings calls so exclusions apply immediately
+//! and persist across dotfiles runs
 
 use std::collections::HashSet;
 use std::fs;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use eyre::{bail, eyre, Result};
+
+/// Home-relative directories excluded from macOS Spotlight indexing
+///
+/// Missing directories are skipped. Symlinks whose resolved target already sits under
+/// an excluded directory (such as `~/.claude -> ~/code/dotfiles/claude`) are treated
+/// as already covered
+const EXCLUDED_HOME_DIRS: &[&str] = &[
+    // repositories, worktrees, and build artifacts
+    "code",
+    // Codex
+    ".codex",
+    ".cache/codex-runtimes",
+    ".local/share/codex-voice",
+    "Library/Application Support/Codex",
+    "Library/Application Support/com.openai.codex",
+    "Library/Caches/Codex",
+    "Library/Caches/com.openai.codex",
+    "Library/Logs/com.openai.codex",
+    // T3 Code
+    ".t3",
+    "Library/Application Support/t3code",
+    "Library/Application Support/t3code-v2",
+    "Library/Caches/com.t3tools.t3code",
+    "Library/Caches/com.t3tools.t3code.ShipIt",
+    "Library/Caches/t3code-updater",
+    "Library/Caches/dev.praveen.t3-desktop-sync",
+    // Claude
+    ".claude",
+    ".cache/claude",
+    ".local/share/claude",
+    ".local/state/claude",
+    "Library/Application Support/Claude",
+    "Library/Caches/claude-cli-nodejs",
+    "Library/Caches/com.anthropic.claudefordesktop",
+    "Library/Caches/com.anthropic.claudefordesktop.ShipIt",
+    "Library/Logs/Claude",
+    // Antigravity (agy)
+    ".gemini",
+    ".antigravity",
+    ".cache/antigravity",
+    ".local/state/agy-import",
+    "Library/Application Support/antigravity",
+    "Library/Caches/antigravity",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum EnsureOutcome {
@@ -19,33 +64,64 @@ enum EnsureOutcome {
     SkippedMissing,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum ResolvedTarget {
+    Directory(PathBuf),
+    SymlinkToDirectory(PathBuf),
+    Missing,
+}
+
 trait ExclusionStore {
     fn exclusions(&self) -> Result<Vec<String>>;
     fn set_exclusion(&self, path: &str, excluded: bool) -> Result<()>;
 }
 
-/// Ensures `~/code` is in the macOS Spotlight Search Privacy list
+/// Ensures `~/code` and agent directories are in the macOS Spotlight Search Privacy list
 pub(super) fn ensure() -> Result<()> {
     #[cfg(target_os = "macos")]
     {
         use colored::Colorize;
 
-        let code_dir = crate::fsutil::home_dir()?.join("code");
-        match macos::CoreServicesStore::open().and_then(|store| ensure_excluded(&store, &code_dir))
-        {
-            Ok(EnsureOutcome::Added) => {
-                println!(
-                    "{}",
-                    format!("excluded {} from Spotlight", code_dir.display()).green()
-                );
-            }
-            Ok(EnsureOutcome::AlreadyExcluded | EnsureOutcome::SkippedMissing) => {}
+        let home = crate::fsutil::home_dir()?;
+        let store = match macos::CoreServicesStore::open() {
+            Ok(store) => store,
             Err(error) => {
                 println!(
                     "{} {error}",
-                    "could not exclude ~/code from Spotlight; add it in System Settings > Spotlight > Search Privacy:"
+                    "could not open Spotlight Search Privacy store; configure exclusions in System Settings > Spotlight > Search Privacy:"
                         .yellow()
                 );
+                return Ok(());
+            }
+        };
+
+        let mut current = match store.exclusions() {
+            Ok(list) => list,
+            Err(error) => {
+                println!(
+                    "{} {error}",
+                    "could not read Spotlight Search Privacy list:".yellow()
+                );
+                return Ok(());
+            }
+        };
+
+        for relative in EXCLUDED_HOME_DIRS {
+            let path = home.join(relative);
+            match ensure_excluded_with_cache(&store, &mut current, &path) {
+                Ok(EnsureOutcome::Added) => {
+                    println!(
+                        "{}",
+                        format!("excluded {} from Spotlight", path.display()).green()
+                    );
+                }
+                Ok(EnsureOutcome::AlreadyExcluded | EnsureOutcome::SkippedMissing) => {}
+                Err(error) => {
+                    println!(
+                        "{} {error}",
+                        format!("could not exclude {} from Spotlight:", path.display()).yellow()
+                    );
+                }
             }
         }
     }
@@ -53,60 +129,84 @@ pub(super) fn ensure() -> Result<()> {
     Ok(())
 }
 
+fn is_covered_by(candidate: &Path, exclusions: &[String]) -> bool {
+    exclusions
+        .iter()
+        .any(|entry| candidate.starts_with(Path::new(entry)))
+}
+
 /// Resolves `path` to the canonical absolute directory path Spotlight stores
-fn resolve_directory(path: &Path) -> Result<Option<String>> {
+fn resolve_target(path: &Path) -> Result<ResolvedTarget> {
     let metadata = match fs::symlink_metadata(path) {
         Ok(metadata) => metadata,
-        Err(err) if err.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(err) if err.kind() == ErrorKind::NotFound => return Ok(ResolvedTarget::Missing),
         Err(err) => return Err(err.into()),
     };
 
     if metadata.file_type().is_symlink() {
-        bail!("refusing symbolic link: {}", path.display());
+        let target_meta = match fs::metadata(path) {
+            Ok(meta) => meta,
+            Err(err) if err.kind() == ErrorKind::NotFound => return Ok(ResolvedTarget::Missing),
+            Err(err) => return Err(err.into()),
+        };
+        if !target_meta.is_dir() {
+            bail!("not a directory: {}", path.display());
+        }
+        return Ok(ResolvedTarget::SymlinkToDirectory(fs::canonicalize(path)?));
     }
 
     if !metadata.is_dir() {
         bail!("not a directory: {}", path.display());
     }
 
-    let canonical = fs::canonicalize(path)?;
-    let path_str = canonical
-        .to_str()
-        .ok_or_else(|| eyre!("path is not valid UTF-8: {}", canonical.display()))?;
-
-    Ok(Some(path_str.to_owned()))
+    Ok(ResolvedTarget::Directory(fs::canonicalize(path)?))
 }
 
-fn ensure_excluded(store: &dyn ExclusionStore, path: &Path) -> Result<EnsureOutcome> {
-    let Some(canonical) = resolve_directory(path)? else {
-        return Ok(EnsureOutcome::SkippedMissing);
+fn ensure_excluded_with_cache(
+    store: &dyn ExclusionStore,
+    current: &mut Vec<String>,
+    path: &Path,
+) -> Result<EnsureOutcome> {
+    let canonical = match resolve_target(path)? {
+        ResolvedTarget::Missing => return Ok(EnsureOutcome::SkippedMissing),
+        ResolvedTarget::SymlinkToDirectory(target) => {
+            if is_covered_by(&target, current) {
+                return Ok(EnsureOutcome::AlreadyExcluded);
+            }
+            bail!("refusing symbolic link: {}", path.display());
+        }
+        ResolvedTarget::Directory(canonical) => canonical,
     };
 
-    let before = store.exclusions()?;
-    if before.iter().any(|entry| entry == &canonical) {
+    if is_covered_by(&canonical, current) {
         return Ok(EnsureOutcome::AlreadyExcluded);
     }
 
-    store.set_exclusion(&canonical, true)?;
+    let canonical_str = canonical
+        .to_str()
+        .ok_or_else(|| eyre!("path is not valid UTF-8: {}", canonical.display()))?;
+
+    store.set_exclusion(canonical_str, true)?;
 
     let after = store.exclusions()?;
-    if !after.iter().any(|entry| entry == &canonical) {
-        bail!("Spotlight readback did not include {canonical}");
+    if !after.iter().any(|entry| entry == canonical_str) {
+        bail!("Spotlight readback did not include {canonical_str}");
     }
 
     let remaining: HashSet<&str> = after.iter().map(String::as_str).collect();
-    let dropped: Vec<&str> = before
+    let dropped: Vec<&str> = current
         .iter()
         .map(String::as_str)
         .filter(|entry| !remaining.contains(entry))
         .collect();
     if !dropped.is_empty() {
         bail!(
-            "Spotlight dropped unrelated exclusion entries while adding {canonical}: {}",
+            "Spotlight dropped unrelated exclusion entries while adding {canonical_str}: {}",
             dropped.join(", ")
         );
     }
 
+    *current = after;
     Ok(EnsureOutcome::Added)
 }
 
@@ -316,7 +416,7 @@ mod tests {
     use eyre::Result;
     use tempfile::tempdir;
 
-    use super::{ensure_excluded, EnsureOutcome, ExclusionStore};
+    use super::{ensure_excluded_with_cache, EnsureOutcome, ExclusionStore};
 
     struct FakeStore {
         entries: RefCell<Vec<String>>,
@@ -372,9 +472,10 @@ mod tests {
         let canonical = fs::canonicalize(&code).unwrap();
 
         let store = FakeStore::new(&["/existing/path"]);
+        let mut current = store.exclusions().unwrap();
 
-        let first = ensure_excluded(&store, &code).unwrap();
-        let second = ensure_excluded(&store, &code).unwrap();
+        let first = ensure_excluded_with_cache(&store, &mut current, &code).unwrap();
+        let second = ensure_excluded_with_cache(&store, &mut current, &code).unwrap();
 
         assert_eq!(first, EnsureOutcome::Added);
         assert_eq!(second, EnsureOutcome::AlreadyExcluded);
@@ -389,19 +490,43 @@ mod tests {
     }
 
     #[test]
+    fn treats_symlink_into_excluded_dir_as_covered() {
+        let dir = tempdir().unwrap();
+        let code = dir.path().join("code");
+        let dotfiles_claude = code.join("dotfiles/claude");
+        let dot_claude = dir.path().join(".claude");
+        fs::create_dir_all(&dotfiles_claude).unwrap();
+        symlink(&dotfiles_claude, &dot_claude).unwrap();
+
+        let store = FakeStore::new(&[]);
+        let mut current = store.exclusions().unwrap();
+
+        assert_eq!(
+            ensure_excluded_with_cache(&store, &mut current, &code).unwrap(),
+            EnsureOutcome::Added
+        );
+        assert_eq!(
+            ensure_excluded_with_cache(&store, &mut current, &dot_claude).unwrap(),
+            EnsureOutcome::AlreadyExcluded
+        );
+        assert_eq!(store.set_calls.borrow().len(), 1);
+    }
+
+    #[test]
     fn skips_nonexistent_directory() {
         let dir = tempdir().unwrap();
         let missing = dir.path().join("code");
         let store = FakeStore::new(&[]);
+        let mut current = store.exclusions().unwrap();
 
-        let outcome = ensure_excluded(&store, &missing).unwrap();
+        let outcome = ensure_excluded_with_cache(&store, &mut current, &missing).unwrap();
 
         assert_eq!(outcome, EnsureOutcome::SkippedMissing);
         assert!(store.set_calls.borrow().is_empty());
     }
 
     #[test]
-    fn rejects_symlink_and_regular_file() {
+    fn rejects_uncovered_symlink_and_regular_file() {
         let dir = tempdir().unwrap();
         let real = dir.path().join("real");
         let link = dir.path().join("code");
@@ -411,9 +536,10 @@ mod tests {
         fs::write(&file, "not a dir").unwrap();
 
         let store = FakeStore::new(&[]);
+        let mut current = store.exclusions().unwrap();
 
-        assert!(ensure_excluded(&store, &link).is_err());
-        assert!(ensure_excluded(&store, &file).is_err());
+        assert!(ensure_excluded_with_cache(&store, &mut current, &link).is_err());
+        assert!(ensure_excluded_with_cache(&store, &mut current, &file).is_err());
         assert!(store.set_calls.borrow().is_empty());
     }
 
@@ -425,10 +551,12 @@ mod tests {
 
         let mut ignored = FakeStore::new(&["/keep"]);
         ignored.ignore_set = true;
-        assert!(ensure_excluded(&ignored, &code).is_err());
+        let mut current = ignored.exclusions().unwrap();
+        assert!(ensure_excluded_with_cache(&ignored, &mut current, &code).is_err());
 
         let mut dropped = FakeStore::new(&["/keep"]);
         dropped.drop_existing_on_add = true;
-        assert!(ensure_excluded(&dropped, &code).is_err());
+        let mut current = dropped.exclusions().unwrap();
+        assert!(ensure_excluded_with_cache(&dropped, &mut current, &code).is_err());
     }
 }
