@@ -79,7 +79,7 @@
 # Glossary
 
 - CSD/csd - Compaction Safe Docs
-- CH/sh - ClickHouse (db on forge)
+- CH/sh - ClickHouse (db on code)
 - pw/PW - private workbench (`~/code/private-workbench`)
 
 # Skills
