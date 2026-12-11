@@ -7,12 +7,10 @@ description: Route container image builds between local Docker and rb on macOS, 
 
 Choose the build location before choosing the command:
 
-- On `code` or another intended Linux build machine with Docker,
+- On `forge` or another intended Linux build machine with Docker,
   use its local Docker daemon
-- On `ai5090`, enter the selected Incus container and use that container's
-  Docker daemon; do not install Docker on the host
-- On the Mac, default to a CPU homebased task on `code`
-  (`homebased task run --machine code`), including for GPU training images:
+- On the Mac, default to a CPU homebased task on `forge`
+  (`homebased task run --machine forge`), including for GPU training images:
   build the image before asking for GPU time. Read the `fleet` skill for
   checkout handling
 - Use AWS through `rb build` only when the task needs parallel builds beyond the

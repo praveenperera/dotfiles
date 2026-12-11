@@ -42,6 +42,6 @@ Report a final state only, opening with one sentence on what this means for the 
 
 ## Notes
 
-- Root-side files (state file, PR bar, etc.) live on the root's machine. For remote agents (e.g., `code.local`), use the remote Rules line and pass other root-side files via `ssh <host> cat <path>` or `scp <host>:<path> .`. Verify ssh read access once before the first remote brief. Never paste rules into a brief or message.
+- Root-side files (state file, PR bar, etc.) live on the root's machine. For remote agents (e.g., `forge`), use the remote Rules line and pass other root-side files via `ssh <host> cat <path>` or `scp <host>:<path> .`. Verify ssh read access once before the first remote brief. Never paste rules into a brief or message.
 - Put each agent's progress file on its own machine and record machine and path in the state file (root reads it over ssh on replacement).
 - Only child-thread briefs may grant nested delegation; when doing so, specify allowed model, effort, and review count.

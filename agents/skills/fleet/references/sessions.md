@@ -6,13 +6,7 @@ Use a direct local shell or SSH command for short, non-interactive work that is 
 
 Use a named tmux session only for an interactive session, such as an agent CLI or a prompt that needs input, or for a hand-off to Praveen. Run long commands, such as builds, test suites, and training, as homebased tasks, and send all GPU work through the homebased resource queue; the `homebased` skill covers both. Create the session on the execution machine; a local tmux session that holds an SSH connection does not keep remote work alive.
 
-Connect to `praveen@code.local` for coding and training. From the host, enter `code` with the command below:
-
-```bash
-incus exec code -- su - praveen
-```
-
-Start tmux inside that container, and run everything as `praveen`, not root.
+Connect to `praveen@forge` (`192.168.1.30`) for Linux coding and training, and run everything as `praveen`, not root.
 
 The remote `praveen` user must have systemd lingering enabled so tmux survives the final SSH disconnect. Check with `loginctl show-user praveen -p Linger`; the result must be `Linger=yes`. If it is not, repair the machine setup instead of replacing tmux with a transient service.
 
@@ -22,19 +16,19 @@ SSH calls that create or inspect tmux are session control steps. Run the interac
 
 ## Start and inspect
 
-These examples use `code.local`. Change the destination for host administration. Choose an unused name:
+These examples use `forge`. Choose an unused name:
 
 ```bash
-ssh praveen@code.local 'tmux list-sessions'
-ssh praveen@code.local 'tmux new-session -d -s fleet-myproject -P -F "#{pane_id}"'
+ssh praveen@forge 'tmux list-sessions'
+ssh praveen@forge 'tmux new-session -d -s fleet-myproject -P -F "#{pane_id}"'
 ```
 
 A missing tmux server is not an SSH failure. Record the returned pane ID; do not assume pane numbering starts at zero. If the returned ID is `%3`:
 
 ```bash
-ssh praveen@code.local 'tmux send-keys -t %3 -l -- "hostname; pwd; id -un"'
-ssh praveen@code.local 'tmux send-keys -t %3 Enter'
-ssh praveen@code.local 'tmux capture-pane -p -S -100 -t %3'
+ssh praveen@forge 'tmux send-keys -t %3 -l -- "hostname; pwd; id -un"'
+ssh praveen@forge 'tmux send-keys -t %3 Enter'
+ssh praveen@forge 'tmux capture-pane -p -S -100 -t %3'
 ```
 
 Use the actual pane ID. Preserve quoting across the local shell, SSH, and remote shell. For complex input, transfer a prompt or script file. Keep task notes and evidence in the repository's `_scratch/` directory.
@@ -59,7 +53,7 @@ If a prompt needs Praveen, keep the session and give the attach command. Never p
 Give Praveen the machine, session name, repository path, status, and exact attach command:
 
 ```bash
-ssh -t praveen@code.local 'tmux attach-session -t fleet-myproject'
+ssh -t praveen@forge 'tmux attach-session -t fleet-myproject'
 ```
 
 For local work, use `tmux attach-session -t fleet-myproject`.

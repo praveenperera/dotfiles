@@ -19,7 +19,7 @@ The mechanics of pools are in the `homebased` skill's [pools.md](../homebased/re
 
 ## When to use
 
-1. GPU work prefers the homebased GPU queue on the Fleet (`forge`, `ai5090`) first. Only use rented cloudlease GPU classes (`gcp-l4-spot`, `gcp-l4-flex`) when the Fleet is not enough and Praveen explicitly approves.
+1. GPU work prefers the homebased GPU queue on the Fleet (`forge`) first. Only use rented cloudlease GPU classes (`gcp-l4-spot`, `gcp-l4-flex`) when the Fleet is not enough and Praveen explicitly approves.
 2. Builds and test suites go to the Fleet's CI classes (`homebased ci run --class rust|android|xcode|sim`), not to a pool.
 3. CPU batch work runs on the Fleet when it can finish there by its deadline: `forge` costs nothing. Estimate its wall time on `forge` from one timed unit and the memory it can have (the `fleet` skill). For the afv-clean reference run, retired `code` needed about 22 hours while GPU jobs shared it and about 11 hours without them.
 4. Use a pool only when the Fleet cannot finish in time, or Praveen asks for one. Say which in the approval request.
