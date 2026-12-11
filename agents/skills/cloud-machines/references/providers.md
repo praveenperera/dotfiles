@@ -1,6 +1,6 @@
 # Providers, classes, and effective cost
 
-Facts checked on 2026-11-24 unless a row says otherwise. Each one names its source. A number that nobody has measured on our machines is listed under [Unconfirmed](#unconfirmed); update that list, and the tables, when a measurement comes in.
+Live Worker classes, caps, and `/v1/health` checked on 2026-12-10 (commit `755a9f3`, Worker `0.2.0+755a9f311049`); provider pricing and stock rows checked on 2026-11-24 unless a row says otherwise. **Always check `~/code/cloudlease/apps/machines/wrangler.jsonc` and `curl -s https://cloudlease-machines.avencera.workers.dev/v1/health` (or `GET /v1/classes`) for live classes, caps, and enabled providers before sizing or quoting a run** — this file is a snapshot. A number that nobody has measured on our machines is listed under [Unconfirmed](#unconfirmed); update that list, and the tables, when a measurement comes in.
 
 ## Effective cost
 
@@ -24,7 +24,7 @@ run cost           = machines x billed per machine x price
 
 | | DigitalOcean | phoenixNAP Bare Metal Cloud | Latitude.sh |
 | --- | --- | --- | --- |
-| In the Worker | Yes, deployed (Phase 2E pilot) | Yes, deployed and live-tested in Phase 4c: `pnap-s2-large` and `pnap-s2-small`, under test caps [9][12] | Yes, deployed and live-tested in Phase 4d: `lat-m4-medium`. The caps deployed since Phase 4f (48 cents an hour) are below its $1.25 hour, so it cannot create a machine until they are raised [10][11][12] |
+| In the Worker | Yes, deployed (`do-s1-1g`; Phase 2E pilot) [14] | Yes, deployed (`pnap-s2-large`, `pnap-s2-small`); live-tested in Phase 4c [9][14] | **Not deployed** (`latitude: null` on `/v1/health`). `lat-m4-medium` was removed in `755a9f3` (2026-12-08) while Latitude.sh's control plane is offline (HTTP 530); adapter and tests stay in cloudlease, previously live-tested in Phase 4d [10][14] |
 | Billing | Per second, minimum 60 s or $0.01 [1] | Every started hour in full, minimum 1 hour, charged when the hour starts. The hours run from `provisionedOn`, about 12 minutes after the create. Billing stops at deprovision by the docs; the usage record cannot show it [2][9] | Every started hour in full: a server that lived 3 minutes was charged one hour, $1.25. The line started 52 s after the create. Whether the second hour starts 60 minutes after that line's start is unconfirmed; cloudlease counts each started hour from its own `created_at`, the safe side [10] |
 | Boot billed | Yes: from create; cloudlease counts spend from `created_at` [1] | Mostly no: the charge starts at `provisionedOn`, 11m40s after the create on `s2.c2.large`, so provisioning is free. Only the last 1.5 minutes or so, from `provisionedOn` to joined, is billed [9] | On the instant path it cannot be told: the server was `on` within 3 s and the billing line started 52 s after the create, both inside the first billed hour. Unconfirmed outside `deploys_instantly` [10] |
 | Boot to joined | 2m12s to 2m17s, measured on `s-1vcpu-1gb` in `nyc3` [4] | 13m08s, measured on `s2.c2.large` in SEA: 11m40s of provisioning, the OS up 71 s later after the cloud-init reboot, joined 17 s after that [9]. Docs: 1 to 15 minutes by OS [2] | 6.0 s, measured on `m4.metal.medium` in CHI with `ubuntu_24_04_x64_lts`: an instant deploy hands over a server that is already running [10]. Docs: about 10 minutes outside `deploys_instantly`. Not measured [3] |
@@ -50,41 +50,70 @@ Stock is a live fact. A stock-out on phoenixNAP or Latitude.sh fails the create 
 
 ## Classes and caps
 
-The Worker's classes and caps are in `apps/machines/wrangler.jsonc` on cloudlease master. A pool may name only a class listed there under `apps.homebased.classes`. On master 7ad650c, the same config Phase 4f deployed as Worker version `ff36628e` [11][12], they are the caps of the live provider tests, too small for a real run:
+**Always check live state before quoting or creating a pool:** read `~/code/cloudlease/apps/machines/wrangler.jsonc` and run `curl -s https://cloudlease-machines.avencera.workers.dev/v1/health` (matching `version` to the git commit and checking each provider boolean; `GET /v1/classes` with a client or operator token also returns the live caps and classes).
 
-| Setting | Value |
-| --- | --- |
-| Classes | `do-s1-1g` (1 vCPU, 1 GB, $0.00893/h), `pnap-s2-large` ($0.407/h with its IP block, SEA then NLD), `pnap-s2-small` ($0.317/h, SEA then NLD), `lat-m4-medium` ($1.25/h, DAL, CHI then SJC2), `aws-c8a-4xl` (`c8a.4xlarge` then `c7a.4xlarge` in us-east-1 zones 1f, 1b, 1d, 50 GiB root, Spot max $0.45, $0.48/h); each `max_hours` 1 |
-| `max_machines_per_run` | 1 |
-| `max_run_hours` | 1 |
-| `run_spend_cap_usd` | 0.48 |
-| `HOURLY_SPEND_CAP_CENTS` | 48, across every run: one `aws-c8a-4xl` or `pnap-s2-large` hour, not a `lat-m4-medium` one |
-| `heartbeat_ttl_secs` | 180 |
+A pool may name only a class listed under `apps.homebased.classes` in `wrangler.jsonc` whose provider is enabled on `/v1/health` and not marked `needs_raised_cap`. Snapshot on 2026-12-10 (`cloudlease` master `755a9f3`, live Worker `0.2.0+755a9f311049`, `/v1/health`: `digitalocean: true`, `phoenixnap: true`, `aws: true`, `latitude: null`) [14]:
 
-No `do-c16` class exists yet. The deployed version can differ from master: the runbook and the cloudlease README record each deploy. For a real run, the request to Praveen also names the Worker change it needs: the class, `max_machines_per_run` of at least `--max`, `max_run_hours` and the class's `max_hours` of at least the deadline, `run_spend_cap_usd` of at least `--spend-cap`, and `HOURLY_SPEND_CAP_CENTS` of at least `--max` x the hourly price, in cents.
+| Setting | Live value (2026-12-10) | Notes |
+| --- | --- | --- |
+| `max_machines_per_run` | `2` | |
+| `max_run_hours` | `2` | Caps every run even when a class's own `max_hours` is 4 or 12 |
+| `run_spend_cap_usd` | `$12.00` | Clients may only lower it |
+| `HOURLY_SPEND_CAP_CENTS` | `600` (`$6.00/h`) | Across every machine not yet confirmed gone; fits one machine of every class up to `aws-96c-nvme*` ($5.51/h) |
+| `heartbeat_ttl_secs` | `180` | |
+| `boot_grace_secs` | `480` (8 min) | Default for DO and AWS; 20 min phoenixNAP, 15 min Latitude.sh |
 
-A homebased pool machine needs the job's disk free after boot (`--min-free-disk`). On phoenixNAP `s2.c2.large` the root filesystem is LVM on one NVMe, 916 GB, enough for one scroll, and the second 1 TB drive is unused [9]. Whether a job can use it, and how Latitude.sh lays out its four drives, is unconfirmed. On `aws-c8a-4xl` the root is 48 GB, from the class's 50 GiB volume [11].
+Deployed non-AWS classes:
+
+- **DigitalOcean:** `do-s1-1g` (1 vCPU, 1 GB, `$0.00893/h`, `max_hours` 1). No `do-c16` class exists yet.
+- **phoenixNAP:** `pnap-s2-large` (`$0.407/h` with `/31` IP block, SEA → NLD, `max_hours` 1), `pnap-s2-small` (`$0.317/h`, SEA → NLD, `max_hours` 1).
+- **Latitude.sh:** none (`lat-m4-medium` dropped in `755a9f3` while Latitude.sh's control plane is offline; `latitude: null` on `/v1/health`).
+
+Deployed AWS Spot classes (`us-east-1`, zones `1f`, `1b`, `1d`; 30 requirement-based classes expanded from `crates/cloudlease-machines/catalog` and launched via EC2 CreateFleet `price-capacity-optimized`; `x*` types excluded). Each class's Worker `price_per_hour_usd` adds EBS root + IPv4 (`$0.01–$0.02/h`) to `spot_max_price_usd`; median actual Spot price across matching pools is typically about half of `spot_max_price_usd` [14]:
+
+| Class (and `-x86` twin) | vCPU | RAM (min) | Root / local NVMe | Spot max / Worker `$/h` | `max_hours` | Live cap status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `aws-2c` (any arch only, burstable) | 2 | 4–8 GiB | 50 GiB gp3 / none | `$0.06` / `$0.18` (incl. credit headroom) | 12 | Admitted (capped at 2h run) |
+| `aws-4c`, `aws-4c-x86` | 4 | 8 GiB | 50 GiB gp3 / none | `$0.25` / `$0.27` | 4 | Admitted (2 machines fit `$6/h`) |
+| `aws-8c`, `aws-8c-x86` | 8 | 16 GiB | 50 GiB gp3 / none | `$0.50` / `$0.52` | 4 | Admitted (2 machines fit) |
+| `aws-16c`, `aws-16c-x86` | 16 | 32 GiB | 50 GiB gp3 / none | `$0.90` / `$0.92` | 4 | Admitted (2 machines fit) |
+| `aws-32c`, `aws-32c-x86` | 32 | 64 GiB | 50 GiB gp3 / none | `$1.80` / `$1.82` | 4 | Admitted (2 machines fit) |
+| `aws-48c`, `aws-48c-x86` | 48 | 96 GiB | 50 GiB gp3 / none | `$2.70` / `$2.72` | 2 | Admitted (2 machines fit) |
+| `aws-64c`, `aws-64c-x86` | 64 | 128 GiB | 50 GiB gp3 / none | `$3.60` / `$3.62` | 2 | Admitted (1 machine at `$6/h`) |
+| `aws-96c`, `aws-96c-x86` | 96 | 192 GiB | 50 GiB gp3 / none | `$5.00` / `$5.02` | 2 | Admitted (1 machine at `$6/h`) |
+| `aws-192c`, `aws-192c-x86` | 128–192 | 256 GiB | 50 GiB gp3 / none | `$8.00` / `$8.02` | 2 | `needs_raised_cap: true` |
+| `aws-8c-nvme`, `aws-8c-nvme-x86` | 8 | 16 GiB | 40 GiB gp3 / ≥400 GB NVMe | `$0.70` / `$0.71` | 4 | Admitted (2 machines fit) |
+| `aws-16c-nvme`, `aws-16c-nvme-x86` | 16 | 32 GiB | 40 GiB gp3 / ≥800 GB NVMe | `$1.30` / `$1.31` | 4 | Admitted (2 machines fit) |
+| `aws-32c-nvme`, `aws-32c-nvme-x86` | 32 | 64 GiB | 40 GiB gp3 / ≥1,600 GB NVMe | `$2.60` / `$2.61` | 4 | Admitted (2 machines fit) |
+| `aws-64c-nvme`, `aws-64c-nvme-x86` | 48–64 | 96 GiB | 40 GiB gp3 / ≥2,400 GB NVMe | `$3.80` / `$3.81` | 2 | Admitted (1 machine at `$6/h`) |
+| `aws-96c-nvme`, `aws-96c-nvme-x86` | 96 | 192 GiB | 40 GiB gp3 / ≥3,500 GB NVMe | `$5.50` / `$5.51` | 2 | Admitted (1 machine at `$6/h`) |
+| `aws-96c-nvme-100g-x86` (`x86_64` only) | 96 | 192 GiB | 40 GiB gp3 / ≥30,000 GB NVMe, ≥100 Gbps (`i3en.24xlarge`) | `$3.20` / `$3.21` | 2 | Admitted (1 machine at `$6/h`) |
+| `aws-192c-nvme`, `aws-192c-nvme-x86` | 128–192 | 256 GiB | 40 GiB gp3 / ≥5,000 GB NVMe | `$8.50` / `$8.51` | 2 | `needs_raised_cap: true` |
+
+The old single-type `aws-c8a-4xl` class was retired on 2026-12-01 when requirement-based classes landed. Config validation enforces `needs_raised_cap`: any class above `HOURLY_SPEND_CAP_CENTS` or `run_spend_cap_usd` must set it (and any class that fits must drop it), or `/v1/health` returns `503`. For a run that needs a missing class, more than 2 machines, >2 hours, >$12/run, >$6/h, or an `aws-192c*` class, the request to Praveen names the Worker commit and deploy needed: the class, `max_machines_per_run` ≥ `--max`, `max_run_hours` and the class's `max_hours` ≥ `--deadline`, `run_spend_cap_usd` ≥ `--spend-cap`, `HOURLY_SPEND_CAP_CENTS` ≥ `--max` × hourly price in cents, and dropping `needs_raised_cap` on classes the new caps admit.
+
+A homebased pool machine checks `--min-free-disk` against the filesystem holding its CI checkout root (`/root/.local/state/homebased/ci/checkouts`, or its nearest existing ancestor). On phoenixNAP `s2.c2.large` the root filesystem is LVM on one NVMe, 916 GB, enough for one scroll, and the second 1 TB drive is unused [9]. Whether a job can use it, and how Latitude.sh lays out its four drives, is unconfirmed. On AWS `aws-{2..192}c*` classes the root is ~48 GB (50 GiB gp3 volume) [11]; on `aws-*-nvme*` classes the root is 40 GiB gp3 and the local NVMe instance store (400 GB to 30 TB) is unmounted at boot (homebased does not send `boot.prepare.scratch` yet) [14]. Mounting NVMe only at `/scratch` leaves `/root/.local/state/homebased/ci/checkouts` on the 40 GiB root, so a large `--min-free-disk` (such as 80 GiB) will block job admission; either keep `--min-free-disk` within the root's free space and write job data to `/scratch`, or have `--setup-script` mount (or bind-mount) the NVMe filesystem onto `/root/.local/state/homebased/ci/checkouts`.
 
 ## AWS spot
 
 AWS spot suits runs that fit inside AWS's free egress or upload little: about a third of DigitalOcean's cost per unit of work, with direct internet egress at $0.09/GB after the AWS Organization's always-free **100 GB/month** [6][13]. **S3 + CloudFront staging adds another 1 TB/month always-free (1.1 TB/month total, org-wide):** EC2 → same-region S3 is $0 (the cloudlease VPC has an internet gateway and no NAT gateway), S3 → CloudFront is $0, and CloudFront's **Pay-As-You-Go** always-free tier includes 1 TB/month egress and 10M HTTP/HTTPS requests (do not use CloudFront's $0 flat-rate plan, which caps at 100 GB) [13]. Stage outputs to same-region S3 and pull them over HTTPS via CloudFront (using OAC + signed URLs/cookies for private buckets; split objects over CloudFront's 30 GB limit; S3 temporary storage is ~$0.023/GB-month and requests are $0.005/1,000 PUTs and $0.0004/1,000 GETs). AWS is **not** in Cloudflare's Bandwidth Alliance, so Cloudflare in front of S3 still incurs $0.09/GB on origin pulls [13]. For paid egress (direct uploads to external hosts past 100 GB/month, or total egress past 1.1 TB/month), AWS spot beats included-bandwidth hosts below about 1 GB paid upload per `c-16`-hour of work and loses above about 3 GB [6]. Inbound is free, and S3 reads in us-east-1 (the Vesuvius open-data bucket) are free in-region [6]. Prices: `c7a.4xlarge` $0.329/h, `c8a.4xlarge` $0.366/h, plus about $0.021/h of EBS and IPv4, per second with a 60 s minimum [6]. In the Phase 4f test, `c8a.4xlarge` cost $0.3721/h in zone 1b, unchanged from 2:00 PM CT through the test; 1f, the cheapest at $0.29, had no capacity for either create [11].
 
-Measured in Phase 4f, two `c8a.4xlarge` machines in us-east-1b [11]:
+Measured in Phase 4f (two `c8a.4xlarge` machines in us-east-1b) and subsequent wide-spot deploys [11][14]:
 
-- **In the Worker.** Class `aws-c8a-4xl`, deployed under the test caps in [Classes and caps](#classes-and-caps).
-- **Boot to joined.** 18.5 s and 19.0 s from the create. Boot grace is 8 minutes.
+- **In the Worker.** 30 requirement-based classes (`aws-{2..192}c*`, `aws-*-nvme*`, `-x86` twins, and `aws-96c-nvme-100g-x86`), launched via EC2 CreateFleet (`instant`, `price-capacity-optimized`) across `us-east-1` zones `1f`, `1b`, `1d`, under the live caps in [Classes and caps](#classes-and-caps) (`$12/run`, `$6/h`, `2 machines`, `2 hr`).
+- **Boot to joined.** 18.5 s and 19.0 s from the create (19 s on `aws-4c` / `c5a.xlarge` in the 2026-12-01 wide-spot smoke [14]). Boot grace is 8 minutes.
 - **Release to gone.** 31 s; billing stops at `shutting-down`.
-- **Billing.** About $0.035 for both, computed from instance times (197 s and 129 s) at the Spot price. AWS's own billing lines had not appeared yet. The Worker counted $0.058 from create to `gone_at` at the class price, the safe side.
-- **Interruption.** An instance terminated outside the Worker ended its lease `interrupted` 75 s later, at the Worker's next whole-minute check after EC2 reported `terminated`. Its job ended `JOB_FAILED` with `machine_released` (`reason: interrupted`, `output_lost: true`); homebased (v0.37.0) neither retried it nor created another machine. A later homebased with `--job-retries` reruns such a job, and the Worker now launches through EC2 CreateFleet (price-capacity-optimized). A live AWS FIS interruption on 2026-11-25 reran the job on a second machine and it succeeded.
-- **Spot quota.** "All Standard Spot Instance Requests" (`L-34B43A08`) is 256 vCPUs in us-east-1: 16 machines of 16 vCPUs, with no headroom. The README asks for 320 or more, so a replacement can launch while an old instance is still `shutting-down`.
+- **Billing.** About $0.035 for both Phase 4f instances, computed from instance times (197 s and 129 s) at the Spot price. AWS's own billing lines had not appeared yet. The Worker counted $0.058 from create to `gone_at` at the class price, the safe side.
+- **Interruption.** An instance terminated outside the Worker ended its lease `interrupted` 75 s later, at the Worker's next whole-minute check after EC2 reported `terminated`. Its job ended `JOB_FAILED` with `machine_released` (`reason: interrupted`, `output_lost: true`); homebased (v0.37.0) neither retried it nor created another machine. Current homebased (`--job-retries`, default 2) reruns such a job, and the Worker launches through EC2 CreateFleet (`price-capacity-optimized`) across all pools configured for the class (it does not exclude previously interrupted pools, so a replacement can land in the same pool). A live AWS FIS interruption on 2026-11-25 reran the job on a second machine and it succeeded.
+- **Spot quota.** "All Standard Spot Instance Requests" (`L-34B43A08`, last checked 2026-11-30) is 256 vCPUs in `us-east-1`: enough for two 96-vCPU machines or 16 machines of 16 vCPUs with no headroom. For larger fleets, request 320+ vCPUs so a replacement can launch while an old instance is still `shutting-down`.
 
-Before a real pool can use it: higher caps (see [Classes and caps](#classes-and-caps)), a root volume that fits the job (afv-clean needs 150 GiB), the higher Spot quota, and Praveen's approval and a new deploy [11].
+Runs of 1–2 machines up to 2 hours and $12 (and up to $6/h across machines, including NVMe classes up to `aws-96c-nvme*` and `aws-96c-nvme-100g-x86`) work under the live Worker caps today. Larger runs (more machines, longer deadlines, higher spend, or `aws-192c*`) need a Worker cap raise commit + deploy (and a higher Spot quota if total vCPUs exceed 256) with Praveen's approval [11][14].
 
 Add spot interruption to the cost of any AWS estimate [6]:
 
 - **Rates.** The Spot Advisor's monthly frequency of interruption in us-east-1 is 5 to 10% for `c7a` and 10 to 15% for `c8a`. The chance during one run of about an hour is far lower, a few percent per machine; the README estimates it and has not measured it.
 - **Cost of a loss.** AWS charges nothing for a spot machine it interrupts in its first hour. After that, a loss costs the hours that machine had run, about $0.40 to $1.20, plus the delay of rerunning its job.
-- **Mitigation.** Launch through an instant fleet with several types (`c7a`, `c8a`, `m7a`, `c7i`), as rembuild does.
+- **Mitigation.** The requirement-based classes launch through an EC2 `instant` CreateFleet (`price-capacity-optimized`) across all matching types and zones in the catalog (every launch offers the full pool set; no per-run pool exclusion is applied after an interruption).
 
 ## Worked example: the afv-clean reference run
 
@@ -92,13 +121,13 @@ The run cleans 16 scrolls, one job each: 27.0 `c-16`-hours of work in all, about
 
 | Option | Machines | Billed per machine | (a) Little upload, compute only | (b) This run, 120 GB uploaded | Wall time | Can run today |
 | --- | --- | --- | --- | --- | --- | --- |
-| `code` | 1 | $0 | $0 | $0 | About 22 h, or 11 h without GPU jobs [6] | Yes |
+| `forge` (reference timing from retired `code`) | 1 | $0 | $0 | $0 | About 22 h, or 11 h without GPU jobs [6] | Yes |
 | DigitalOcean `c-16`, `--idle-limit 3m` | 16 | 2.5 min boot + 1.69 h work + 3 min idle = 1.78 h; 28.5 h x $0.50 | **$14.24** | **$14.24** | About 3 h | Needs a `do-c16` class and higher caps; `c-16` stock unchecked |
 | Same, default `--idle-limit` (10m) | 16 | 1.90 h; 30.3 h x $0.50 | $15.17 | $15.17 | About 3 h | As above |
 | phoenixNAP `s3.c3.medium`, one job each | 16 | 0.42 h work + boot, rounded to 1 h; 16 h x $0.47 | $7.52 | $7.52 | About 1 h | No: quota 1, no stock |
 | phoenixNAP `s3.c3.medium`, `--max 3 --slots 2`, `--idle-limit 3m` | 3 | 2.25 h work + up to 0.35 h boot + 3 min idle, rounded to 3 h; 9 h x $0.47 | **$4.23**; worst case one more hour each, $5.64 | **$4.23**; worst case $5.64 | About 2.6 h | No: quota 1, no stock |
-| Latitude.sh `m4.metal.medium` | 2 (team limit) | 4.82 h work, rounded to 5 h; 10 h x $1.25 | $12.50 | $12.50 | About 5 h | Needs higher caps; the class is deployed [10][11] |
-| AWS spot `c8a.4xlarge`, us-east-1 | 16, one job each | 0.58 h work (1.69 h ÷ speed 2.9) + 19 s boot + 3 min idle + 31 s to gone, per second; 9.3 h of work x $0.393 (the measured $0.3721 Spot price plus a 150 GiB volume and IPv4) = $3.65, plus about $0.39 for boot, idle and release [11] | $4.05 [11] | $14.85 direct ($5.85 with unused 100 GB free tier); **~$4.05** if staged to us-east-1 S3 and pulled via CloudFront (within 1 TB/mo free tier) [11][13] | About 0.6 h | Needs higher caps and a 150 GiB class; the Spot quota fits 16 with no headroom [11] |
+| Latitude.sh `m4.metal.medium` | 2 (team limit) | 4.82 h work, rounded to 5 h; 10 h x $1.25 | $12.50 | $12.50 | About 5 h | No: `lat-m4-medium` dropped (`latitude: null`) while Latitude.sh control plane is offline [14] |
+| AWS spot `c8a.4xlarge`, us-east-1 | 16, one job each | 0.58 h work (1.69 h ÷ speed 2.9) + 19 s boot + 3 min idle + 31 s to gone, per second; 9.3 h of work x $0.393 (the measured $0.3721 Spot price plus a 150 GiB volume and IPv4) = $3.65, plus about $0.39 for boot, idle and release [11] | $4.05 [11] | $14.85 direct ($5.85 with unused 100 GB free tier); **~$4.05** if staged to us-east-1 S3 and pulled via CloudFront (within 1 TB/mo free tier) [11][13] | About 0.6 h | Needs higher caps (live cap is 2 machines / $6/h) and a 150 GiB root class (or NVMe-backed scratch/checkouts with `--min-free-disk` sized to the checkout filesystem); Spot quota fits 16 with no headroom [11][14] |
 | AWS spot `c7a.4xlarge`, us-east-1 | 16, one job each | 0.77 h work (1.69 h ÷ speed 2.2), per second; 12.3 h x $0.350 | $4.30 | $15.10 direct ($6.10 with unused 100 GB free tier); **~$4.30** via S3 + CloudFront [13] | About 0.8 h plus boot | As above |
 
 The `c8a` row is Phase 4f's estimate [11]: the README's 9.3 machine-hours at speed 2.9, priced at the Spot price measured in zone 1b, plus the measured boot, a 3-minute idle tail and the release, about $4.05; about $3.45 if every machine landed in 1f at $0.29. The `c7a` row uses the batch-compute-providers README's "Cost of the run" table [6]: machine-hours at speed 2.2, priced as spot plus EBS and IPv4, without boot or the idle tail. Both leave out interruption (below). The flat-bandwidth rows cost the same in both scenarios, because each provider includes far more than 120 GB: 7,000 GiB pooled on DigitalOcean, 15 TB per location on phoenixNAP, 20 TB per server on Latitude.sh. The phoenixNAP IP block adds a few cents. Inbound is free everywhere, so the 540 GB downloaded from Hugging Face costs nothing.
@@ -107,9 +136,9 @@ Interruption rates and the cost of a loss are under [AWS spot](#aws-spot). Each 
 
 What this run should pick:
 
-- If it can wait a day, use `code`.
+- If it can wait a day, use `forge` (reference timing above was on retired `code`).
 - If it must finish in about 3 hours today and outputs must upload straight from the workers to Hugging Face without staging, use DigitalOcean `c-16` with 16 machines, about $14.24. Ask for `--spend-cap 18` and the Worker changes above. Direct AWS upload costs more here ($14.85 [11]). DigitalOcean's own stock was not checked.
-- If outputs can stage to `us-east-1` S3 (chunking any file >30 GB) and be pulled to `code` over CloudFront Pay-As-You-Go (then pushed to Hugging Face from `code`), AWS spot `c8a.4xlarge` drops to **about $4.05** (+ pennies of S3 storage/requests) once the Worker's caps and 150 GiB root volume allow it, matching phoenixNAP without waiting on bare-metal stock [13].
+- If outputs can stage to `us-east-1` S3 (chunking any file >30 GB) and be pulled to `forge` over CloudFront Pay-As-You-Go (then pushed to Hugging Face from `forge`), the modeled 16 × `c8a.4xlarge` AWS spot run drops to **about $4.05** (+ pennies of S3 storage/requests) once the Worker's caps and disk layout allow it, matching phoenixNAP without waiting on bare-metal stock [13][14]. (Using 1–2 larger `aws-*-nvme*` machines under today's caps would draw from different CPU families and needs its own timed benchmark before estimating cost or 2-hour completion.)
 - Once phoenixNAP raises the quota to 3 or more and `s3.c3.medium` is in stock, use 3 of them with 2 slots each, about $4.23, with no S3/CloudFront staging needed. Do not use 16: every machine pays a full hour for 25 minutes of work.
 - For paid egress (direct external uploads past 100 GB/month, or total pulls past the 1.1 TB/month combined free tier), the 1 GB / 3 GB per `c-16`-hour rule applies; this run uploads about 4.4 GB per `c-16`-hour (120 GB over 27 hours), which puts direct uploads on the flat-bandwidth side.
 
@@ -150,3 +179,4 @@ Update this list, and the tables above, when a measurement lands.
 11. Same README, "Phase 4f result (2026-11-24)": the first live AWS Spot test, two `c8a.4xlarge` in us-east-1b; the AWS boot grace from "Phase 4e result"
 12. `apps/machines/wrangler.jsonc` on cloudlease master 7ad650c, unchanged since 9f3ac11, the commit Phase 4f deployed
 13. AWS Data Transfer & CloudFront Pay-As-You-Go always-free tier (100 GB/mo direct AWS DTO + 1 TB/mo CloudFront DTO, $0 S3 → CloudFront origin fetch, $0 same-region EC2 → S3 without NAT gateway, 30 GB CloudFront object cap, AWS absent from Cloudflare Bandwidth Alliance), checked 2026-11-30; also recorded in `~/code/research/dev-infra/batch-compute-providers/README.md`
+14. `~/code/cloudlease/apps/machines/wrangler.jsonc` on master `755a9f3` ("Silence idle sweep alerts and drop Latitude class (#20)", 2026-12-08), live Worker `https://cloudlease-machines.avencera.workers.dev/v1/health` (`0.2.0+755a9f311049`, checked 2026-12-10), and `~/code/private-workbench/ops/cloudlease/machines-deploy.md` (deploys through 2026-12-04)
