@@ -21,6 +21,9 @@ use eyre::{bail, eyre, Result};
 const EXCLUDED_HOME_DIRS: &[&str] = &[
     // repositories, worktrees, and build artifacts
     "code",
+    "worktrees",
+    "tmp-worktrees",
+    "conductor",
     // Codex
     ".codex",
     ".cache/codex-runtimes",
