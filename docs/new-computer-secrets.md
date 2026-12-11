@@ -47,7 +47,12 @@ export CMD_CLOUDFLARE_REDIRECT_API_TOKEN="..."
 export AWS_LOCAL_AUTOMATION_ACCESS_KEY_ID="..."
 export AWS_LOCAL_AUTOMATION_SECRET_ACCESS_KEY="..."
 export CMD_CLOUDLEASE_OPERATOR_TOKEN="..."
+export CMD_GCP_BILLING_ACCOUNT_EMAIL="ppraveen25@gmail.com"
+export CMD_GCP_PROJECT="gen-lang-client-0828469940"
+export CMD_GCP_BILLING_BQ_TABLE="gen-lang-client-0828469940.billing.gcp_billing_export_v1_01F7A9_33C44E_F1CDD1"
 ```
+
+The GCP table example assumes a dataset named `billing`. See [Personal GCP billing](#personal-gcp-billing) before setting it.
 
 `cmd billing` uses the Cloudflare billing token and AWS credentials. It also reads `CMD_CLOUDLEASE_OPERATOR_TOKEN`, the read-only operator token of the cloudlease machines Worker. It uses this token to show each provider's cloudlease spend for the current UTC month, including machines that already shut down, beside the billed cost. That figure is not added to the grand total. Without the token, the overview shows an error line in its Cloudlease section and the rest of the report still works. `CMD_CLOUDLEASE_URL` overrides the Worker URL, which defaults to `https://cloudlease-machines.avencera.workers.dev`. `cmd cloudflare redirect` uses `CMD_CLOUDFLARE_REDIRECT_API_TOKEN`.
 
@@ -121,6 +126,26 @@ gcloud auth list
 
 Then restore the ignored metadata files with the 1Password steps below.
 
+### Personal GCP billing
+
+`cmd billing gcp` and `cmd b` do **not** use the active `gcloud` account or project. On `main` these can belong to Sequence/InfraOps. Set both `CMD_GCP_BILLING_ACCOUNT_EMAIL` and `CMD_GCP_PROJECT` exactly as above. Add the personal login without changing the active account:
+
+```sh
+gcloud auth login ppraveen25@gmail.com --no-activate
+```
+
+`cmd` requests a token with the pinned account and project, then checks the token's verified email with Google before it calls Compute Engine or BigQuery. It does not use Application Default Credentials or the work metadata files.
+
+For month-to-date costs, set up the export once:
+
+1. In the Google Cloud console, select billing account `01F7A9-33C44E-F1CDD1`. Open **Billing → Billing export → BigQuery export → Standard usage cost → Edit settings**.
+2. Choose project `gen-lang-client-0828469940`, create or select a dataset (for example `billing` in the US multi-region), and save. Allow time for the first rows to arrive. The export can lag actual usage and may not cover earlier days.
+3. Set `CMD_GCP_BILLING_BQ_TABLE` to the full table ID shown in BigQuery, with dots between project, dataset and table. The detailed `gcp_billing_export_resource_v1_01F7A9_33C44E_F1CDD1` table also works. Use only one export. The login needs BigQuery Job User on the project and BigQuery Data Viewer on the dataset, or equivalent permissions. Queries can incur BigQuery charges.
+
+`cmd b gcp --output json` reports gross `total_cost`, signed `credits` and `net_cost` for this project's usage in the current UTC month. The overview sums only the net cost. Without the table, the report still shows running VMs and the overview still shows Cloudlease spend. Billed cost is unavailable, the overview has no grand total, and the command exits nonzero.
+
+The live scan needs `compute.instances.list`. It shows running Cloudlease and standalone VMs across all zones. Hourly USD estimates use December 2026 regional Spot compute rates for `g4-standard-48` and conservative Cloudlease class ceilings for other known configurations. Unsupported configurations are marked unpriced. The month estimate counts only the current run since the later of the last start and UTC month start. It overlaps both the export and Cloudlease spend; neither live figure enters the grand total. `cmd b gcp --no-live` skips this scan.
+
 ## 1Password-backed `cmd` secrets
 
 The following commands use the 1Password CLI and the `CLI` vault:
@@ -163,6 +188,9 @@ for name in \
   CLOUDFLARE_ACCOUNT_ID \
   CMD_CLOUDFLARE_BILLING_API_TOKEN \
   CMD_CLOUDFLARE_REDIRECT_API_TOKEN \
+  CMD_GCP_BILLING_ACCOUNT_EMAIL \
+  CMD_GCP_PROJECT \
+  CMD_GCP_BILLING_BQ_TABLE \
   AWS_LOCAL_AUTOMATION_ACCESS_KEY_ID \
   AWS_LOCAL_AUTOMATION_SECRET_ACCESS_KEY
 do
@@ -179,6 +207,8 @@ Then run:
 ```sh
 cmd billing
 cmd billing --output json
+cmd b gcp
+cmd b gcp --output json
 gh auth status
 cmd codex list
 gcloud auth list

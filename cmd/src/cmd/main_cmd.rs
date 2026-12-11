@@ -672,6 +672,27 @@ mod tests {
     }
 
     #[test]
+    fn parses_personal_gcp_billing() {
+        for (alias, format, output) in [
+            ("b", "json", BillingOutput::Json),
+            ("billing", "human", BillingOutput::Human),
+        ] {
+            let cmd = Cmd::from_args(
+                &[alias, "gcp", "--output", format, "--no-live"].map(OsString::from),
+            )
+            .unwrap();
+            let MainCmd::Billing(args) = cmd.subcommand else {
+                panic!("expected combined billing command");
+            };
+            let Some(BillingCmd::Gcp(args)) = args.subcommand else {
+                panic!("expected GCP billing command");
+            };
+            assert_eq!(args.output, output);
+            assert!(args.no_live);
+        }
+    }
+
+    #[test]
     fn parses_modal_billing_with_bucket_filters() {
         let cmd = Cmd::from_args(&[
             OsString::from("modal"),

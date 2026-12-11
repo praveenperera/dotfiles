@@ -28,6 +28,7 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 pub(crate) enum CloudleaseProvider {
     Aws,
     DigitalOcean,
+    Gcp,
     PhoenixNap,
     Latitude,
     /// A provider this `cmd` predates, kept so its spend still shows
@@ -40,6 +41,7 @@ impl CloudleaseProvider {
         match name {
             "aws" => Self::Aws,
             "digitalocean" => Self::DigitalOcean,
+            "gcp" => Self::Gcp,
             "phoenixnap" => Self::PhoenixNap,
             "latitude" => Self::Latitude,
             other => Self::Other(other.to_string()),
@@ -50,6 +52,7 @@ impl CloudleaseProvider {
         match self {
             Self::Aws => "AWS",
             Self::DigitalOcean => "DigitalOcean",
+            Self::Gcp => "GCP",
             Self::PhoenixNap => "phoenixNAP",
             Self::Latitude => "Latitude.sh",
             Self::Other(name) => name,
@@ -129,7 +132,9 @@ impl CloudleaseReport {
         self.providers.iter().filter(|spend| {
             !matches!(
                 spend.provider,
-                CloudleaseProvider::Aws | CloudleaseProvider::DigitalOcean
+                CloudleaseProvider::Aws
+                    | CloudleaseProvider::DigitalOcean
+                    | CloudleaseProvider::Gcp
             )
         })
     }
@@ -322,6 +327,8 @@ mod tests {
                 "providers": [
                     {"provider": "aws", "accrued_usd": "6.420000", "per_hour_usd": "3.210000",
                      "runs": 3, "unanswered": 1, "complete": false},
+                    {"provider": "gcp", "accrued_usd": "1.20", "per_hour_usd": "0.60",
+                     "runs": 1, "unanswered": 0, "complete": true},
                     {"provider": "phoenixnap", "accrued_usd": "0.410000", "per_hour_usd": "0.000000",
                      "runs": 1, "unanswered": 0, "complete": true}
                 ],
@@ -348,6 +355,9 @@ mod tests {
                 .summary_line(),
             "$0.00 USD, $0.00 USD/hour now"
         );
+        let gcp = report.spend(CloudleaseProvider::Gcp);
+        assert_eq!(gcp.label(), "GCP");
+        assert_eq!(gcp.summary_line(), "$1.20 USD, $0.60 USD/hour now");
         let unbilled: Vec<_> = report
             .unbilled()
             .map(|spend| format!("{}: {}", spend.label(), spend.summary_line()))

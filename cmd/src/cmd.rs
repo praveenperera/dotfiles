@@ -12,6 +12,7 @@ pub mod digitalocean;
 pub mod file;
 pub mod fleet;
 pub mod gcloud;
+pub mod gcp;
 pub mod generate;
 pub mod git;
 pub mod hook;
