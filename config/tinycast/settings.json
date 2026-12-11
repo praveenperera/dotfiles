@@ -1,7 +1,7 @@
 {
   "general": {
     "launcherShortcut": "cmd+space",
-    "showInMenuBar": true,
+    "showInMenuBar": false,
     "automaticallyCheckForUpdates": true,
     "popToRootSeconds": 0,
     "escapeKeyBehavior": "navigateBackOrClose",
@@ -50,26 +50,40 @@
       "~/Applications"
     ],
     "apps": {
-      "com.t3tools.t3code": {
-        "shortcut": "ctrl+opt+shift+cmd+t"
-      },
-      "com.readdle.smartemail-Mac": {
-        "shortcut": "ctrl+opt+shift+cmd+1"
-      },
       "com.apple.MobileSMS": {
-        "shortcut": "ctrl+opt+shift+cmd+2"
-      },
-      "org.whispersystems.signal-desktop": {
-        "shortcut": "ctrl+opt+shift+cmd+3"
-      },
-      "com.tinyspeck.slackmacgap": {
-        "shortcut": "ctrl+opt+shift+cmd+4"
+        "shortcut": "hyper+2",
+        "alias": null,
+        "showInLauncher": true
       },
       "com.apple.Safari": {
-        "shortcut": "ctrl+opt+shift+cmd+y"
+        "shortcut": "hyper+y",
+        "alias": null,
+        "showInLauncher": true
+      },
+      "com.readdle.smartemail-Mac": {
+        "shortcut": "hyper+1",
+        "alias": null,
+        "showInLauncher": true
       },
       "com.spotify.client": {
-        "shortcut": "ctrl+opt+shift+cmd+s"
+        "shortcut": "hyper+s",
+        "alias": null,
+        "showInLauncher": true
+      },
+      "com.t3tools.t3code": {
+        "shortcut": "hyper+t",
+        "alias": null,
+        "showInLauncher": true
+      },
+      "com.tinyspeck.slackmacgap": {
+        "shortcut": "hyper+4",
+        "alias": null,
+        "showInLauncher": true
+      },
+      "org.whispersystems.signal-desktop": {
+        "shortcut": "hyper+3",
+        "alias": null,
+        "showInLauncher": true
       }
     }
   },
@@ -204,8 +218,8 @@
       "move-to-right-edge": null,
       "move-to-top-edge": null,
       "move-to-bottom-edge": null,
-      "next-display": "ctrl+opt+shift+cmd+l",
-      "previous-display": "ctrl+opt+shift+cmd+h",
+      "next-display": "hyper+l",
+      "previous-display": "hyper+h",
       "toggle-fullscreen": null,
       "previous-space": null,
       "next-space": null
