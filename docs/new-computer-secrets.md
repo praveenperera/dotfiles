@@ -142,7 +142,7 @@ For month-to-date costs, set up the export once:
 2. Choose project `gen-lang-client-0828469940`, create or select a dataset (for example `billing` in the US multi-region), and save. Allow time for the first rows to arrive. The export can lag actual usage and may not cover earlier days.
 3. Set `CMD_GCP_BILLING_BQ_TABLE` to the full table ID shown in BigQuery, with dots between project, dataset and table. The detailed `gcp_billing_export_resource_v1_01F7A9_33C44E_F1CDD1` table also works. Use only one export. The login needs BigQuery Job User on the project and BigQuery Data Viewer on the dataset, or equivalent permissions. Queries can incur BigQuery charges.
 
-`cmd b gcp --output json` reports gross `total_cost`, signed `credits` and `net_cost` for this project's usage in the current UTC month. The overview sums only the net cost. Without the table, the report still shows running VMs and the overview still shows Cloudlease spend. Billed cost is unavailable, the overview has no grand total, and the command exits nonzero.
+`cmd b gcp --output json` reports gross `total_cost`, signed `credits` and `net_cost` for this project's usage in the current UTC month. The overview sums only the net cost. Without the table, the report still shows running VMs and the overview still shows Cloudlease spend, but the grand total excludes GCP.
 
 The live scan needs `compute.instances.list`. It shows running Cloudlease and standalone VMs across all zones. Hourly USD estimates use December 2026 regional Spot compute rates for `g4-standard-48` and conservative Cloudlease class ceilings for other known configurations. Unsupported configurations are marked unpriced. The month estimate counts only the current run since the later of the last start and UTC month start. It overlaps both the export and Cloudlease spend; neither live figure enters the grand total. `cmd b gcp --no-live` skips this scan.
 
@@ -215,4 +215,4 @@ gcloud auth list
 op whoami
 ```
 
-The overview can show successful providers even when another provider is not configured. It returns a nonzero status if any provider fails.
+If a provider fails, `cmd b` still totals the successful providers after credits. It marks the total as partial and names the excluded providers. JSON keeps `grand_total` and sets `complete` to `false`. The command still exits nonzero for provider failures. There is no numeric total if all providers fail, none report an amount, or their currencies differ.

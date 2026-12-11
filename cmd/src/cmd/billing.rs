@@ -360,7 +360,7 @@ enum GrandTotal {
     Available(Money),
     NoUsage,
     MixedCurrencies,
-    Incomplete,
+    NoReports,
 }
 
 /// Provider reports in the fixed order the overview displays them
@@ -395,10 +395,14 @@ impl BillingOverview {
             .map(|(provider, outcome)| (*provider, outcome))
     }
 
-    fn failure_count(&self) -> usize {
+    fn failed_providers(&self) -> impl Iterator<Item = BillingProvider> + '_ {
         self.providers()
             .filter(|(_, outcome)| matches!(outcome, ProviderOutcome::Error(..)))
-            .count()
+            .map(|(provider, _)| provider)
+    }
+
+    fn failure_count(&self) -> usize {
+        self.failed_providers().count()
     }
 
     fn is_complete(&self) -> bool {
@@ -417,9 +421,9 @@ impl BillingOverview {
 fn calculate_grand_total(providers: &[(BillingProvider, ProviderOutcome)]) -> Result<GrandTotal> {
     if providers
         .iter()
-        .any(|(_, outcome)| matches!(outcome, ProviderOutcome::Error(..)))
+        .all(|(_, outcome)| matches!(outcome, ProviderOutcome::Error(..)))
     {
-        return Ok(GrandTotal::Incomplete);
+        return Ok(GrandTotal::NoReports);
     }
 
     let mut totals = providers.iter().filter_map(|(_, outcome)| match outcome {
@@ -524,7 +528,7 @@ impl From<&BillingOverview> for JsonBillingOverview {
             .collect();
         let grand_total = match &overview.grand_total {
             GrandTotal::Available(total) => Some(total.json()),
-            GrandTotal::NoUsage | GrandTotal::MixedCurrencies | GrandTotal::Incomplete => None,
+            GrandTotal::NoUsage | GrandTotal::MixedCurrencies | GrandTotal::NoReports => None,
         };
 
         Self {
@@ -700,22 +704,33 @@ fn render_overview(overview: &BillingOverview) -> Result<String> {
         None => {}
     }
 
+    write!(output, "\nGrand total: ")?;
     match &overview.grand_total {
-        // name the credits, or the total reads as an arithmetic error against the rows
-        GrandTotal::Available(total) if overview.has_credits() => {
-            writeln!(output, "\nGrand total: {total} (after credits)")?
-        }
-        GrandTotal::Available(total) => writeln!(output, "\nGrand total: {total}")?,
-        GrandTotal::NoUsage => writeln!(output, "\nGrand total: no billable usage")?,
-        GrandTotal::MixedCurrencies => writeln!(
-            output,
-            "\nGrand total: unavailable because currencies differ"
-        )?,
-        GrandTotal::Incomplete => writeln!(
-            output,
-            "\nGrand total: unavailable because the report is incomplete"
-        )?,
+        GrandTotal::Available(total) => write!(output, "{total}")?,
+        GrandTotal::NoUsage => write!(output, "no billable usage")?,
+        GrandTotal::MixedCurrencies => write!(output, "unavailable because currencies differ")?,
+        GrandTotal::NoReports => write!(output, "unavailable because all providers failed")?,
     }
+    if matches!(
+        overview.grand_total,
+        GrandTotal::Available(_) | GrandTotal::NoUsage
+    ) {
+        let mut notes = Vec::new();
+        if overview.has_credits() {
+            notes.push("after credits".to_string());
+        }
+        let excluded = overview
+            .failed_providers()
+            .map(BillingProvider::label)
+            .collect::<Vec<_>>();
+        if !excluded.is_empty() {
+            notes.push(format!("partial; excludes {}", excluded.join(", ")));
+        }
+        if !notes.is_empty() {
+            write!(output, " ({})", notes.join("; "))?;
+        }
+    }
+    writeln!(output)?;
 
     Ok(output)
 }
@@ -821,7 +836,7 @@ mod tests {
     }
 
     #[test]
-    fn overview_reports_all_errors_and_has_no_partial_grand_total() {
+    fn overview_reports_all_errors_and_totals_successful_providers() {
         let overview = overview([
             Ok(summary(None, Some(money("1.10", "USD")))),
             Err(eyre!("set the Cloudflare billing token")),
@@ -831,22 +846,55 @@ mod tests {
         ]);
 
         assert_eq!(overview.failure_count(), 3);
-        assert!(matches!(overview.grand_total, GrandTotal::Incomplete));
-
         let rendered = render_overview(&overview).unwrap();
         assert!(rendered.contains("AWS\n  Period: unavailable\n  Total cost: $1.10 USD"));
         assert!(rendered.contains("Cloudflare\n  Error: set the Cloudflare billing token"));
         assert!(rendered.contains("DigitalOcean\n  Error: DigitalOcean request failed"));
         assert!(rendered.contains("Modal\n  Error: install the Modal CLI"));
-        assert!(rendered.contains("Grand total: unavailable because the report is incomplete"));
+        assert!(rendered.contains(
+            "Grand total: $1.10 USD (partial; excludes Cloudflare, DigitalOcean, Modal)"
+        ));
 
         let json: serde_json::Value =
             serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
         assert_eq!(json["complete"], false);
-        assert!(json["grand_total"].is_null());
+        assert_eq!(
+            json["grand_total"],
+            serde_json::json!({"value": 1.1, "currency": "USD"})
+        );
         assert_eq!(json["providers"][1]["status"], "error");
         assert_eq!(json["providers"][2]["status"], "error");
         assert_eq!(json["providers"][4]["status"], "error");
+    }
+
+    #[test]
+    fn partial_total_applies_credits_before_summing() {
+        let overview = overview([
+            Ok(summary(None, Some(money("16.17", "USD")))),
+            Ok(summary(None, Some(money("0.39", "USD")))),
+            Err(eyre!("401 Unauthorized")),
+            Ok(summary(None, None)),
+            Ok(summary(None, Some(money("31.70", "USD"))).with_net_cost(money("0", "USD"))),
+        ]);
+        assert!(render_overview(&overview).unwrap().ends_with(
+            "Grand total: $16.56 USD (after credits; partial; excludes DigitalOcean)\n"
+        ));
+        let json: serde_json::Value =
+            serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
+        assert_eq!(json["grand_total"]["value"], serde_json::json!(16.56));
+        assert_eq!(json["complete"], false);
+    }
+
+    #[test]
+    fn no_successful_reports_is_not_zero_spend() {
+        let overview = overview(std::array::from_fn(|_| Err(eyre!("unavailable"))));
+        assert!(render_overview(&overview)
+            .unwrap()
+            .ends_with("Grand total: unavailable because all providers failed\n"));
+        let json: serde_json::Value =
+            serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
+        assert!(json["grand_total"].is_null());
+        assert_eq!(json["complete"], false);
     }
 
     #[test]
@@ -880,7 +928,7 @@ mod tests {
         let json: serde_json::Value =
             serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
         assert_eq!(json["complete"], false);
-        assert!(json["grand_total"].is_null());
+        assert_eq!(json["grand_total"]["value"], 2);
         assert_eq!(json["providers"][1]["status"], "error");
         assert_eq!(json["providers"][1]["live"]["instances"], 1);
     }
