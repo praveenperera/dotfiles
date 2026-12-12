@@ -8,13 +8,15 @@ use std::path::{Path, PathBuf};
 use askama::Template;
 use colored::Colorize;
 use eyre::{eyre, Result};
+use toml_edit::{DocumentMut, Item, Table};
 use xshell::{cmd, Shell};
 
 use crate::{fsutil, util::has_tool, CMD_TOOLS};
 
 use super::{
-    ManagedDirEntry, Os, OsxDefaults, SyncSymlinkOutcome, Zshrc, CONFIG_FILE_OR_DIR,
-    CUSTOM_CONFIG_DIR_ENTRIES, CUSTOM_CONFIG_OR_DIR, DOTFILES, MAC_ONLY_CUSTOM_CONFIG_OR_DIR,
+    ManagedDirEntry, Os, OsxDefaults, SyncSymlinkOutcome, Zshrc, ANTIGRAVITY_HOOKS,
+    ANTIGRAVITY_RULES, CONFIG_FILE_OR_DIR, CUSTOM_CONFIG_DIR_ENTRIES, CUSTOM_CONFIG_OR_DIR,
+    DOTFILES, MAC_ONLY_CUSTOM_CONFIG_OR_DIR, T3_ANTIGRAVITY_PROVIDERS_DIR,
 };
 
 const DOTFILES_GIT_TOOLS_EXTENSION: &str = "dotfiles.dotfiles-git-tools-0.0.1";
@@ -44,6 +46,7 @@ pub(crate) fn config(sh: &Shell) -> Result<()> {
     setup_config_and_dotfiles(sh)?;
     install_vscode_extensions(sh)?;
     create_gitconfig_local(sh)?;
+    configure_cargo_dev_profile(sh)?;
     create_hardlinks(sh)?;
     refresh_registered_packs(sh);
     reload_configs(sh);
@@ -157,10 +160,61 @@ fn setup_config_and_dotfiles(sh: &Shell) -> Result<()> {
         }
     }
 
+    for config_dir in antigravity_config_dirs(&home)? {
+        write_antigravity_skills_manifest(&home, &config_dir)?;
+    }
+
     if has_tool(sh, "tmux") {
         install_tpm(sh, &home)?;
     }
 
+    Ok(())
+}
+
+/// Antigravity's global config dirs: the standalone CLI's `~/.gemini/config`
+/// and the `config` dir of every T3 provider instance that exists right now, so
+/// a provider T3 creates later gets its links on the next `cmd config`
+fn antigravity_config_dirs(home: &Path) -> Result<Vec<PathBuf>> {
+    let mut dirs = vec![home.join(".gemini/config")];
+
+    let entries = match fs::read_dir(home.join(T3_ANTIGRAVITY_PROVIDERS_DIR)) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == ErrorKind::NotFound => return Ok(dirs),
+        Err(err) => return Err(err.into()),
+    };
+
+    let mut providers = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        if entry.file_type()?.is_dir() {
+            providers.push(entry.path().join("config"));
+        }
+    }
+
+    providers.sort();
+    dirs.extend(providers);
+    Ok(dirs)
+}
+
+/// Points Antigravity at `~/.agents/skills` with an absolute path, because it
+/// skips manifest entries written as `~/...` even though its docs allow them,
+/// and home differs between the Mac and Linux machines
+fn write_antigravity_skills_manifest(home: &Path, config_dir: &Path) -> Result<()> {
+    let skills = home.join(".agents/skills");
+    let skills = skills
+        .to_str()
+        .ok_or_else(|| eyre!("invalid path: {}", skills.display()))?;
+
+    let manifest = serde_json::json!({ "entries": [{ "path": skills }] });
+    let target = config_dir.join("skills.json");
+
+    // drop a symlink left by an earlier setup so the write cannot land in its source
+    if fs::symlink_metadata(&target).is_ok_and(|metadata| metadata.is_symlink()) {
+        fsutil::remove_existing_path(&target)?;
+    }
+
+    fsutil::ensure_parent_dir(&target)?;
+    fs::write(&target, format!("{manifest:#}\n"))?;
     Ok(())
 }
 
@@ -193,6 +247,17 @@ fn build_link_specs(home: &Path, dotfiles_dir: &Path) -> Result<Vec<LinkSpec>> {
         source: dotfiles_dir.join(src),
         target: home.join(dest),
     }));
+
+    for config_dir in antigravity_config_dirs(home)? {
+        specs.push(LinkSpec {
+            source: dotfiles_dir.join(ANTIGRAVITY_RULES),
+            target: config_dir.join("GEMINI.md"),
+        });
+        specs.push(LinkSpec {
+            source: dotfiles_dir.join(ANTIGRAVITY_HOOKS),
+            target: config_dir.join("hooks.json"),
+        });
+    }
 
     let zed_debug_target = match Os::current() {
         Os::MacOS => home.join("Library/Application Support/Zed/debug.json"),
@@ -502,6 +567,67 @@ fn create_gitconfig_local(sh: &Shell) -> Result<()> {
     Ok(())
 }
 
+/// Ensures `~/.cargo/config.toml` trims dev debug info without disturbing machine-specific keys
+fn configure_cargo_dev_profile(sh: &Shell) -> Result<()> {
+    let path = fsutil::home_dir()?.join(".cargo/config.toml");
+    let existing = if sh.path_exists(&path) {
+        fs::read_to_string(&path)?
+    } else {
+        String::new()
+    };
+    let merged = merge_cargo_dev_profile(&existing)?;
+    if merged == existing {
+        return Ok(());
+    }
+
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    println!(
+        "{}",
+        "updating ~/.cargo/config.toml dev debug profile".green()
+    );
+    sh.write_file(&path, merged)?;
+    Ok(())
+}
+
+fn merge_cargo_dev_profile(existing: &str) -> Result<String> {
+    let mut doc: DocumentMut = existing
+        .parse()
+        .map_err(|err| eyre!("~/.cargo/config.toml is not valid TOML: {err}"))?;
+    let root = doc.as_table_mut();
+
+    let profile = toml_table_entry(root, "profile")?;
+    if profile.is_empty() {
+        profile.set_implicit(true);
+    }
+    let dev = toml_table_entry(profile, "dev")?;
+    if dev.get("debug").and_then(Item::as_str) != Some("line-tables-only") {
+        dev.insert("debug", toml_edit::value("line-tables-only"));
+    }
+    let package = toml_table_entry(dev, "package")?;
+    if package.is_empty() {
+        package.set_implicit(true);
+    }
+    let wildcard = toml_table_entry(package, "*")?;
+    if wildcard.get("debug").and_then(Item::as_bool) != Some(false) {
+        wildcard.insert("debug", toml_edit::value(false));
+    }
+
+    Ok(doc.to_string())
+}
+
+fn toml_table_entry<'a>(parent: &'a mut Table, key: &str) -> Result<&'a mut Table> {
+    let item = parent
+        .entry(key)
+        .or_insert_with(|| Item::Table(Table::new()));
+    if let Some(inline) = item.as_inline_table() {
+        *item = Item::Table(inline.clone().into_table());
+    }
+    item.as_table_mut()
+        .ok_or_else(|| eyre!("TOML key `{key}` must be a table"))
+}
+
 fn create_and_run_file(sh: &Shell, contents: &str, file: &str) -> Result<()> {
     let tmp_dir = sh.create_temp_dir()?;
     let tmp_path = tmp_dir.path().join(file);
@@ -520,8 +646,9 @@ mod tests {
     use tempfile::tempdir;
 
     use super::{
-        build_link_specs, create_hardlinks_in_bin_dir, parse_vscode_extensions,
-        prune_managed_dir_entry, ManagedDirEntry, Os,
+        build_link_specs, create_hardlinks_in_bin_dir, merge_cargo_dev_profile,
+        parse_vscode_extensions, prune_managed_dir_entry, write_antigravity_skills_manifest,
+        ManagedDirEntry, Os,
     };
 
     #[test]
@@ -609,6 +736,80 @@ mod tests {
         assert!(specs.iter().any(|spec| {
             spec.source == skills_dir && spec.target == home.join(".agents/skills")
         }));
+    }
+
+    #[test]
+    fn links_gemini_rules_into_cli_and_every_t3_antigravity_provider() {
+        let dir = tempdir().unwrap();
+        let home = dir.path().join("home");
+        let dotfiles_dir = dir.path().join("dotfiles");
+        let providers = home.join(".t3/userdata/providers/antigravity");
+
+        fs::create_dir_all(providers.join("instance-a")).unwrap();
+        fs::create_dir_all(providers.join("instance-b")).unwrap();
+        // a stray file next to the instance dirs is not a provider
+        fs::write(providers.join("notes.txt"), "").unwrap();
+        fs::create_dir_all(dotfiles_dir.join("agents/skills")).unwrap();
+        fs::create_dir_all(dotfiles_dir.join("zed/snippets")).unwrap();
+        fs::create_dir_all(dotfiles_dir.join("zed/themes")).unwrap();
+
+        let specs = build_link_specs(&home, &dotfiles_dir).unwrap();
+        let rules = dotfiles_dir.join("agents/GEMINI.md");
+        let mut rule_targets = specs
+            .iter()
+            .filter(|spec| spec.source == rules)
+            .map(|spec| spec.target.clone())
+            .collect::<Vec<_>>();
+        rule_targets.sort();
+
+        let mut expected = vec![
+            home.join(".gemini/config/GEMINI.md"),
+            providers.join("instance-a/config/GEMINI.md"),
+            providers.join("instance-b/config/GEMINI.md"),
+        ];
+        expected.sort();
+        assert_eq!(rule_targets, expected);
+
+        let hooks = dotfiles_dir.join("antigravity/hooks.json");
+        let mut hook_targets = specs
+            .iter()
+            .filter(|spec| spec.source == hooks)
+            .map(|spec| spec.target.clone())
+            .collect::<Vec<_>>();
+        hook_targets.sort();
+
+        let mut expected_hooks = vec![
+            home.join(".gemini/config/hooks.json"),
+            providers.join("instance-a/config/hooks.json"),
+            providers.join("instance-b/config/hooks.json"),
+        ];
+        expected_hooks.sort();
+        assert_eq!(hook_targets, expected_hooks);
+    }
+
+    #[test]
+    fn skills_manifest_uses_an_absolute_path_and_replaces_a_symlink() {
+        use std::os::unix::fs::symlink;
+
+        let dir = tempdir().unwrap();
+        let home = dir.path().join("home");
+        let config_dir = home.join(".gemini/config");
+        let old_source = dir.path().join("old-skills.json");
+
+        fs::create_dir_all(&config_dir).unwrap();
+        fs::write(&old_source, "old").unwrap();
+        symlink(&old_source, config_dir.join("skills.json")).unwrap();
+
+        write_antigravity_skills_manifest(&home, &config_dir).unwrap();
+
+        let manifest = config_dir.join("skills.json");
+        assert!(!manifest.is_symlink());
+        assert_eq!(fs::read_to_string(&old_source).unwrap(), "old");
+
+        let manifest: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(manifest).unwrap()).unwrap();
+        let skills = home.join(".agents/skills");
+        assert_eq!(manifest["entries"][0]["path"], skills.to_str().unwrap());
     }
 
     #[test]
@@ -788,5 +989,20 @@ mod tests {
                 "openai.chatgpt".to_owned()
             ]
         );
+    }
+
+    #[test]
+    fn merges_cargo_dev_profile_preserving_existing_settings() {
+        let existing = "\
+# machine settings
+[build]
+jobs = 6
+";
+        let merged = merge_cargo_dev_profile(existing).unwrap();
+        assert!(merged.contains("# machine settings"));
+        assert!(merged.contains("jobs = 6"));
+        assert!(merged.contains("[profile.dev]\ndebug = \"line-tables-only\""));
+        assert!(merged.contains("[profile.dev.package.\"*\"]\ndebug = false"));
+        assert_eq!(merge_cargo_dev_profile(&merged).unwrap(), merged);
     }
 }

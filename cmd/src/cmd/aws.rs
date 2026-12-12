@@ -4,6 +4,7 @@ use eyre::Result;
 use crate::runtime;
 
 mod billing;
+mod live;
 
 pub use billing::BillingArgs;
 

@@ -1,6 +1,6 @@
 # AIism catalog
 
-Research reviewed on 2026-07-22. This catalog targets contemporary English prose. The evidence base is strongest for English and varies by model, prompt, genre, and year.
+Research reviewed on 2026-12-02. This catalog targets contemporary English prose. The evidence base is strongest for English and varies by model, prompt, genre, and year.
 
 ## Contents
 
@@ -30,7 +30,8 @@ Watch for:
 - `not only X, but also Y`
 - `not X, but Y`
 - `no X, no Y, just Z`
-- `X rather than Y` when no real comparison is being argued
+- `X rather than Y`, `rather than merely`, or `not simply` when no real comparison is being argued
+- `less like X and more like Y` or `less X, more Y` reframes
 - repeated `This isn't... This is...` or `Not because... Because...` fragments
 
 State the positive claim directly or explain the actual relationship.
@@ -40,6 +41,10 @@ State the positive claim directly or explain the actual relationship.
 > After: The release adds shared editing, review queues, and access controls.
 
 Keep contrast when the rejected interpretation is real and relevant. Name who holds it or show why readers might reasonably expect it.
+
+### Preemptive corrections
+
+Newer models correct confusions nobody had: `should be distinguished from`, `should not be confused with`, `should be treated as X rather than Y`, and `the evidence does not establish X` when no one claimed X. State what the thing is and what the evidence shows. Keep the correction when readers commonly make that mistake or the source answers someone who did.
 
 ### Staged questions and answer fragments
 
@@ -110,6 +115,8 @@ Prefer the event and its measured consequence. If significance is disputed or in
 
 Watch for `experts argue`, `researchers note`, `industry reports suggest`, `critics contend`, `observers say`, `widely regarded`, and plural attribution supported by one source.
 
+Also inspect vague links such as `in connection with`, `associated with`, and `connected to` when the source states the actual relationship (employed by, funded, caused).
+
 Name the person, study, report, or institution and state what it found. Match singular and plural claims to the evidence. Cut the claim when no source is available.
 
 > Before: Experts widely agree that the policy will transform the industry.
@@ -138,22 +145,40 @@ Discuss limitations where they arise. End on the last useful fact, the actual de
 
 ### Lab-notebook provenance
 
-Technical docs drift into a lab log written for an auditor: each result carries how, when and where it was produced. Watch for:
+Technical docs drift into a lab log written for an auditor: each result carries how, when, and where it was produced. Watch for:
 
-- dates, build or commit labels used as timestamps (`on an earlier v0.2 build`, `this release build`, `the build before`), `in one GPU job`, `in the same job`
-- measurement logistics: `whole command, process start to exit`, `median of 6 pairs run in alternating order`, warm-up runs, `waited for a quiet host`, load thresholds, driver strings, containers, rented machines, `the 5090's host`
-- check bookkeeping: `passes 181 of 181 checks`, `gates`, `gated back on`, `arms`, internal stage labels such as `P0`, `P1`, `P0-H`, and internal tier names when the reader never selects them
-- defensive time qualifiers: `so far`, `not yet`, `at the time`, `has run only on` repeated per claim
+- build, run, or date timestamps attached to ordinary claims (`on an earlier build`, `in the same job`)
+- measurement logistics repeated inline: warm-up runs, timing boundaries, host state, driver strings, and machine setup
+- internal bookkeeping: pass counts, gate names, experiment arms, and internal phase or tier labels the reader never selects
+- defensive time qualifiers (`so far`, `not yet`, `at the time`) repeated per claim
+- inline verification receipts: fixture counts, sanitizer passes, and sanity-check tallies
+- preemptive parenthetical caveats hedging every measurement with side conditions or alternate flags
+- debug-log precision: exact wrong counts from bugs fixed during development
 
-Write for the person using the thing. Give the result in plain words (`matches villa's maps within 2/255`), keep what the reader needs to act on (a flag, an env var, a requirement, a real limitation), and put the method once in the reproduce doc or the data file instead of on every number. Keep a version, date or commit only when the reader needs it to reproduce something.
+Only a reproduce doc is an audit log. Everywhere else, keep the headline evidence and push secondary tables and verification receipts to a linked doc. Write for the person using the thing: state results in plain words, keep what the reader needs to act on (flags, config, requirements, real limits), and put the method once in the reproduce doc or data file instead of on every number. Keep a version, date, or commit only when the reader needs it to reproduce something.
 
 > Before: The comparison was repeated on 2026-11-10, on an earlier v0.2 build, in one GPU job on the RTX 5090, which waited for a quiet host and ran every configuration once untimed before the timed rounds.
 >
 > After: I also timed the settings against each other on the RTX 5090.
 
+### Over-specification and parenthetical stuffing
+
+AI drafts try to cover every edge case in one pass, turning ordinary messages, comments, and questions into dense spec sheets. Watch for:
+
+- stacked parentheticals qualifying every noun, option, or caveat
+- multi-part cramming: numbered `(1)/(2)` sub-questions or chained conditionals (`and if not, must we X, and if so, how do we Y?`) packed into one message
+- symptom lists: asking several narrow edge-case questions instead of asking one level up for the broader decision, answer, or reference that settles all of them
+- spec clutter in conversational channels: document section numbers, raw field literals, implementation details, or preemptive disclaimers where plain language works
+
+Ask one level up in plain words, add one short plain sentence explaining why it came up, and drop every narrower question or caveat it settles. Let the reply drive follow-ups instead of branching ahead. Keep an exact term when it is the subject of the claim or ask; use plain general words for background details.
+
+> Before: For v2 webhooks, docs section 3.4 says empty events send `"items": []` while section 3.6 mentions `"items": null` — which exact payload should we expect? Also, is `event_id` still prefixed (`"evt_123"` vs. bare `"123"`), and where is the TypeScript schema mentioned in the changelog?
+>
+> After: Are you releasing a formal schema for the v2 webhook payloads? A few field formats in the docs conflict.
+
 ### Chatbot residue and automatic praise
 
-Remove interface language from finished copy: `Certainly`, `Of course`, `Great question`, `You're absolutely right`, `I hope this helps`, `let me know`, `would you like me to`, and offers to expand or continue.
+Remove interface language from finished copy: `Certainly`, `Of course`, `Great question`, `You're absolutely right`, `I hope this helps`, `let me know`, `would you like me to`, and offers to expand or continue. Also remove leaked planning notes such as `Let me check`, `Now I'll`, or `The user wants`.
 
 Do not flatter the writer, reader, or subject. Demonstrate importance with evidence.
 
@@ -173,14 +198,14 @@ Do not default to equal `on one hand/on the other hand` treatment when evidence 
 
 Words become signals through frequency, figurative use, and clustering. Do not run a thesaurus replacement pass.
 
-Current GPT-family tendencies reported from mid-2025 onward include `emphasizing`, `enhance`, `highlighting`, and `showcasing`, plus canned claims about notability, attribution, and media coverage. Older but still recognizable clusters include:
+Current GPT-family tendencies reported from mid-2025 onward include `emphasizing`, `enhance`, `highlighting`, and `showcasing`, plus canned claims about notability, attribution, and media coverage. Reports from late 2026 add `quietly`, `universally`, and `matters because` for GPT, `load-bearing` and `the single most` for Claude, and intensifiers (`incredibly`, `absolutely`) and precision words used for emphasis (`exactly`, `precisely`, `specifically`) for Gemini. Older but still recognizable clusters include:
 
 - `additionally`, `moreover`, `furthermore`
 - `delve`, `unpack`, `navigate`, `leverage`, `utilize`, `facilitate`, `unlock`
 - `crucial`, `pivotal`, `robust`, `seamless`, `transformative`, `multifaceted`
 - figurative `landscape`, `tapestry`, `journey`, `ecosystem`, `testament`
 - `intricate`, `meticulous`, `vibrant`, `profound`, `groundbreaking`, `enduring`
-- `actionable insights`, `commitment to excellence`, `rich history`, `diverse array`
+- `moving forward`, `actionable insights`, `commitment to excellence`, `rich history`, `diverse array`
 
 Keep a word when it is the precise term. Replace decorative vocabulary with the specific action, property, or consequence.
 
@@ -218,6 +243,8 @@ Colons are useful before lists, examples, explanations, ratios, labels, and tech
 
 An em dash is legitimate punctuation. Change it when it repeatedly connects loosely related clauses, manufactures drama, substitutes for a logical relationship, or appears in a repeated contrast formula. Keep it when an interruption or emphatic parenthesis is intentional and fits the writer's style.
 
+Do not strip every dash mechanically. Several newer models now avoid em dashes entirely, and prose that uses only commas and periods, with no dashes, semicolons, or parentheses, is its own flattening. Pick the punctuation the relationship calls for.
+
 ### Formatting defaults
 
 Question formatting that arrives without a content need:
@@ -225,9 +252,10 @@ Question formatting that arrives without a content need:
 - title-case headings
 - many short sections
 - bold emphasis on ordinary phrases
-- bullets with a bold label, colon, and uniform explanation
+- bullets with a bold label, colon or period, and uniform explanation (`- **Bold label.** Explanation.`)
 - emoji decorating headings or bullets
 - tiny tables that prose could express more clearly
+- a repository, org, or URL spelled out in parentheses right after a link that already points to it (``[cuda-oxide][3] (`NVIDIA/cuda-rust`)``)
 - thematic breaks before every heading
 
 Keep lists for real sets, steps, comparisons, or scan-heavy operational material. Keep tables when readers must compare repeated fields.
@@ -258,7 +286,7 @@ Prefer active voice when the actor matters to the claim or the reader's next act
 
 ### Technical metaphor clusters
 
-Inspect figurative uses of `substrate`, `wedge`, `vector`, `locus`, `vantage`, `nexus`, `primitive`, `harness`, `surface`, `bedrock`, `scaffolding`, `modality`, `paradigm`, `gold-plating`, `ratchet`, `evacuate`, `endgame`, `north star`, and `flywheel`. Name the actual component, operation, constraint, or phase when the metaphor adds no precision.
+Inspect figurative uses of `substrate`, `wedge`, `vector`, `locus`, `vantage`, `nexus`, `primitive`, `harness`, `surface`, `bedrock`, `scaffolding`, `modality`, `paradigm`, `gold-plating`, `load-bearing`, `ratchet`, `evacuate`, `endgame`, `north star`, and `flywheel`. Name the actual component, operation, constraint, or phase when the metaphor adds no precision.
 
 Keep genuine terms of art. `Vector`, `primitive`, `substrate`, `modality`, and `API surface` have exact meanings in some technical fields.
 
@@ -282,6 +310,8 @@ Preserve the writer rather than manufacturing a generic idea of a human:
 
 After a rewrite, compare the source and result for changes to names, numbers, dates, chronology, quotation, causality, negation, uncertainty, confidence, actors, motives, permissions, obligations, intended consequences, and requested actions. Do not turn vague praise into a new directive or plausible-sounding fact. A cleaner sentence that changes any of these has failed.
 
+This test covers what you keep, not what you cut. When the user asks to tighten or retarget a piece, dropping secondary numbers, micro-benchmarks, and audit trails is often required; altering a kept number or inventing a replacement is never allowed. A clearly marked approximation (`around 26 seconds`, `~40 s`) is not an alteration when the exact figure stays in an adjacent table, diagram, or linked doc; an unmarked rounded figure is.
+
 ## Final checks
 
 1. **Direct-statement test**: Can a contrast, question, throat-clearing phrase, or dramatic frame become a direct claim?
@@ -290,8 +320,9 @@ After a rewrite, compare the source and result for changes to names, numbers, da
 4. **Evidence test**: Does every claim of importance, consensus, causation, emotion, motive, intended use, or future effect have support and exact attribution?
 5. **Purpose test**: Does each heading, list, table, bold phrase, rhetorical question, and em dash help this reader perform the task?
 6. **Voice-match test**: Does the revision still sound like the source writer, including their English variety and stance?
-7. **Meaning-diff test**: Did any fact, actor, relationship, uncertainty, motive, permission, obligation, or instruction change?
-8. **Residue test**: Remove chatbot offers, self-evaluation, editing notes, and workflow language from reader-facing copy.
+7. **Meaning-diff test**: Did any kept fact, actor, relationship, uncertainty, motive, permission, obligation, or instruction change?
+8. **Channel and detail test**: Does the detail level fit this channel and reader? In a cut or short message, strip parenthetical caveats and ask one level up when questions overlap, while keeping code, data layouts, and diagrams intact in technical pieces.
+9. **Residue test**: Remove chatbot offers, self-evaluation, editing notes, and workflow language from reader-facing copy.
 
 ## Research basis
 
@@ -299,7 +330,9 @@ Concrete tics change as models and prompting systems change. The catalog therefo
 
 The checks for false ranges, colon misuse, sentence density, actor visibility, and technical metaphor clusters adapt parts of the [pstack Unslop checklist](https://github.com/cursor/plugins/blob/99559f2f52047978602ef365589275831e76af07/pstack/skills/unslop/SKILL.md), accessed 2026-08-19 and published under the MIT License.
 
-- [Wikipedia: Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia%3ASigns_of_AI_writing), live field guide last reviewed here on 2026-07-22; useful for current patterns and its warning that no single sign proves authorship
+- [Wikipedia: Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia%3ASigns_of_AI_writing), live field guide last reviewed here on 2026-12-02; useful for current patterns, including mid-2026 corrective disclaimers, the decline of em dashes as a signal, and its warning that no single sign proves authorship
+- [AI Tells](https://graphite.io/research/ai-tells), Graphite, 2026-09-16; per-family trends comparing 90,000 AI articles from nine models with human articles, including `less like X and more like Y` reframes, GPT corrective framing, and Gemini intensifiers
+- [Has AI tells](https://news.ycombinator.com/item?id=50090799), Hacker News discussion of a rule-based detector article dated 2026-10-14; practitioner reports of `load-bearing`, `quietly`, and `moving forward`, plus false positives from rule-based detectors on lists and quoted code
 - [It's not just one thing - it's another thing](https://techcrunch.com/2026/04/20/ai-writing-its-not-just-this-its-that-barrons/), TechCrunch, 2026-04-20; contemporary reporting on contrastive negation
 - [The Formulaic Machine: Generative AI, Academic Writing, and the Recovery of Voice](https://albert.ias.edu/server/api/core/bitstreams/c45a10ab-d45b-48ea-a888-1107838af617/content), 2026-04-26; examples of formulaic academic constructions and recovery strategies
 - [How LLMs Distort Our Written Language](https://arxiv.org/abs/2603.18161), 2026-03-18; evidence that rewriting can change semantics even under narrow editing instructions

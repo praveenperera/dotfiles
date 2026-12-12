@@ -1,6 +1,6 @@
 ---
 name: teach
-description: Explain a change, subsystem, or body of work so the user actually understands what it is, how it works, and why it is built that way. Runs `how` and `why` and blends their findings into one plain account. Use when the user invokes $teach or /teach.
+description: Explain a change, subsystem, or body of work so the user understands what it is, how it works, and why it is built that way. Use when the user invokes $teach or /teach.
 disable-model-invocation: true
 ---
 
@@ -11,8 +11,8 @@ Explain what a thing is, how it works, and why it has its shape, in one plain ac
 ## Gather
 
 1. Decide the few things the user should walk away understanding. Choose them from why they are asking, such as changing, reviewing, debugging, or onboarding, and from what the conversation shows they already know. Skip what they plainly know.
-2. Read enough code to get oriented, then run [how](../how/SKILL.md) for how it works and [why](../why/SKILL.md) for why. Run them in parallel and size them to the question: both for a subsystem, one may be enough for a small change. Keep `why` narrow by default, such as git history plus one or two other sources, and widen it only when the reasons are the point.
-3. Let those skills do the digging. Do not redo their work.
+2. Trace the code path from entry point to output for how it works, and run [why](../why/SKILL.md) in parallel when the rationale matters (keep `why` narrow by default, e.g. git history plus one or two sources).
+3. Don't redo digging that `why` already covered.
 
 ## Explain
 
@@ -32,4 +32,4 @@ Write through the `deslop-writing` skill, in plain spoken English, the way you w
 
 Keep it a conversation. No quizzes. When you would pause, stop and let the user respond. When running without a live user, deliver the explanation cleanly and put any offer to go deeper at the end.
 
-The reply is the explanation itself, not a report about what you did. Lead with the main point and end with the threads worth chasing with `how` or `why`.
+The reply is the explanation itself, not a report about what you did. Lead with the main point and end with any threads worth chasing with `why`.

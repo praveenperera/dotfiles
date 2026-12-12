@@ -1,6 +1,6 @@
 ---
 name: run-auto
-description: Run an explicitly requested task end to end without the user after an upfront setup interview, delegating to Opus through homebased and use-agents, reviewing with Sol, saving Astra for rare hard calls, and keeping a decision log. Use only when the user invokes $run-auto or /run-auto.
+description: Run a task unattended after an upfront interview, using homebased, the selected implementation and review models, and a decision log. Use only when the user invokes $run-auto or /run-auto.
 disable-model-invocation: true
 ---
 
@@ -14,7 +14,7 @@ Activate this workflow only when the user explicitly invokes this skill. Do not 
 
 ## Interview the user before starting
 
-This is the last time the user is present before the run ends. After they leave, anything left unsettled becomes a guess you make alone: a wrong guess about the goal or scope can waste the whole run, and a step the safety boundary below blocks stays blocked until they return. The interview exists so you can finish the run well without them, so ask whatever gets you there, in as many questions and AskUserQuestion calls as it takes. What matters depends on the task; it is often what done means and how to verify it, what is in and out of scope, advance permission for blocked steps, time or usage limits, or what to do when stuck. Skip what the request or the repository already answers.
+This is the last time the user is present before the run ends. After they leave, anything left unsettled becomes a guess you make alone: a wrong guess about the goal or scope can waste the whole run, and a step the safety boundary below blocks stays blocked until they return. The interview exists so you can finish the run well without them, so ask whatever gets you there using the host's user-input tool (or numbered chat questions when none exists). What matters depends on the task; it is often what done means and how to verify it, what is in and out of scope, advance permission for blocked steps, time or usage limits, or what to do when stuck. Skip what the request or the repository already answers.
 
 Log the answers in the decision log. Once the run starts, do not ask again.
 
@@ -46,13 +46,13 @@ The script reads the topic from `RUN_AUTO_NTFY_TOPIC`, falling back to `~/.secre
 
 When two options remain close after you have weighed the evidence, ask a fresh read-only Opus at `high` for a second opinion through the [use-agents](../use-agents/SKILL.md) routing. Give it the goal, the options, the evidence so far, and the constraint that the answer must pick one. Then decide yourself and log the decision with its input as evidence. The advisor advises; the root decides.
 
-Save Astra for the hardest calls, since it shares the single Codex plan with Sol reviews: a decision that is expensive to reverse, or a point where you are stuck after an Opus second opinion. Consult it at most twice in a run, at `low` effort unless the question is broad or high-risk, and log each consultation.
+Reserve Astra second opinions for decisions that are expensive to reverse or still unresolved after an Opus second opinion. Limit these consultations to two per run. Use `low` effort unless the question is broad or high-risk. Log each consultation. This limit applies only to advice.
 
 Do not ask for a second opinion on routine choices with a conventional default.
 
 ## Delegate through homebased
 
-Use [use-agents](../use-agents/SKILL.md) to pick the model and effort for each piece of work: Opus 5.5 for most delegated work, and one fresh GPT-6.2 Sol `xhigh` review of the finished change set before acceptance. Submit agent work and long-running commands through [homebased](../homebased/SKILL.md) so they run unattended and report back with events. Use [fleet](../fleet/SKILL.md) to choose the machine for heavy work.
+Use [default routing](../use-agents/SKILL.md#default-routing) for implementation and independent review before acceptance. When [orchestrate](../orchestrate/SKILL.md) applies, use its child threads and review briefs. Submit unattended work and long commands through [homebased](../homebased/SKILL.md) and use [fleet](../fleet/SKILL.md) to choose the machine for heavy work.
 
 Run independent work in parallel when it does not contend for the same hardware.
 
@@ -60,7 +60,7 @@ The root keeps the goal, the plan, acceptance, and integration. Treat every work
 
 ## Keep a decision log
 
-Use [show-me-your-work](../show-me-your-work/SKILL.md) from the start. Log every chosen path, accepted or rejected attempt, second opinion, review verdict, pivot, and blocker. Keep the progress checklist in `_scratch/<task-slug>/TASKS.md` alongside it, because context compaction drops detail and these files are how the run remembers where it is. When the run coordinates several subagents, child threads, PRs, or queued jobs, also use [orchestrate](../orchestrate/SKILL.md) and its state-file layout for that checklist.
+Use [show-me-your-work](../show-me-your-work/SKILL.md) from the start. Log every chosen path, accepted or rejected attempt, second opinion, review verdict, pivot, and blocker. Keep the progress checklist in `_scratch/<short-task>/TASKS.md` alongside it, because context compaction drops detail and these files are how the run remembers where it is. Name the directory for the task in two or three kebab-case words, so a new run never overwrites another run's files. When the run coordinates several subagents, child threads, PRs, or queued jobs, also use [orchestrate](../orchestrate/SKILL.md) and its state-file layout for that checklist.
 
 ## Improve a measurable result
 

@@ -1,6 +1,4 @@
 interface:
   display_name: "Review Follow-up"
-  short_description: "Address unresolved PR review threads"
-  icon_small: "./assets/github-small.svg"
-  icon_large: "./assets/github.png"
+  short_description: "Inspect and address unresolved PR review threads via prc"
   default_prompt: "Use $gh-address-comments to review unresolved pull request feedback, implement the selected fixes, and summarize what changed."

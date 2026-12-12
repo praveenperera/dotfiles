@@ -74,9 +74,9 @@ impl SubagentInput {
     }
 
     /// Whether the subagent runs Opus, Sonnet, or Haiku. A call that names no
-    /// model inherits the parent's, which is a Claude model in the sessions
-    /// this hook runs in, unless delegate_task picks another provider
-    fn runs_capped_model(&self) -> bool {
+    /// model inherits the parent's (Claude when `parent_is_claude` is true),
+    /// unless `delegate_task` picks another provider
+    fn runs_capped_model(&self, parent_is_claude: bool) -> bool {
         let target = self.target.as_ref();
         let model = self
             .model
@@ -91,9 +91,10 @@ impl SubagentInput {
                     .iter()
                     .any(|family| model.contains(family))
             }
-            None => target
-                .and_then(|target| target.provider_instance_id.as_deref())
-                .is_none_or(|provider| provider.to_ascii_lowercase().contains("claude")),
+            None => match target.and_then(|target| target.provider_instance_id.as_deref()) {
+                Some(provider) => provider.to_ascii_lowercase().contains("claude"),
+                None => parent_is_claude,
+            },
         }
     }
 }
@@ -103,12 +104,25 @@ pub const MAX_EFFORT_REASON: &str =
 
 pub const MODEL_REASON: &str = "Name the model on this Agent call (haiku, sonnet, opus, or fable), chosen for what the task needs. Leaving it out inherits the parent model.";
 
+/// Whether a `delegate_task` or `Agent` payload asks for `max` effort on a
+/// capped Anthropic model
+pub(in crate::cmd::hook) fn exceeds_anthropic_effort_cap(
+    tool_input: &Value,
+    parent_is_claude: bool,
+) -> bool {
+    let Ok(call) = SubagentInput::deserialize(tool_input) else {
+        return false;
+    };
+
+    call.effort().is_some_and(|effort| effort == "max") && call.runs_capped_model(parent_is_claude)
+}
+
 pub fn model_and_effort(input: &HookInput, host: &impl Host) -> Decision {
     let Some(call) = input.tool_input::<SubagentInput>() else {
         return Decision::Allow;
     };
 
-    if call.effort().is_some_and(|effort| effort == "max") && call.runs_capped_model() {
+    if call.effort().is_some_and(|effort| effort == "max") && call.runs_capped_model(true) {
         return Decision::Deny(MAX_EFFORT_REASON.to_owned());
     }
 

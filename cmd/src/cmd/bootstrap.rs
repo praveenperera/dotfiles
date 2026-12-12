@@ -1,7 +1,9 @@
 mod codex_plugins;
 mod install;
 mod link;
+mod listen_queue;
 mod release;
+mod spotlight;
 
 use askama::Template;
 use clap::{Parser, ValueEnum};
@@ -49,7 +51,7 @@ const BREW_CASKS: &[&str] = &[
     "github",
     "signal",
     "sublime-text",
-    "raycast",
+    "tinycast",
     "font-jetbrains-mono-nerd-font",
     "font-recursive-mono-nerd-font",
     "brave-browser",
@@ -76,7 +78,6 @@ const TOOLS_FULL: &[&str] = &[
     "jq",
     "neovim",
     "ripgrep",
-    "sccache",
     "starship",
     "sk",
     "tmux",
@@ -118,7 +119,15 @@ const TOOLS_VIA_SHELL_SCRIPT: &[(&str, &str, &[&str])] = &[
     ("https://setup.atuin.sh", "atuin", &["--non-interactive"]),
 ];
 
-const LINUX_TOOLS_MINIMAL: &[&str] = &["ca-certificates", "curl", "unzip", "xsel", "wget", "gpg"];
+const LINUX_TOOLS_MINIMAL: &[&str] = &[
+    "ca-certificates",
+    "curl",
+    "golang-go",
+    "unzip",
+    "xsel",
+    "wget",
+    "gpg",
+];
 
 const LINUX_TOOLS_FULL: &[&str] = &[
     "ca-certificates",
@@ -135,7 +144,13 @@ const LINUX_TOOLS_FULL: &[&str] = &[
     "gpg",
 ];
 
-const CARGO_PKGS: &[&str] = &["bacon", "cargo-update", "cargo-nextest", "cargo-expand"];
+const CARGO_PKGS: &[&str] = &[
+    "bacon",
+    "cargo-update",
+    "cargo-nextest",
+    "cargo-expand",
+    "kache",
+];
 const DOTFILES: &[&str] = &[
     "zshrc",
     "zshenv",
@@ -167,8 +182,8 @@ const CUSTOM_CONFIG_OR_DIR: &[(&str, &str)] = &[
     ("claude", ".claude"),
     ("agents/AGENTS.md", ".codex/AGENTS.md"),
     ("codex/keybindings.json", ".codex/keybindings.json"),
-    ("agents/AGENTS.md", ".config/opencode/AGENTS.md"),
     ("opencode", ".config/opencode"),
+    ("agents/AGENTS.md", ".config/opencode/AGENTS.md"),
 ];
 
 struct ManagedDirEntry {
@@ -196,8 +211,23 @@ const CUSTOM_CONFIG_DIR_ENTRIES: &[ManagedDirEntry] = &[
     },
 ];
 
-const MAC_ONLY_CUSTOM_CONFIG_OR_DIR: &[(&str, &str)] =
-    &[("gpg-agent.conf", ".gnupg/gpg-agent.conf")];
+/// Generated Gemini Neon rules, linked as `GEMINI.md` into every Antigravity config dir
+const ANTIGRAVITY_RULES: &str = "agents/GEMINI.md";
+
+/// Antigravity lifecycle hooks, linked as `hooks.json` into every Antigravity config dir
+const ANTIGRAVITY_HOOKS: &str = "antigravity/hooks.json";
+
+/// T3 starts Antigravity with `--gemini-dir <this dir>/<instance hash>`, which
+/// replaces `~/.gemini` for that provider, so each instance needs its own links
+const T3_ANTIGRAVITY_PROVIDERS_DIR: &str = ".t3/userdata/providers/antigravity";
+
+const MAC_ONLY_CUSTOM_CONFIG_OR_DIR: &[(&str, &str)] = &[
+    ("gpg-agent.conf", ".gnupg/gpg-agent.conf"),
+    (
+        "config/tinycast/settings.json",
+        ".config/tinycast/settings.json",
+    ),
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SyncSymlinkOutcome {
@@ -219,9 +249,15 @@ pub fn run_with_flags(sh: &Shell, flags: Bootstrap) -> Result<()> {
 }
 
 pub fn config(sh: &Shell) -> Result<()> {
-    // the linked CLAUDE.md and AGENTS.md are generated, so refuse to deploy ones
-    // that drifted from agents/instructions
-    Instructions::new(crate::dotfiles_dir()?).check()?;
+    // the linked CLAUDE.md and AGENTS.md are generated, so flag ones that drifted
+    // from agents/instructions without blocking the rest of the config
+    Instructions::new(crate::dotfiles_dir()?).warn_on_drift()?;
+
+    if let Os::MacOS = Os::current() {
+        listen_queue::ensure(sh)?;
+        spotlight::ensure()?;
+    }
+
     link::config(sh)?;
     codex_plugins::reconcile()
 }

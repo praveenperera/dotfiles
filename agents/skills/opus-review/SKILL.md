@@ -1,0 +1,12 @@
+---
+name: opus-review
+description: Review one change with Claude Opus 5.5 and verify the findings. Use when the user asks for an Opus review or the review plan selects opus-review. Default for Astra work under orchestrate.
+---
+
+# Opus review
+
+Follow the [shared review procedure](../use-agents/references/review.md). Use a fresh **Opus 5.5** (`claude-opus-5-5`) at `high` for the general review and, after fixes, for the delta. If the delta requires substantive fixes, run one final **Gemini 4 Neon** (`gemini-4-neon`) general review at `high` on the corrected head.
+
+## Caller only
+
+Check the reported failure, explanation and proposed fix separately. A failing operation can be real even when the suggested cause is wrong. Try the proposed regression test on the reviewed version first. Preserve existing guarantees when choosing the repair.

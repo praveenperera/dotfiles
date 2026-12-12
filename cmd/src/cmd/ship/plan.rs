@@ -42,7 +42,7 @@ Examples:
   cmd ship plan --task SLUG -- ...          also save the plan to _scratch/ship/SLUG/plan.json
   cmd ship plan --task SLUG --done STEP...  record finished steps in that plan
   cmd ship plan --check                     validate repos.toml
-  cmd ship plan --host HOST -- ...          plan for t3-claude, t3-codex, or none instead of reading the process tree")]
+  cmd ship plan --host HOST -- ...          plan for t3-claude, t3-codex, t3-antigravity, or none instead of reading the process tree")]
 pub struct PlanArgs {
     /// Ship words, such as `+sol -deploy minor`; one argument may hold several
     words: Vec<String>,
@@ -355,6 +355,8 @@ enum Host {
     T3Claude,
     #[serde(rename = "t3-codex")]
     T3Codex,
+    #[serde(rename = "t3-antigravity")]
+    T3Antigravity,
     #[serde(rename = "none")]
     None,
 }
@@ -364,6 +366,7 @@ impl fmt::Display for Host {
         f.write_str(match self {
             Self::T3Claude => "t3-claude",
             Self::T3Codex => "t3-codex",
+            Self::T3Antigravity => "t3-antigravity",
             Self::None => "none",
         })
     }
@@ -377,6 +380,8 @@ enum HostArg {
     T3Claude,
     #[value(name = "t3-codex")]
     T3Codex,
+    #[value(name = "t3-antigravity")]
+    T3Antigravity,
     None,
 }
 
@@ -386,10 +391,12 @@ impl HostArg {
             Self::Auto => match crate::process::t3_agent() {
                 Some(crate::process::T3Agent::Claude) => Host::T3Claude,
                 Some(crate::process::T3Agent::Codex) => Host::T3Codex,
+                Some(crate::process::T3Agent::Antigravity) => Host::T3Antigravity,
                 Option::None => Host::None,
             },
             Self::T3Claude => Host::T3Claude,
             Self::T3Codex => Host::T3Codex,
+            Self::T3Antigravity => Host::T3Antigravity,
             Self::None => Host::None,
         }
     }
@@ -524,7 +531,7 @@ impl Plan {
         self.steps
             .iter()
             .map(|step| match step {
-                Step::Sol => format!("sol 6.2 {} review", self.sol_effort.as_str()),
+                Step::Sol => format!("sol 6.1 {} review", self.sol_effort.as_str()),
                 Step::Pr if self.pr_draft => format!("draft pr ({})", self.pr_repo),
                 Step::Pr => format!("pr ({})", self.pr_repo),
                 Step::Greptile => "greptile 5/5".to_owned(),
@@ -559,9 +566,9 @@ impl Plan {
 
         if has(Step::Sol) {
             lines.push(if t3 {
-                "sol via: delegate_task with the Codex provider and model gpt-6.2-sol from orchestrator_capabilities"
+                "sol via: delegate_task with the Codex provider and model gpt-6.1-sol from orchestrator_capabilities"
             } else {
-                "sol via: the Codex review command in review-fix-loop's providers.md#codex-review, through homebased when it will run long"
+                "sol via: the Codex review command in use-agents/references/codex-cli.md, through homebased when it will run long"
             });
         }
 

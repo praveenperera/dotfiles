@@ -3,6 +3,7 @@
 zsh_plugins.sh
 .DS_Store
 zshrc
+/bashrc.bak.*
 nvim/lazy-lock.json
 
 # Python bytecode
@@ -70,3 +71,4 @@ claude/daemon.lock
 claude/daemon.status.json
 claude/policy-limits.json*
 claude/remote-settings.json*
+/claude/session-env/

@@ -1,6 +1,6 @@
 ---
 name: ship
-description: "Finish the current work with the repository's configured sequence (commit, push, PR, reviews, merge, deploy, clean up), adjusted by short words such as `+step`, `-step`, `confirm`, or `?`. Use when the user invokes /ship or $ship, or directly asks to ship the current work, such as \"looks good, ship it\" or \"ship it but skip deploy\". Do not use when \"ship\" means something else, such as a product launch."
+description: "Run the repository's configured ship sequence (commit, push, PR, review, merge, deploy, clean) via cmd ship plan. Use on /ship, $ship, or direct requests to ship current work."
 argument-hint: "[? | confirm | +step | -step | only step... | high | minor | major]"
 ---
 
@@ -24,7 +24,7 @@ The same run saves the plan as `_scratch/ship/<task>/plan.json` and prints a `sa
 - Stop and wait for the go-ahead instead when the output has `confirm: wait for go-ahead`, from the `confirm` word, when you are not confident how to translate the request, or when the plan is not obvious for the work, as in the cases below. Put every question in the same message as the plan, and start once they are answered.
 - Ask instead of assuming when the repository is new to the table, which the `ship:` line shows as `default fallback` or `external fallback`. Ask which steps it should use and what deploy means there, and offer to add its entry to [repos.toml](repos.toml) before running.
 - Also ask when anything is unclear: which changes belong to this task, such as unrelated edits or unpushed commits you cannot attribute; a placeholder the notes don't settle; or a plan that looks wrong for the work, such as a deploy for a docs-only change.
-- Record finished steps only before the turn ends to wait for a wake-up, such as a PR watch, a `Monitor`, or a homebased task: chain `cmd ship plan --task <task> --done <step>...` onto the last command before the wait, and resume from the saved plan's `done` list when the thread wakes. A run that finishes in one turn records nothing.
+- Record finished steps only before the turn ends to wait for a wake-up, such as a PR watch or a homebased task: chain `cmd ship plan --task <task> --done <step>...` onto the last command before the wait, and resume from the saved plan's `done` list when the thread wakes. A run that finishes in one turn records nothing.
 
 Words: a bare or `+` step adds it, `-step` removes it, `only` replaces the default with the steps that follow, `high` or `xhigh` sets the Sol effort, `patch`, `minor`, or `major` sets the bump, `confirm` waits for the go-ahead before starting, and `?` reports status without changing anything. The resolver also accepts dictation variants such as "soul", "reptile", and "XI", and `s` or `set` for `settle`.
 
@@ -55,15 +55,15 @@ When the plan has `pr`, never push the default branch. If HEAD is on it, create 
 
 ### sol
 
-Reuse a prior review when one in this run already returned a clean final verdict on exactly the content being shipped: the same base and head, with no changes since. Cite the reviewer model and effort, the head SHA it covered, and where the report is, such as an implementer's done report or a scratch file, and count the step as done. A bare claim, such as "reviewed" or `done: sol`, is not enough. When the user asks for a fresh review, run one anyway.
+Reuse a prior review only if it satisfies the plan's Sol requirement and returned a clean verdict in this run on the same base and head with no changes since. An Opus or Neon review alone cannot satisfy a required Sol step. Cite the model, effort, head SHA and report location. When the user asks for a fresh review, run one anyway.
 
-Otherwise, review the change against the merge base of the default branch, including uncommitted work, with GPT-6.2 Sol at the plan's effort in a fresh read-only session. Run it the way the plan's `sol via:` line says: `delegate_task` with model `gpt-6.2-sol`, or the Codex review command from [the review-fix-loop provider reference](../review-fix-loop/references/providers.md#codex-review) with the plan's effort, submitted through [homebased](../homebased/SKILL.md) when it will run long.
+Otherwise, review the change against the merge base of the default branch, including uncommitted work, with GPT-6.1 Sol at the plan's effort in a fresh read-only session. Use the [independent request](../use-agents/references/review.md#reviewer-request) and the plan's `sol via:` transport. Run `delegate_task` with model `gpt-6.1-sol`, or use `codex exec` from [codex-cli.md](../use-agents/references/codex-cli.md) through [homebased](../homebased/SKILL.md) when it will run long.
 
 Fix the actionable findings, which are correctness, security, data-loss, and maintainability problems; drop style preferences and speculation. Run the repository's checks, then run a delta review of the fixes and the behavior they touch, not a second full review. Run a broader review only when the fixes changed the design. When the delta review still has actionable findings, stop and report them.
 
 ### commit
 
-Follow [git-commit](../git-commit/SKILL.md). Stage only this task's files or hunks. Add a branch created for the PR to the manifest. Skip the step when there is nothing to commit.
+Follow `$HOME/.agents/commit-message-guide.md` and the repo's commit rules. Stage only this task's files or hunks (never `git add -A` or `--no-verify`). Add a branch created for the PR to the manifest. Skip the step when there is nothing to commit.
 
 ### push
 
@@ -85,7 +85,7 @@ Pass when all of these hold for the PR's current head commit:
 
 Until it passes, address each comment with [gh-address-comments](../gh-address-comments/SKILL.md), reply on its thread, push, and comment `@greptileai review` unless a review of the new head is already running. Allow at most 3 such rounds; then stop and report what remains.
 
-To wait, submit `homebased --json task run --name "CI for #<n>" --timeout 12h -- cmd ship watch-pr <n> --greptile` through [homebased](../homebased/SKILL.md), chaining `--done` for the finished steps onto it, then wait as the plan's `wait:` line says. It waits for CI and for Greptile's review of the head commit, prints one line, and exits non-zero unless CI passed with 5/5. CI counts as done only after every check and Actions run on the head has stayed finished for a minute, so a rerun job is not missed, and CI is read again after a wait for Greptile. In a repository with workflow files, CI has not started until a pull request Actions run appears on the head, so another app's early status, such as CodeRabbit's, or a push run from before the PR opened cannot pass it; after 10 minutes without one, the other checks decide once they have also stayed finished for a minute. Apart from 1 hour for Greptile's review once CI ends, the watch has no time limit of its own, so the task's `--timeout` sets how long it may wait. Read the line with `homebased task log <id> --tail 5` and resume from `plan.json`. Do not use T3's `watch_pull_request`, which wakes the thread for every bot comment, or poll in the turn.
+To wait, submit `homebased --json task run --name "CI for #<n>" --timeout 12h -- cmd ship watch-pr <n> --greptile` through [homebased](../homebased/SKILL.md), chaining `--done` for the finished steps onto it, then wait as the plan's `wait:` line says. It waits for CI and for Greptile's review of the head commit, prints one line, and exits non-zero unless CI passed with 5/5. CI counts as done only after every check and Actions run on the head has stayed finished for a minute, so a rerun job is not missed, and CI is read again after a wait for Greptile. In a repository with workflow files, CI has not started until a pull request Actions run appears on the head, so another app's early status, such as CodeRabbit's, or a push run from before the PR opened cannot pass it; after 10 minutes without one, another Actions run on the head, such as a push run, decides once it has stayed finished for a minute, and with no Actions run at all the watch fails with `no CI run`, since a commit no workflow ran on has no CI result even when another app's checks passed. Apart from 1 hour for Greptile's review once CI ends, the watch has no time limit of its own, so the task's `--timeout` sets how long it may wait. Read the line with `homebased task log <id> --tail 5` and resume from `plan.json`. Do not use T3's `watch_pull_request`, which wakes the thread for every bot comment, or poll in the turn.
 
 ### merge
 
@@ -101,7 +101,7 @@ Remove each manifest item that is still present, then the manifest:
 
 - **Worktree and branch:** remove a worktree with `git worktree remove` only when it has no uncommitted or untracked changes, and leave one you are standing in by changing to the main checkout first. Delete a branch with `git branch -d`, which succeeds only when its commits are on the default branch. After a squash merge, the branch counts as merged only when `gh pr view <n> --json state,headRefOid` shows `MERGED` and `headRefOid` equals the local branch tip; then `git branch -D` is allowed, and `git push origin --delete <branch>` removes the remote branch. Never use `--force` or `-D` in any other case. While the PR is open, keep both.
 - **Scratch:** before deleting `_scratch/<task>/` and `_scratch/ship/<task>/`, move anything the final report links to into `~/code/private-workbench/ops/<repo>/ship/<task>/`.
-- **Processes and services:** stop dev servers, Monitors, background shells, and homebased tasks this run started that are still running, and close the previews it opened.
+- **Processes and services:** stop dev servers, background shells, and homebased tasks/services this run started that are still running, and close the previews it opened.
 - **Containers and images:** remove the ones built only for testing.
 
 Never touch stashes, other agents' worktrees or scratch, or anything not in the manifest. List anything you kept, with the reason.

@@ -1,42 +1,56 @@
 # Briefs
 
-An agent knows only its brief. Use [use-agents](../../use-agents/SKILL.md) for what every brief must contain and for the model and runner. This file adds what an orchestrated run needs on top of that. A child thread's brief is its first message, sent with `homebased t3 launch --child --message-file <brief>`; homebased appends the parent's link and the `homebased thread report` command for its one report.
+Resolve [model and review selection](../../use-agents/SKILL.md#default-routing) before launch. Use the target machine's provider instance from `homebased --json t3 projects`. Pass the selected model and effort explicitly so a project's saved default cannot change the assignment. For the default implementation child, use
+
+```sh
+homebased t3 launch --child --project <project> --message-file <brief> \
+  --provider <codex-instance> --model gpt-6.3-astra --model-option reasoningEffort=high
+```
+
+For a remote child, pass `--machine <machine>` to both `t3 projects` and `t3 launch`. Homebased appends parent coordinates and wait/report commands. Change the launch options when the user chooses another model or effort.
+
+## Required for PR-producing briefs
+
+Do not send a PR-producing brief missing any of these:
+
+- **Rules and progress:** Rules line pointing to `<run-dir>/TASKS.md` ("Rules"), and Progress line with this agent's progress file path.
+- **Review loop.** For security or money handling, replace the entire template review line with [sol-review](../../sol-review/SKILL.md#rounds) using Sol `xhigh` and Terra `max` in parallel, regardless of implementer. For other changes, default to [opus-review](../../opus-review/SKILL.md) for Astra and [sol-review](../../sol-review/SKILL.md) for Opus or Neon. For any override, including [neon-review](../../neon-review/SKILL.md), replace the entire line. Specify the allowed rounds and keep required repository reviews.
+- **PR.** Open every orchestrated PR as a draft (`draft: true`) unless the user asked for ready, regardless of size or repo ship-plan settings. Only the root marks it ready when the user asks or authorizes merge.
+- **Not yours:** every parallel branch touching adjacent files (by branch name), plus other excluded paths or work.
 
 ## Template
 
 ```markdown
-<objective, in one or two sentences>
+<objective in 1-2 sentences>
 
-Goal it serves: <the row of the state file's Goals table this work moves, and how>
-Scope you own: <files, PR, branch or worktree>
-Not yours: <what other agents own, and what you must not touch>
-Decided approach: <the design choices already made>
-<keep the one line for where the agent runs>
-Rules (same machine as the root): read <absolute path to the state file>, section "Rules", and follow it. It overrides anything here that conflicts with it.
-Rules (another machine): the state file is on <root's ssh host, such as main>, not on this machine. Read it with `ssh <host> cat <absolute path to the state file>`, section "Rules", and follow it; reread it the same way whenever the root says the rules changed. It overrides anything here that conflicts with it. Do not edit it.
+Goal: <Goals row this moves, and how>
+Scope: <files, PR, branch, or worktree you own>
+Not yours: <other agents' scopes, parallel branches touching adjacent files, and excluded paths>
+Approach: <decided design choices>
+<keep one Rules line>
+Rules (same machine): read <abs path to TASKS.md> ("Rules") and follow it; it overrides conflicts here. Do not edit it.
+Rules (another machine): read "Rules" on <root ssh host> via `ssh <host> cat <abs path to TASKS.md>` (reread when told rules changed); it overrides conflicts here. Do not edit it.
 
-Verification: <commands and the pass condition>
-Progress: after each item, update <absolute path to the progress file> with what is done, what is left and the commit SHAs.
+Verification: <commands and pass condition>
+Progress (child thread only): after each item, update <abs progress file path> with done, left, and commit SHAs.
 
-<keep the one line for the runner>
-Long work (child thread): follow "Long work" in ~/.agents/skills/use-agents/SKILL.md. Submit long work yourself and sleep on it with `homebased wait --long`. Send one report with `homebased thread report` once you are done, failed or blocked; it settles this thread. A progress update, such as "downloads are running", is not a report.
-Long work (T3 subagent): follow "Long work" in ~/.agents/skills/use-agents/SKILL.md. Do no long work; if the work needs it, report blocked. Wait on shorter commands the way that section says, and end a turn only with a final report. A progress update, such as "the build is running, the wait is registered", is not a report: keep working, or keep the wait alive and handle its events, until you are done, failed or blocked.
+<keep one Long work line>
+Long work (child thread): follow "Long work" in ~/.agents/skills/use-agents/SKILL.md. Submit long work and sleep with `homebased wait --long`. Send one `homebased thread report` only when done, failed, or blocked (never for a progress update).
+Long work (T3 subagent): read-only leaf work finishing this turn. Start no waits or agents; report blocked if either is needed.
 
-Review loop: when the change is verified, <start one fresh review with delegate_task (<provider and model>), fix the findings, and get a delta review of each fix, within <n> fix passes | skip review>. Report the final verdict, not each round, with the head SHA it covered and the reviewer model and effort.
+Review loop: after verification and before opening the PR, follow ~/.agents/skills/opus-review/SKILL.md. Use fresh delegate_task sessions for Opus high, one Opus high delta after fixes and one final Neon high general review only after substantive delta fixes. Forbid edits and verify the reviewed content stayed unchanged. Report blocked if a concern survives two fixes. Report only the final verdict.
+PR: open a draft (`draft: true`) unless asked for ready. List known limits in its body. <No PR: omit this line and skip or name the review.>
 
-Shared resources: do not delete files, reorder queues, rebase or merge other PRs, or take locks that are not yours. List what you need in your report.
+Shared resources: do not delete files, reorder queues, rebase/merge other PRs, or take unowned locks; request them in your report.
 
-Report only a final state, and start it with one sentence on what the result means for the goal it serves:
-- done: changed files, commits, check results, the final review verdict with the head SHA it covered and the reviewer model and effort, risks
-- failed: what failed, the evidence, and what you tried
-- blocked: the one decision or resource you need from the root
+Report a final state only, opening with one sentence on what this means for the goal:
+- done: changed files, commits, check results, final review verdict (head SHA, model, effort), known limits, risks
+- failed: failure, evidence, what was tried
+- blocked: the decision or resource needed from the root
 ```
 
 ## Notes
 
-- Do not mention context sizes, limits or compaction in a brief, or in a message to an agent. The root's watches handle compaction. An agent that knows its limit stops early to hand off.
-- Point to the state file instead of pasting rules into the brief, so a correction lands in one place.
-- The state file, the PR bar file and any other file a brief links to live on the root's machine. For an agent on another machine, such as `code.local`, use the "another machine" Rules line and give every other root-side file the same `ssh <host> cat <path>` form, or `scp <host>:<path> .` for a file it needs locally. Check once that the host can read the file over ssh before the first brief to that machine. Do not paste the rules into the brief or a message instead; a pasted copy goes stale at the next correction.
-- Put an agent's progress file on the machine it runs on, and record that machine and path in the state file. The root reads it over ssh when it replaces the agent.
-- Name the agent in any message that corrects it. When a correction applies to several agents, send it to each one.
-- If the brief grants nested delegation, name the model and effort it may use and how many reviews it may start.
+- Root-side files (state file, PR bar, etc.) live on the root's machine. For remote agents (e.g., `forge`), use the remote Rules line and pass other root-side files via `ssh <host> cat <path>` or `scp <host>:<path> .`. Verify ssh read access once before the first remote brief. Never paste rules into a brief or message.
+- Put each agent's progress file on its own machine and record machine and path in the state file (root reads it over ssh on replacement).
+- Only child-thread briefs may grant nested delegation; when doing so, specify allowed model, effort, and review count.

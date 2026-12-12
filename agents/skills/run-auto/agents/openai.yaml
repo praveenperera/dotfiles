@@ -1,6 +1,6 @@
 interface:
   display_name: "Run Auto"
-  short_description: "Finish a task unattended with Opus agents, a Sol review, and a decision log"
+  short_description: "Finish work unattended with review and a decision log"
   default_prompt: "Use $run-auto to interview me, then finish this task unattended and keep a decision log."
 
 policy:

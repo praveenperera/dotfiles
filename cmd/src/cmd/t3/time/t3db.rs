@@ -122,8 +122,8 @@ fn threads(conn: &Connection) -> Result<HashMap<String, Thread>> {
     Ok(threads)
 }
 
-/// The Claude and Codex sessions behind each thread, so the same session in a
-/// transcript or ClickHouse is known to be T3's
+/// The Claude, Codex, and Antigravity sessions behind each thread, so the same
+/// session in a transcript or ClickHouse is known to be T3's
 fn sessions(conn: &Connection, threads: &HashMap<String, Thread>) -> Result<Vec<KnownSession>> {
     let mut statement = conn.prepare(
         "SELECT thread_id, driver, json_extract(payload_json, '$.nativeThreadRef.nativeId')
@@ -145,6 +145,7 @@ fn sessions(conn: &Connection, threads: &HashMap<String, Thread>) -> Result<Vec<
         let agent = match driver.as_deref() {
             Some("claudeAgent") => Agent::Claude,
             Some("codex") => Agent::Codex,
+            Some("antigravity") => Agent::Antigravity,
             _ => continue,
         };
 

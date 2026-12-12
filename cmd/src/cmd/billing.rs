@@ -13,6 +13,10 @@ use serde::Serialize;
 
 use crate::runtime;
 
+mod cloudlease;
+
+use cloudlease::{CloudleaseOutcome, CloudleaseProvider, JsonCloudleaseOutcome};
+
 /// Arguments for the combined billing command
 #[derive(Debug, Clone, Args)]
 #[command(args_conflicts_with_subcommands = true)]
@@ -42,6 +46,9 @@ pub enum BillingCmd {
         visible_aliases = ["do", "digital-ocean"]
     )]
     DigitalOcean(#[command(flatten)] crate::cmd::digitalocean::BillingArgs),
+
+    /// Show personal Google Cloud billing and running Compute Engine VMs
+    Gcp(#[command(flatten)] crate::cmd::gcp::BillingArgs),
 
     /// Show the Modal billing report
     #[command(visible_alias = "mo")]
@@ -178,27 +185,110 @@ enum BillingProvider {
     Aws,
     Cloudflare,
     DigitalOcean,
+    Gcp,
     Modal,
 }
 
 impl BillingProvider {
+    /// The provider's cloudlease machines, for providers cloudlease creates them on
+    fn cloudlease(self) -> Option<CloudleaseProvider> {
+        match self {
+            Self::Aws => Some(CloudleaseProvider::Aws),
+            Self::DigitalOcean => Some(CloudleaseProvider::DigitalOcean),
+            Self::Gcp => Some(CloudleaseProvider::Gcp),
+            Self::Cloudflare | Self::Modal => None,
+        }
+    }
+
     fn label(self) -> &'static str {
         match self {
             Self::Aws => "AWS",
             Self::Cloudflare => "Cloudflare",
             Self::DigitalOcean => "DigitalOcean",
+            Self::Gcp => "GCP",
             Self::Modal => "Modal",
         }
     }
 }
 
-#[derive(Debug)]
+/// Machines found running by a live scan, which billed totals show only hours later
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct LiveUsage {
+    pub(crate) instances: usize,
+    /// Running instances left out of the costs because they have no price
+    pub(crate) unpriced: usize,
+    /// Regions the scan could not read, whose instances are missing entirely
+    pub(crate) failed_regions: usize,
+    pub(crate) hourly: Money,
+    /// What the priced instances have used this billing month
+    pub(crate) accrued: Money,
+}
+
+impl LiveUsage {
+    /// Whether the costs cover everything that may be running
+    pub(crate) fn is_complete(&self) -> bool {
+        self.unpriced == 0 && self.failed_regions == 0
+    }
+
+    pub(crate) fn summary_line(&self) -> String {
+        let mut line = if self.instances == 0 {
+            "no instances".to_string()
+        } else {
+            format!(
+                "{} instance{} at {}/hour, {} this month",
+                self.instances,
+                if self.instances == 1 { "" } else { "s" },
+                self.hourly,
+                self.accrued
+            )
+        };
+
+        let mut gaps = Vec::new();
+        if self.unpriced > 0 {
+            gaps.push(format!("{} unpriced", self.unpriced));
+        }
+        if self.failed_regions > 0 {
+            gaps.push(format!(
+                "{} region{} not scanned",
+                self.failed_regions,
+                if self.failed_regions == 1 { "" } else { "s" }
+            ));
+        }
+        if !gaps.is_empty() {
+            line.push_str(&format!(" ({}; costs are low)", gaps.join(", ")));
+        }
+
+        line
+    }
+
+    fn json(&self) -> JsonLiveUsage {
+        JsonLiveUsage::Ok {
+            instances: self.instances,
+            unpriced: self.unpriced,
+            failed_regions: self.failed_regions,
+            complete: self.is_complete(),
+            hourly_cost: self.hourly.json(),
+            month_cost: self.accrued.json(),
+        }
+    }
+}
+
+/// A live scan's result; its failure never fails the billed report
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum LiveOutcome {
+    Ok(LiveUsage),
+    Error(String),
+}
+
+#[derive(Debug, PartialEq, Eq)]
 pub(crate) struct ProviderBillingSummary {
     period: Option<BillingPeriod>,
     /// Metered cost, before any credits the provider applies
     total_cost: Option<Money>,
     /// Cost after the provider applies its own credits and discounts
     net_cost: Option<Money>,
+    /// What is running now, for providers that can scan it
+    live: Option<LiveOutcome>,
 }
 
 impl ProviderBillingSummary {
@@ -207,7 +297,14 @@ impl ProviderBillingSummary {
             period,
             total_cost,
             net_cost: None,
+            live: None,
         }
+    }
+
+    /// Adds what a live scan found running, shown beside the lagging billed cost
+    pub(crate) fn with_live(mut self, live: LiveOutcome) -> Self {
+        self.live = Some(live);
+        self
     }
 
     /// Records what the provider actually bills once its credits apply
@@ -234,16 +331,26 @@ impl ProviderBillingSummary {
 }
 
 #[derive(Debug)]
-enum ProviderOutcome {
+pub(crate) enum ProviderOutcome {
     Ok(ProviderBillingSummary),
-    Error(String),
+    // the live scan can still succeed without a billing export
+    Error(String, Option<LiveOutcome>),
+}
+
+impl From<Result<ProviderBillingSummary>> for ProviderOutcome {
+    fn from(result: Result<ProviderBillingSummary>) -> Self {
+        match result {
+            Ok(summary) => Self::Ok(summary),
+            Err(error) => Self::Error(format!("{error:#}"), None),
+        }
+    }
 }
 
 impl ProviderOutcome {
-    fn from_result(result: Result<ProviderBillingSummary>) -> Self {
-        match result {
-            Ok(summary) => Self::Ok(summary),
-            Err(error) => Self::Error(format!("{error:#}")),
+    fn live(&self) -> Option<&LiveOutcome> {
+        match self {
+            Self::Ok(summary) => summary.live.as_ref(),
+            Self::Error(_, live) => live.as_ref(),
         }
     }
 }
@@ -253,7 +360,7 @@ enum GrandTotal {
     Available(Money),
     NoUsage,
     MixedCurrencies,
-    Incomplete,
+    NoReports,
 }
 
 /// Provider reports in the fixed order the overview displays them
@@ -261,20 +368,25 @@ enum GrandTotal {
 struct BillingOverview {
     providers: Vec<(BillingProvider, ProviderOutcome)>,
     grand_total: GrandTotal,
+    /// cloudlease's live spend, shown beside billed cost and never in the grand total
+    cloudlease: Option<CloudleaseOutcome>,
 }
 
 impl BillingOverview {
-    fn new(results: Vec<(BillingProvider, Result<ProviderBillingSummary>)>) -> Result<Self> {
-        let providers = results
-            .into_iter()
-            .map(|(provider, result)| (provider, ProviderOutcome::from_result(result)))
-            .collect::<Vec<_>>();
+    fn new(providers: Vec<(BillingProvider, ProviderOutcome)>) -> Result<Self> {
         let grand_total = calculate_grand_total(&providers)?;
 
         Ok(Self {
             providers,
             grand_total,
+            cloudlease: None,
         })
+    }
+
+    /// Adds cloudlease's live spend; its failure does not make the report incomplete
+    fn with_cloudlease(mut self, cloudlease: CloudleaseOutcome) -> Self {
+        self.cloudlease = Some(cloudlease);
+        self
     }
 
     fn providers(&self) -> impl Iterator<Item = (BillingProvider, &ProviderOutcome)> {
@@ -283,10 +395,14 @@ impl BillingOverview {
             .map(|(provider, outcome)| (*provider, outcome))
     }
 
-    fn failure_count(&self) -> usize {
+    fn failed_providers(&self) -> impl Iterator<Item = BillingProvider> + '_ {
         self.providers()
-            .filter(|(_, outcome)| matches!(outcome, ProviderOutcome::Error(_)))
-            .count()
+            .filter(|(_, outcome)| matches!(outcome, ProviderOutcome::Error(..)))
+            .map(|(provider, _)| provider)
+    }
+
+    fn failure_count(&self) -> usize {
+        self.failed_providers().count()
     }
 
     fn is_complete(&self) -> bool {
@@ -297,7 +413,7 @@ impl BillingOverview {
     fn has_credits(&self) -> bool {
         self.providers().any(|(_, outcome)| match outcome {
             ProviderOutcome::Ok(summary) => summary.distinct_net_cost().is_some(),
-            ProviderOutcome::Error(_) => false,
+            ProviderOutcome::Error(..) => false,
         })
     }
 }
@@ -305,14 +421,14 @@ impl BillingOverview {
 fn calculate_grand_total(providers: &[(BillingProvider, ProviderOutcome)]) -> Result<GrandTotal> {
     if providers
         .iter()
-        .any(|(_, outcome)| matches!(outcome, ProviderOutcome::Error(_)))
+        .all(|(_, outcome)| matches!(outcome, ProviderOutcome::Error(..)))
     {
-        return Ok(GrandTotal::Incomplete);
+        return Ok(GrandTotal::NoReports);
     }
 
     let mut totals = providers.iter().filter_map(|(_, outcome)| match outcome {
         ProviderOutcome::Ok(summary) => summary.billable_cost(),
-        ProviderOutcome::Error(_) => None,
+        ProviderOutcome::Error(..) => None,
     });
     let Some(first) = totals.next() else {
         return Ok(GrandTotal::NoUsage);
@@ -340,6 +456,9 @@ struct JsonBillingOverview {
     complete: bool,
     grand_total: Option<JsonMoney>,
     providers: Vec<JsonProviderOutcome>,
+    /// Present when the overview read cloudlease; not part of the grand total
+    #[serde(skip_serializing_if = "Option::is_none")]
+    cloudlease: Option<JsonCloudleaseOutcome>,
 }
 
 #[derive(Debug, Serialize)]
@@ -352,9 +471,30 @@ enum JsonProviderOutcome {
         /// Present only when the provider bills something other than its metered cost
         #[serde(skip_serializing_if = "Option::is_none")]
         net_cost: Option<JsonMoney>,
+        /// Present only for providers with a live scan of running machines
+        #[serde(skip_serializing_if = "Option::is_none")]
+        live: Option<JsonLiveUsage>,
     },
     Error {
         provider: BillingProvider,
+        error: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        live: Option<JsonLiveUsage>,
+    },
+}
+
+#[derive(Debug, Serialize)]
+#[serde(tag = "status", rename_all = "lowercase")]
+enum JsonLiveUsage {
+    Ok {
+        instances: usize,
+        unpriced: usize,
+        failed_regions: usize,
+        complete: bool,
+        hourly_cost: JsonMoney,
+        month_cost: JsonMoney,
+    },
+    Error {
         error: String,
     },
 }
@@ -363,22 +503,32 @@ impl From<&BillingOverview> for JsonBillingOverview {
     fn from(overview: &BillingOverview) -> Self {
         let providers = overview
             .providers()
-            .map(|(provider, outcome)| match outcome {
-                ProviderOutcome::Ok(summary) => JsonProviderOutcome::Ok {
-                    provider,
-                    period: summary.period,
-                    total_cost: summary.total_cost.as_ref().map(Money::json),
-                    net_cost: summary.distinct_net_cost().map(Money::json),
-                },
-                ProviderOutcome::Error(error) => JsonProviderOutcome::Error {
-                    provider,
-                    error: error.clone(),
-                },
+            .map(|(provider, outcome)| {
+                let live = outcome.live().map(|live| match live {
+                    LiveOutcome::Ok(usage) => usage.json(),
+                    LiveOutcome::Error(error) => JsonLiveUsage::Error {
+                        error: error.clone(),
+                    },
+                });
+                match outcome {
+                    ProviderOutcome::Ok(summary) => JsonProviderOutcome::Ok {
+                        provider,
+                        period: summary.period,
+                        total_cost: summary.total_cost.as_ref().map(Money::json),
+                        net_cost: summary.distinct_net_cost().map(Money::json),
+                        live,
+                    },
+                    ProviderOutcome::Error(error, _) => JsonProviderOutcome::Error {
+                        provider,
+                        error: error.clone(),
+                        live,
+                    },
+                }
             })
             .collect();
         let grand_total = match &overview.grand_total {
             GrandTotal::Available(total) => Some(total.json()),
-            GrandTotal::NoUsage | GrandTotal::MixedCurrencies | GrandTotal::Incomplete => None,
+            GrandTotal::NoUsage | GrandTotal::MixedCurrencies | GrandTotal::NoReports => None,
         };
 
         Self {
@@ -387,6 +537,7 @@ impl From<&BillingOverview> for JsonBillingOverview {
             complete: overview.is_complete(),
             grand_total,
             providers,
+            cloudlease: overview.cloudlease.as_ref().map(CloudleaseOutcome::json),
         }
     }
 }
@@ -431,24 +582,29 @@ async fn run_async(flags: Billing) -> Result<()> {
         Some(BillingCmd::Aws(args)) => crate::cmd::aws::run_billing(args).await,
         Some(BillingCmd::Cloudflare(args)) => crate::cmd::cloudflare::run_billing(args).await,
         Some(BillingCmd::DigitalOcean(args)) => crate::cmd::digitalocean::run_billing(args).await,
+        Some(BillingCmd::Gcp(args)) => crate::cmd::gcp::run_billing(args).await,
         Some(BillingCmd::Modal(args)) => crate::cmd::modal::run_billing(args).await,
         None => run_overview(flags.output).await,
     }
 }
 
 async fn run_overview(output: BillingOutput) -> Result<()> {
-    let (aws, cloudflare, digitalocean, modal) = tokio::join!(
+    let (aws, cloudflare, digitalocean, gcp, modal, cloudlease) = tokio::join!(
         crate::cmd::aws::billing_summary(),
         crate::cmd::cloudflare::billing_summary(),
         crate::cmd::digitalocean::billing_summary(),
+        crate::cmd::gcp::billing_summary(),
         crate::cmd::modal::billing_summary(),
+        cloudlease::load(chrono::Utc::now()),
     );
     let overview = BillingOverview::new(vec![
-        (BillingProvider::Aws, aws),
-        (BillingProvider::Cloudflare, cloudflare),
-        (BillingProvider::DigitalOcean, digitalocean),
-        (BillingProvider::Modal, modal),
-    ])?;
+        (BillingProvider::Aws, aws.into()),
+        (BillingProvider::Cloudflare, cloudflare.into()),
+        (BillingProvider::DigitalOcean, digitalocean.into()),
+        (BillingProvider::Gcp, gcp),
+        (BillingProvider::Modal, modal.into()),
+    ])?
+    .with_cloudlease(cloudlease);
     let rendered = match output {
         BillingOutput::Human => render_overview(&overview)?,
         BillingOutput::Json => render_json_overview(&overview)?,
@@ -496,31 +652,85 @@ fn render_overview(overview: &BillingOverview) -> Result<String> {
                     writeln!(output, "  Billed after credits: {net}")?;
                 }
             }
-            ProviderOutcome::Error(error) => {
+            ProviderOutcome::Error(error, _) => {
                 for (index, line) in error.lines().enumerate() {
                     let prefix = if index == 0 { "  Error: " } else { "         " };
                     writeln!(output, "{prefix}{line}")?;
                 }
             }
         }
+
+        match outcome.live() {
+            Some(LiveOutcome::Ok(usage)) => {
+                writeln!(output, "  Running now: {}", usage.summary_line())?
+            }
+            Some(LiveOutcome::Error(error)) => {
+                writeln!(output, "  Running now: unavailable: {error}")?
+            }
+            None => {}
+        }
+
+        if let (Some(CloudleaseOutcome::Ok(report)), Some(machines)) =
+            (&overview.cloudlease, provider.cloudlease())
+        {
+            writeln!(
+                output,
+                "  Cloudlease this month (live): {}",
+                report.spend(machines).summary_line()
+            )?;
+        }
     }
 
-    match &overview.grand_total {
-        // name the credits, or the total reads as an arithmetic error against the rows
-        GrandTotal::Available(total) if overview.has_credits() => {
-            writeln!(output, "\nGrand total: {total} (after credits)")?
+    // providers with no billed section, and a failed read, still get a line
+    match &overview.cloudlease {
+        Some(CloudleaseOutcome::Ok(report)) => {
+            let mut unbilled = report.unbilled().peekable();
+            if unbilled.peek().is_some() {
+                writeln!(output, "\nCloudlease (live, not in grand total)")?;
+            }
+            for spend in unbilled {
+                writeln!(
+                    output,
+                    "  {} this month: {}",
+                    spend.label(),
+                    spend.summary_line()
+                )?;
+            }
         }
-        GrandTotal::Available(total) => writeln!(output, "\nGrand total: {total}")?,
-        GrandTotal::NoUsage => writeln!(output, "\nGrand total: no billable usage")?,
-        GrandTotal::MixedCurrencies => writeln!(
-            output,
-            "\nGrand total: unavailable because currencies differ"
-        )?,
-        GrandTotal::Incomplete => writeln!(
-            output,
-            "\nGrand total: unavailable because the report is incomplete"
-        )?,
+        Some(CloudleaseOutcome::Error(error)) => {
+            writeln!(output, "\nCloudlease (live, not in grand total)")?;
+            writeln!(output, "  Error: {error}")?;
+        }
+        None => {}
     }
+
+    write!(output, "\nGrand total: ")?;
+    match &overview.grand_total {
+        GrandTotal::Available(total) => write!(output, "{total}")?,
+        GrandTotal::NoUsage => write!(output, "no billable usage")?,
+        GrandTotal::MixedCurrencies => write!(output, "unavailable because currencies differ")?,
+        GrandTotal::NoReports => write!(output, "unavailable because all providers failed")?,
+    }
+    if matches!(
+        overview.grand_total,
+        GrandTotal::Available(_) | GrandTotal::NoUsage
+    ) {
+        let mut notes = Vec::new();
+        if overview.has_credits() {
+            notes.push("after credits".to_string());
+        }
+        let excluded = overview
+            .failed_providers()
+            .map(BillingProvider::label)
+            .collect::<Vec<_>>();
+        if !excluded.is_empty() {
+            notes.push(format!("partial; excludes {}", excluded.join(", ")));
+        }
+        if !notes.is_empty() {
+            write!(output, " ({})", notes.join("; "))?;
+        }
+    }
+    writeln!(output)?;
 
     Ok(output)
 }
@@ -547,7 +757,7 @@ mod tests {
 
     use super::{
         render_json_overview, render_overview, BillingOverview, BillingPeriod, BillingProvider,
-        GrandTotal, LabelFilter, Money, ProviderBillingSummary,
+        GrandTotal, LabelFilter, LiveOutcome, LiveUsage, Money, ProviderBillingSummary,
     };
 
     #[test]
@@ -595,6 +805,7 @@ mod tests {
             Ok(summary(Some(period), Some(money("1.10", "USD")))),
             Ok(summary(Some(period), Some(money("2.20", "USD")))),
             Ok(summary(Some(period), None)),
+            Ok(summary(Some(period), Some(money("7.45", "USD"))).with_net_cost(money("0", "USD"))),
             Ok(summary(Some(period), Some(money("0.40", "USD")))),
         ]);
 
@@ -615,35 +826,111 @@ mod tests {
         assert_eq!(json["providers"][0]["provider"], "aws");
         assert_eq!(json["providers"][1]["provider"], "cloudflare");
         assert_eq!(json["providers"][2]["provider"], "digitalocean");
-        assert_eq!(json["providers"][3]["provider"], "modal");
+        assert_eq!(json["providers"][3]["provider"], "gcp");
+        assert_eq!(
+            json["providers"][3]["total_cost"]["value"],
+            serde_json::json!(7.45)
+        );
+        assert_eq!(json["providers"][3]["net_cost"]["value"], 0);
+        assert_eq!(json["providers"][4]["provider"], "modal");
     }
 
     #[test]
-    fn overview_reports_all_errors_and_has_no_partial_grand_total() {
+    fn overview_reports_all_errors_and_totals_successful_providers() {
         let overview = overview([
             Ok(summary(None, Some(money("1.10", "USD")))),
             Err(eyre!("set the Cloudflare billing token")),
             Err(eyre!("DigitalOcean request failed")),
+            Ok(summary(None, None)),
             Err(eyre!("install the Modal CLI")),
         ]);
 
         assert_eq!(overview.failure_count(), 3);
-        assert!(matches!(overview.grand_total, GrandTotal::Incomplete));
-
         let rendered = render_overview(&overview).unwrap();
         assert!(rendered.contains("AWS\n  Period: unavailable\n  Total cost: $1.10 USD"));
         assert!(rendered.contains("Cloudflare\n  Error: set the Cloudflare billing token"));
         assert!(rendered.contains("DigitalOcean\n  Error: DigitalOcean request failed"));
         assert!(rendered.contains("Modal\n  Error: install the Modal CLI"));
-        assert!(rendered.contains("Grand total: unavailable because the report is incomplete"));
+        assert!(rendered.contains(
+            "Grand total: $1.10 USD (partial; excludes Cloudflare, DigitalOcean, Modal)"
+        ));
 
         let json: serde_json::Value =
             serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
         assert_eq!(json["complete"], false);
-        assert!(json["grand_total"].is_null());
+        assert_eq!(
+            json["grand_total"],
+            serde_json::json!({"value": 1.1, "currency": "USD"})
+        );
         assert_eq!(json["providers"][1]["status"], "error");
         assert_eq!(json["providers"][2]["status"], "error");
-        assert_eq!(json["providers"][3]["status"], "error");
+        assert_eq!(json["providers"][4]["status"], "error");
+    }
+
+    #[test]
+    fn partial_total_applies_credits_before_summing() {
+        let overview = overview([
+            Ok(summary(None, Some(money("16.17", "USD")))),
+            Ok(summary(None, Some(money("0.39", "USD")))),
+            Err(eyre!("401 Unauthorized")),
+            Ok(summary(None, None)),
+            Ok(summary(None, Some(money("31.70", "USD"))).with_net_cost(money("0", "USD"))),
+        ]);
+        assert!(render_overview(&overview).unwrap().ends_with(
+            "Grand total: $16.56 USD (after credits; partial; excludes DigitalOcean)\n"
+        ));
+        let json: serde_json::Value =
+            serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
+        assert_eq!(json["grand_total"]["value"], serde_json::json!(16.56));
+        assert_eq!(json["complete"], false);
+    }
+
+    #[test]
+    fn no_successful_reports_is_not_zero_spend() {
+        let overview = overview(std::array::from_fn(|_| Err(eyre!("unavailable"))));
+        assert!(render_overview(&overview)
+            .unwrap()
+            .ends_with("Grand total: unavailable because all providers failed\n"));
+        let json: serde_json::Value =
+            serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
+        assert!(json["grand_total"].is_null());
+        assert_eq!(json["complete"], false);
+    }
+
+    #[test]
+    fn gcp_live_estimates_survive_a_missing_export_without_becoming_billed_cost() {
+        let usage = LiveUsage {
+            instances: 1,
+            unpriced: 0,
+            failed_regions: 0,
+            hourly: money("0.18", "USD"),
+            accrued: money("1.80", "USD"),
+        };
+        let overview = BillingOverview::new(vec![
+            (
+                BillingProvider::Aws,
+                super::ProviderOutcome::Ok(summary(None, Some(money("2", "USD")))),
+            ),
+            (
+                BillingProvider::Gcp,
+                super::ProviderOutcome::Error(
+                    "set CMD_GCP_BILLING_BQ_TABLE".into(),
+                    Some(LiveOutcome::Ok(usage)),
+                ),
+            ),
+        ])
+        .unwrap();
+        assert_eq!(overview.failure_count(), 1);
+        assert!(render_overview(&overview).unwrap().contains(concat!(
+            "GCP\n  Error: set CMD_GCP_BILLING_BQ_TABLE\n",
+            "  Running now: 1 instance at $0.18 USD/hour, $1.80 USD this month\n"
+        )));
+        let json: serde_json::Value =
+            serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
+        assert_eq!(json["complete"], false);
+        assert_eq!(json["grand_total"]["value"], 2);
+        assert_eq!(json["providers"][1]["status"], "error");
+        assert_eq!(json["providers"][1]["live"]["instances"], 1);
     }
 
     #[test]
@@ -651,6 +938,7 @@ mod tests {
         let overview = overview([
             Ok(summary(None, Some(money("1", "USD")))),
             Ok(summary(None, Some(money("2", "EUR")))),
+            Ok(summary(None, None)),
             Ok(summary(None, None)),
             Ok(summary(None, None)),
         ]);
@@ -665,6 +953,7 @@ mod tests {
     #[test]
     fn overview_reports_no_usage_when_all_totals_are_empty() {
         let overview = overview([
+            Ok(summary(None, None)),
             Ok(summary(None, None)),
             Ok(summary(None, None)),
             Ok(summary(None, None)),
@@ -686,6 +975,7 @@ mod tests {
             Ok(uncredited),
             Ok(summary(None, None)),
             Ok(summary(None, None)),
+            Ok(summary(None, None)),
             Ok(credited),
         ]);
 
@@ -704,19 +994,173 @@ mod tests {
 
         let json: serde_json::Value =
             serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
-        assert_eq!(json["providers"][3]["net_cost"]["value"], 0);
+        assert_eq!(json["providers"][4]["net_cost"]["value"], 0);
         assert!(json["providers"][0].get("net_cost").is_none());
     }
 
-    fn overview(results: [Result<ProviderBillingSummary, eyre::Report>; 4]) -> BillingOverview {
+    #[test]
+    fn overview_shows_live_usage_beside_billed_cost_without_totalling_it() {
+        let live = LiveUsage {
+            instances: 2,
+            unpriced: 1,
+            failed_regions: 0,
+            hourly: money("2.0452", "USD"),
+            accrued: money("4.09", "USD"),
+        };
+        let overview = overview([
+            Ok(summary(None, Some(money("12.92", "USD"))).with_live(LiveOutcome::Ok(live))),
+            Ok(summary(None, None)),
+            Ok(summary(None, None).with_live(LiveOutcome::Error("aws not found".to_string()))),
+            Ok(summary(None, None)),
+            Ok(summary(None, None)),
+        ]);
+
+        let rendered = render_overview(&overview).unwrap();
+        assert!(rendered.contains(concat!(
+            "AWS\n  Period: unavailable\n  Total cost: $12.92 USD\n",
+            "  Running now: 2 instances at $2.04 USD/hour, $4.09 USD this month ",
+            "(1 unpriced; costs are low)\n"
+        )));
+        assert!(rendered.contains("  Running now: unavailable: aws not found\n"));
+        // live usage overlaps billed cost once Cost Explorer catches up, so it stays out
+        assert!(rendered.contains("Grand total: $12.92 USD"));
+
+        let json: serde_json::Value =
+            serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
+        assert_eq!(json["complete"], true);
+        assert_eq!(json["providers"][0]["live"]["status"], "ok");
+        assert_eq!(json["providers"][0]["live"]["instances"], 2);
+        assert_eq!(json["providers"][0]["live"]["complete"], false);
+        assert_eq!(
+            json["providers"][0]["live"]["hourly_cost"]["value"],
+            serde_json::json!(2.0452)
+        );
+        assert_eq!(json["providers"][2]["live"]["status"], "error");
+        assert!(json["providers"][1].get("live").is_none());
+    }
+
+    #[tokio::test]
+    async fn overview_shows_cloudlease_spend_beside_billed_cost_without_totalling_it() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/spend"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "providers": [
+                    {"provider": "aws", "accrued_usd": "6.420000", "per_hour_usd": "3.210000",
+                     "runs": 3, "unanswered": 0, "complete": true},
+                    {"provider": "gcp", "accrued_usd": "3.50", "per_hour_usd": "0.12",
+                     "runs": 2, "unanswered": 0, "complete": true},
+                    {"provider": "latitude", "accrued_usd": "1.250000", "per_hour_usd": "1.250000",
+                     "runs": 1, "unanswered": 0, "complete": true}
+                ]
+            })))
+            .mount(&server)
+            .await;
+        let now = chrono::Utc::now();
+        let cloudlease =
+            super::cloudlease::load_from(Some(server.uri()), Some("operator".into()), now).await;
+        let overview = overview([
+            Ok(summary(None, Some(money("12.92", "USD")))),
+            Ok(summary(None, None)),
+            Err(eyre!("DigitalOcean request failed")),
+            Err(eyre!("set CMD_GCP_BILLING_BQ_TABLE")),
+            Ok(summary(None, None)),
+        ])
+        .with_cloudlease(cloudlease);
+
+        let rendered = render_overview(&overview).unwrap();
+        assert!(rendered.contains(concat!(
+            "AWS\n  Period: unavailable\n  Total cost: $12.92 USD\n",
+            "  Cloudlease this month (live): $6.42 USD, $3.21 USD/hour now\n"
+        )));
+        // a failed billed report still shows cloudlease's figures
+        assert!(rendered.contains(concat!(
+            "DigitalOcean\n  Error: DigitalOcean request failed\n",
+            "  Cloudlease this month (live): $0.00 USD, $0.00 USD/hour now\n"
+        )));
+        assert!(rendered.contains(concat!(
+            "GCP\n  Error: set CMD_GCP_BILLING_BQ_TABLE\n",
+            "  Cloudlease this month (live): $3.50 USD, $0.12 USD/hour now\n"
+        )));
+        assert!(!rendered.contains("gcp this month"));
+        assert!(rendered.contains(concat!(
+            "Cloudlease (live, not in grand total)\n",
+            "  Latitude.sh this month: $1.25 USD, $1.25 USD/hour now\n"
+        )));
+        assert!(!rendered.contains(
+            "Cloudflare\n  Period: unavailable\n  Total cost: no billable usage\n  Cloudlease"
+        ));
+
+        let json: serde_json::Value =
+            serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
+        assert_eq!(json["cloudlease"]["status"], "ok");
+        assert_eq!(json["cloudlease"]["complete"], true);
+        assert_eq!(json["cloudlease"]["providers"][0]["provider"], "aws");
+        assert_eq!(
+            json["cloudlease"]["providers"][0]["month_cost"]["value"],
+            serde_json::json!(6.42)
+        );
+        assert_eq!(json["cloudlease"]["providers"][1]["provider"], "gcp");
+        assert_eq!(json["cloudlease"]["providers"][2]["provider"], "latitude");
+    }
+
+    #[test]
+    fn a_failed_cloudlease_read_is_a_line_not_a_failed_report() {
+        let overview = overview([
+            Ok(summary(None, Some(money("1.10", "USD")))),
+            Ok(summary(None, None)),
+            Ok(summary(None, None)),
+            Ok(summary(None, None)),
+            Ok(summary(None, None)),
+        ])
+        .with_cloudlease(super::CloudleaseOutcome::Error(
+            "set CMD_CLOUDLEASE_OPERATOR_TOKEN".to_string(),
+        ));
+
+        assert_eq!(overview.failure_count(), 0);
+        let rendered = render_overview(&overview).unwrap();
+        assert!(rendered.contains(concat!(
+            "Cloudlease (live, not in grand total)\n",
+            "  Error: set CMD_CLOUDLEASE_OPERATOR_TOKEN\n\n",
+            "Grand total: $1.10 USD\n"
+        )));
+        assert!(!rendered.contains("Cloudlease this month"));
+
+        let json: serde_json::Value =
+            serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
+        assert_eq!(json["complete"], true);
+        assert_eq!(json["cloudlease"]["status"], "error");
+    }
+
+    #[test]
+    fn live_summary_says_when_nothing_runs() {
+        let usage = LiveUsage {
+            instances: 0,
+            unpriced: 0,
+            failed_regions: 2,
+            hourly: money("0", "USD"),
+            accrued: money("0", "USD"),
+        };
+
+        assert_eq!(
+            usage.summary_line(),
+            "no instances (2 regions not scanned; costs are low)"
+        );
+    }
+
+    fn overview(results: [Result<ProviderBillingSummary, eyre::Report>; 5]) -> BillingOverview {
         let providers = [
             BillingProvider::Aws,
             BillingProvider::Cloudflare,
             BillingProvider::DigitalOcean,
+            BillingProvider::Gcp,
             BillingProvider::Modal,
         ];
 
-        BillingOverview::new(providers.into_iter().zip(results).collect()).unwrap()
+        BillingOverview::new(providers.into_iter().zip(results.map(Into::into)).collect()).unwrap()
     }
 
     fn summary(period: Option<BillingPeriod>, total_cost: Option<Money>) -> ProviderBillingSummary {

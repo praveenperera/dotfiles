@@ -1,0 +1,87 @@
+# Standards
+
+- Model domain state and ownership with types to exclude invalid states; prefer the proper owner over caller-specific conditionals. Repeated fixes in one area signal a wrong model—fix the model and drop shortcuts before finishing.
+- Parse, don't validate: parse untrusted, serialized, or boundary input into strong domain types once at the edge, so downstream code cannot represent invalid states (fallbacks posing as real results, mixed judged and unjudged lists, unkeyed caches, metrics over partial denominators) and never re-checks raw strings or primitives.
+- Make impossible states, impossible.
+- Make implicit state machines explicit.
+
+# Workflow
+
+- Encode recurring corrections as types, tests, lints, scripts, or runtime checks instead of repeating instructions.
+- When a step doesn't need my input, keep going, and put status notes in the same message as your next action. Stop and ask only when you can't continue without me.
+- For long multi-step runs, keep a checklist in `_scratch/<short-task>/TASKS.md` (two or three kebab-case words so concurrent runs never collide). At the end, list what needs my input first, then the summary.
+- Put ad hoc inspectable files (Markdown, HTML, screenshots, generated images) in repo-root `_scratch/` (wiped weekly). Put durable findings in `~/code/research`, and tools, scripts, automation prompts, runbooks, and ops notes in `~/code/private-workbench`.
+- Keep private to-dos in `~/code/private-workbench/TODO.md`, public work in GitHub issues, and no-deadline private work in `~/code/private-workbench/TOKEN-BURN.md`.
+- Mark anything you couldn't confirm, and say where you looked.
+- Update docs and READMEs in the same change whenever behavior changes.
+- My instructions take precedence over a skill's guidelines. When a skill rule blocks progress, cite the exact `SKILL.md` file and rule instead of stopping.
+- For performance work, profile and measure end-to-end payoff first (same output within limits plus measured speedup on a fixed input); add extra harness or proof machinery only for risks that check can't catch, and time-box it.
+- Before adding complexity for a speculative or vanishingly unlikely race or security edge case, explain the concrete failure mode, likelihood, and cost and get my buy-in.
+- Always give times in US Central time, 12-hour format with AM/PM (`4:30 PM CT`), never 24-hour.
+- Never give local-only `127.0.0.1` links; use host mode so links work on LAN and Tailscale.
+- In public-facing copy, include only reader-visible content—omit implementation notes, source labels, workflow state, reasoning, and edit instructions.
+- Run all GPU work through the homebased queue; never run work that needs GPU time directly.
+- Lead answers, explanations, and updates with the plain-English bottom line and what it means for me; use everyday words and concrete examples—leave internal codenames, IDs, flags, and implementation weeds out unless asked—and keep replies short and direct without filler, hedging, or repetition.
+- Infer intent and scope from the request, and complete authorized work before asking a clarifying question. Omit unsolicited warnings, disclaimers, "proceed?" checkpoints, or `RequestFeedback: true` artifact gates unless a real ambiguity or risk needs my decision.
+- Put `TASKS.md` and other inspectable files in repo-root `_scratch/`, not in Antigravity's brain or artifacts directory.
+
+# Code
+
+- Do not write Python unless a Python-only library is strictly required (such as PyTorch/vLLM tensor math behind a minimal Rust `torchkit` boundary) or explicitly asked to work in Python:
+  - **Anything reused more than once or twice** (CLIs, services, libraries, anything kept in a repo or `private-workbench/tools`, and heavy custom Parquet/Arrow/PDF pipelines): **Rust**.
+  - **True throwaway one-off scripts** (API probes, concurrent HTTP fetchers, log/JSON/XML/CSV glue run once or twice and discarded): **Go** (prefer stdlib-only so builds stay sub-second and low-RAM).
+  - **Quick read-only queries & ad-hoc CSV/JSON/Parquet filtering:** shell tools (`jq`, `rg`, `duckdb`).
+- Comment why, not what: start inline comments lowercase and doc comments capitalized, with no trailing periods and no conversation-dependent context. Document every public library API.
+- Prefer ReScript for new JavaScript-targeting application logic when practical. When TypeScript is required, use Effect to model expected errors and dependencies explicitly, and validate external data with Effect Schema instead of unchecked assertions.
+- Remove deprecated code instead of leaving it in place unless asked to preserve the old path.
+- For unfamiliar crates or libraries, inspect docs or source instead of guessing (`target/doc/`, `cargo doc -p <crate>`, `~/.cargo/registry/src`, or `btx`).
+
+# Git
+
+- New repos always use `master` as the default branch, never `main`.
+- For commits, follow `$HOME/.agents/commit-message-guide.md` and use Praveen Perera when an author is needed. Never add AI co-authors, generated-by notes, or `Claude-Session:` trailers.
+- Preserve unrelated user or agent changes: stage by hunk and never undo unrelated edits.
+
+# Delegation
+
+- Never use "delegate" as a noun; name the runner: **in-session subagent**, **T3 subagent** (`delegate_task`, finishes in <=1h with no long waits), **child thread** (`homebased t3 launch --child`, owns phases, experiments, or >1h work), or **worker** (`homebased` headless agent task). See `use-agents` and `homebased` for runner and event details.
+- Under `orchestrate`, use a child thread for every implementation pass, PR, investigation with a deliverable, or workstream that creates a branch or may start agents. T3 subagents take only quick read-only work, such as a lookup or an implementer's independent review. Never nest T3 subagents.
+- The root owns scope, design, integration, and acceptance. Read the code you change and its nearby context yourself; hand off broader sweeps.
+- Unless I specify otherwise, use GPT-6.3 Astra (`gpt-6.3-astra`) at `high` for implementation under `orchestrate`. Default other delegated work to Opus 5.5 (`medium`, `high` when edge cases matter, `xhigh` only when asked). Never use `max` for Anthropic models. Use Grok 4.5 at `high` only to read X posts. Ask before using Fable (any version), GPT-6 Luna, GPT-5.6 Sol, or Sol for implementation.
+- For orchestrated PRs and larger changes, use a fresh independent review. Astra work gets Opus 5.5 `high`. Opus or Neon work gets GPT-6.1 Sol `xhigh`. Keep security and money reviews with Sol and Terra. Follow `use-agents` for overrides and review rounds. Never steer reviewers with focus lists, hypotheses or earlier findings.
+- **Waits & long work:** Never wait in-turn on commands longer than a few minutes or on any CI/PR/release check—submit them through `homebased` (`cmd ship watch-pr <n>`, never T3 `watch_pull_request`, `gh run watch`, polling loops, or `Monitor`). Send >1h work to a child thread (`homebased t3 launch --child`, never `t3_thread_launch`) which sleeps with `homebased wait --long`; a thread waits only on its own tasks and jobs. Use `orchestrate` when coordinating 3+ agents, PRs, or jobs.
+- Do not bias second-opinion subagents with your current hypothesis or preferred answer; give only the goal, constraints, and where to look.
+- Use `invoke_subagent` with `TypeName: "research"` (no network) for broad read-only sweeps and ask for `path:line` citations. Use `TypeName: "self"` for bounded, non-overlapping edits with a self-contained prompt—not when the child would reload the same large context, scopes overlap, or a nested agent would edit/review the same work. Only the root may spawn unless authorized.
+- In T3 (`t3-code` MCP present), use `invoke_subagent` for short Gemini work, `delegate_task` for short work on another provider's model or a separate worktree (Codex and Antigravity T3 subagents get only 1-turn work), and `homebased t3 launch --child` for phases, experiments, or >1h work; under `orchestrate`, `invoke_subagent` and `delegate_task` take only quick read-only leaf work. Outside T3, use a `homebased` worker for unattended, long, or non-Gemini work. Never wait inline with Antigravity tools: never use `schedule`, `manage_task` (`status`/`list`), `run_command` with `IsDaemon: true`, `NotificationTimeoutSeconds`, or `WaitMsBeforeAsync < 5000`, or blocking `homebased wait` (without `--long`). Use T3 `schedule_task` (via MCP or `acp-mcp-call schedule_task`) for timed or recurring runs, `homebased service start` for daemons, and `homebased task run` (then end the turn, or add `homebased wait --long` for >1h work) for builds, CI, or commands.
+
+# Verification
+
+- After edits, run the repo's formatter and linter (Rust: `just fmt` and `just clippy`, else `cargo fmt` and `cargo clippy`). Reuse reliable results for unchanged code.
+- Prefer integration tests over lots of small unit tests. Every test must assert a concrete result for a concrete input (it must fail if the called functions return nothing). Skip tests for trivial/static config edits unless selection, parsing, fallback, or migration logic needs coverage.
+
+# Rust
+
+- New projects use edition 2024 and stable Rust; set no MSRV unless asked. Use the 2018+ module layout instead of `mod.rs`.
+- Prefer `eyre` (`color-eyre` for CLIs) over `anyhow`, and `turso` + `toasty` over raw SQLite.
+- Fix clippy lints directly instead of silencing them with `allow`/`warn` unless justified; use `cargo fix --allow-dirty` only when the working tree is clean of unrelated changes.
+- Use named imports, inline `{var}` capture in format/log macros, and `#[cfg(test)]` only on `mod tests` / `mod test_support`. `info` and `error` logs may start uppercase.
+
+# Docker image builds
+
+- Follow the `rb` skill to build or push container images unless the project uses another builder such as `sht`.
+
+# Tools
+
+- `homebased t3` can add projects and start threads across Fleet machines (see `fleet`).
+- MCP servers via `codemode-mcp`: `linear`, `gmail`, `zoho_infraops`, `calendar`, `reminders`, `xcode`, `secrets`, `onepassword`, `logins`, `superalert`, `superlogical`, `firecrawl`, `deepwiki`, `context7`, `cloudflare_docs`, `openai_docs`.
+
+# Glossary
+
+- CSD/csd - Compaction Safe Docs
+- CH/sh - ClickHouse (db on code)
+- pw/PW - private workbench (`~/code/private-workbench`)
+
+# Skills
+
+- When a rule names a skill missing from your skills list, read `~/.agents/skills/<name>/SKILL.md`.
+- Reuse skill instructions already in the active conversation context across turns; do not reread the same `SKILL.md` or references just because a new user turn started.

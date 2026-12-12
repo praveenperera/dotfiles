@@ -1,12 +1,11 @@
 //! A small shell tokenizer that finds the commands a Bash tool call runs
 //!
 //! It is not a shell parser. It splits on `;`, `&`, `|`, newlines, parentheses,
-//! and backticks, keeps quoted text in one word, drops redirections, comments,
-//! and heredoc bodies, and reads into `$(...)`, backticks, `eval`, `sh -c '...'`
-//! scripts, and heredocs or here-strings a shell reads its commands from, as in
-//! `bash -s <<'EOF'`. Callers can also read the command a `homebased task` or
-//! `ssh` call runs elsewhere. That is enough to tell a command that runs `gh run watch`
-//! from one that only mentions it, such as `grep`, `echo`, or `git commit -m`
+//! and backticks, keeps quoted words together, and tracks the input of each
+//! command. A heredoc or here-string can supply a commit message to
+//! `git commit -F -` or a script to a shell. The tokenizer reads commands in
+//! substitutions, `eval`, and shell scripts. Callers can also inspect the
+//! commands that `ssh` and `homebased task` run elsewhere
 
 use std::borrow::Cow;
 use std::path::Path;
@@ -24,13 +23,10 @@ const KEYWORDS: &[&str] = &[
 /// A shell command line, split into the commands it runs
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Script {
-    /// Each command's words, after `VAR=value` prefixes, keywords, and wrappers
-    /// such as `timeout 600` are stripped, including the commands inside
-    /// `$(...)`, backticks, `eval`, `sh -c` scripts, and the heredoc or
-    /// here-string a shell reads its commands from
-    pub commands: Vec<Vec<String>>,
-    /// The heredoc body each command reads on stdin, by index into `commands`
-    stdin: Vec<Option<String>>,
+    /// Each command, after `VAR=value` prefixes, keywords, and wrappers such as
+    /// `timeout 600` are stripped, including the commands inside `$(...)`,
+    /// backticks, `eval`, and shell scripts
+    pub commands: Vec<Invocation>,
     /// The source with heredoc bodies removed
     pub text: String,
 }
@@ -40,50 +36,45 @@ impl Script {
         parse_at(source, 0, None)
     }
 
-    fn push(&mut self, words: Vec<String>, stdin: Option<&str>) {
-        self.commands.push(words);
-        self.stdin.push(stdin.map(str::to_owned));
-    }
-
-    fn append(&mut self, other: Script) {
-        self.commands.extend(other.commands);
-        self.stdin.extend(other.stdin);
-    }
-
     /// Whether any command satisfies `matches`
     pub fn runs(&self, matches: impl Fn(&Command) -> bool) -> bool {
-        self.iter().any(|command| matches(&command))
+        self.invocations().any(|command| matches(&command))
     }
 
-    /// Every command the script runs
-    pub fn iter(&self) -> impl Iterator<Item = Command<'_>> {
-        self.commands.iter().enumerate().map(|(at, words)| {
-            let stdin = self.stdin.get(at).and_then(Option::as_deref);
-            Command(words, stdin)
-        })
+    /// Each command the script runs
+    pub fn invocations(&self) -> impl Iterator<Item = Command<'_>> {
+        self.commands.iter().map(Command)
     }
 }
 
-/// One command's words and the heredoc body on its stdin, with helpers for
-/// matching its program and arguments
-#[derive(Debug, Clone, Copy)]
-pub struct Command<'a>(&'a [String], Option<&'a str>);
+/// One command a script runs
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Invocation {
+    pub words: Vec<String>,
+    /// Input from a heredoc or here-string, with `<<-` tabs stripped and
+    /// shell expansions left as written
+    pub stdin: Option<String>,
+}
 
-impl Command<'_> {
+/// One command, with helpers for matching its program and arguments
+#[derive(Debug, Clone, Copy)]
+pub struct Command<'a>(&'a Invocation);
+
+impl<'a> Command<'a> {
     /// The program's file name, so `~/.local/bin/cmd` reads as `cmd`
-    pub fn program(&self) -> &str {
-        self.0.first().map_or("", |word| file_name(word))
+    pub fn program(&self) -> &'a str {
+        self.0.words.first().map_or("", |word| file_name(word))
     }
 
-    pub fn args(&self) -> impl Iterator<Item = &str> {
-        self.0.iter().skip(1).map(String::as_str)
+    pub fn args(&self) -> impl Iterator<Item = &'a str> + 'a {
+        self.0.words.iter().skip(1).map(String::as_str)
     }
 
     /// The words after the first `--`, read as the command a program such as
     /// `homebased task run -- sh -c '...'` runs without a shell
     pub fn trailing_command(&self) -> Option<Script> {
-        let at = self.0.iter().position(|word| word == "--")?;
-        let quoted = self.0[at + 1..]
+        let at = self.0.words.iter().position(|word| word == "--")?;
+        let quoted = self.0.words[at + 1..]
             .iter()
             .map(|word| format!("'{}'", word.replace('\'', r"'\''")))
             .collect::<Vec<_>>()
@@ -104,7 +95,7 @@ impl Command<'_> {
 
         // OpenSSH reads options again after the destination, as in
         // `ssh code -p 2222 uptime`, unless a `--` before it ended them
-        let (rest, terminated) = skip_ssh_options(&self.0[1..]);
+        let (rest, terminated) = skip_ssh_options(&self.0.words[1..]);
         let rest = rest.get(1..)?;
         let rest = match terminated {
             true => rest,
@@ -112,19 +103,21 @@ impl Command<'_> {
         };
 
         if rest.is_empty() {
-            return self.1.map(Script::parse);
+            return self.stdin().map(Script::parse);
         }
 
-        Some(parse_at(&rest.join(" "), 0, self.1))
+        Some(parse_at(&rest.join(" "), 0, self.stdin()))
     }
 
     /// Whether the arguments start with `prefix`
     pub fn starts_with(&self, prefix: &[&str]) -> bool {
-        self.0.len() > prefix.len()
-            && self.0[1..]
-                .iter()
-                .zip(prefix)
-                .all(|(arg, want)| arg == want)
+        let words = &self.0.words;
+        words.len() > prefix.len() && words[1..].iter().zip(prefix).all(|(arg, want)| arg == want)
+    }
+
+    /// The text supplied on stdin, if known
+    pub fn stdin(&self) -> Option<&'a str> {
+        self.0.stdin.as_deref()
     }
 }
 
@@ -142,21 +135,26 @@ fn parse_at(source: &str, depth: usize, inherited: Option<&str>) -> Script {
     let mut lexer = Lexer::new(source, depth);
     lexer.run();
 
-    let mut script = Script::default();
-    for (at, words) in lexer.segments.iter().enumerate() {
-        let stdin = lexer.heredoc_of(at).or(inherited);
-        resolve(words, stdin, depth, &mut script);
+    let mut commands = Vec::new();
+    for mut invocation in lexer.segments {
+        if invocation.stdin.is_none() {
+            invocation.stdin = inherited.map(str::to_owned);
+        }
+        resolve(invocation, depth, &mut commands);
     }
 
-    script.append(std::mem::take(&mut lexer.nested));
-    script.text = lexer.text;
-    script
+    commands.extend(lexer.nested);
+    Script {
+        commands,
+        text: lexer.text,
+    }
 }
 
 /// Strips what comes before the real program and reads into the scripts of
 /// `sh -c`, `eval`, and a shell reading its commands from a heredoc
-fn resolve(words: &[String], stdin: Option<&str>, depth: usize, out: &mut Script) {
-    let mut rest = words;
+fn resolve(invocation: Invocation, depth: usize, out: &mut Vec<Invocation>) {
+    let mut rest = invocation.words.as_slice();
+    let stdin = invocation.stdin.as_deref();
     let mut starts_shell = false;
     loop {
         match rest.first().map(String::as_str) {
@@ -190,7 +188,7 @@ fn resolve(words: &[String], stdin: Option<&str>, depth: usize, out: &mut Script
     // commands from stdin
     if rest.is_empty() {
         if let Some(body) = stdin.filter(|_| starts_shell && depth < MAX_DEPTH) {
-            out.append(parse_at(body, depth + 1, None));
+            out.extend(parse_at(body, depth + 1, None).commands);
         }
 
         return;
@@ -198,11 +196,14 @@ fn resolve(words: &[String], stdin: Option<&str>, depth: usize, out: &mut Script
 
     if let Some((script, inherited)) = inner_script(rest, stdin) {
         if depth < MAX_DEPTH {
-            out.append(parse_at(&script, depth + 1, inherited));
+            out.extend(parse_at(&script, depth + 1, inherited).commands);
         }
     }
 
-    out.push(rest.to_vec(), stdin);
+    out.push(Invocation {
+        words: rest.to_vec(),
+        stdin: invocation.stdin,
+    });
 }
 
 /// Whether a `sudo` option is `-s`, `-i`, or a short flag group with one,
@@ -413,9 +414,21 @@ struct Heredoc {
     delimiter: String,
     /// `<<-`, which strips leading tabs from body lines and the terminator
     strip_tabs: bool,
-    /// The index of the segment whose stdin it is, unless that segment had no
-    /// words
+    /// Only the last input redirection feeds a command
     segment: Option<usize>,
+}
+
+/// How the lexer must read the next word
+enum Redirect {
+    Target,
+    Heredoc { strip_tabs: bool },
+    HereString,
+}
+
+/// The last inline input for the current command
+enum Input {
+    Heredoc,
+    HereString(String),
 }
 
 struct Lexer {
@@ -425,21 +438,12 @@ struct Lexer {
     word: String,
     in_word: bool,
     words: Vec<String>,
-    segments: Vec<Vec<String>>,
+    segments: Vec<Invocation>,
     /// Commands found inside `$(...)` and backticks
-    nested: Script,
-    /// The next word is a redirection target, not an argument
-    skip_word: bool,
-    /// The next word is a heredoc delimiter
-    heredoc_word: bool,
+    nested: Vec<Invocation>,
+    redirect: Option<Redirect>,
     heredocs: Vec<Heredoc>,
-    heredoc_tabs: bool,
-    /// The next word is a here-string, as in `bash <<< 'make'`
-    herestring_word: bool,
-    /// The here-string on the current segment's stdin
-    herestring: Option<String>,
-    /// Heredoc and here-string bodies by the index of the segment that reads them
-    bodies: Vec<(usize, String)>,
+    input: Option<Input>,
     text: String,
 }
 
@@ -453,26 +457,12 @@ impl Lexer {
             in_word: false,
             words: Vec::new(),
             segments: Vec::new(),
-            nested: Script::default(),
-            skip_word: false,
-            heredoc_word: false,
+            nested: Vec::new(),
+            redirect: None,
             heredocs: Vec::new(),
-            heredoc_tabs: false,
-            herestring_word: false,
-            herestring: None,
-            bodies: Vec::new(),
+            input: None,
             text: String::with_capacity(source.len()),
         }
-    }
-
-    /// The heredoc body on a segment's stdin, the last one when it opened
-    /// several, as the shell does
-    fn heredoc_of(&self, segment: usize) -> Option<&str> {
-        self.bodies
-            .iter()
-            .rev()
-            .find(|(at, _)| *at == segment)
-            .map(|(_, body)| body.as_str())
     }
 
     fn peek(&self, offset: usize) -> Option<char> {
@@ -541,7 +531,7 @@ impl Lexer {
                     if self.peek(0) == Some('>') {
                         self.take(1);
                     }
-                    self.skip_word = true;
+                    self.redirect = Some(Redirect::Target);
                 }
                 ';' | '&' | '|' | '(' | ')' => {
                     self.end_segment();
@@ -567,46 +557,44 @@ impl Lexer {
         let word = std::mem::take(&mut self.word);
         self.in_word = false;
 
-        if self.heredoc_word {
-            self.heredoc_word = false;
-            self.heredocs.push(Heredoc {
-                delimiter: word,
-                strip_tabs: self.heredoc_tabs,
-                segment: Some(self.segments.len()),
-            });
-        } else if self.herestring_word {
-            self.herestring_word = false;
-            self.herestring = Some(word + "\n");
-        } else if self.skip_word {
-            self.skip_word = false;
-        } else {
-            self.words.push(word);
+        match self.redirect.take() {
+            Some(Redirect::Heredoc { strip_tabs }) => {
+                self.heredocs.push(Heredoc {
+                    delimiter: word,
+                    strip_tabs,
+                    segment: None,
+                });
+                self.input = Some(Input::Heredoc);
+            }
+            Some(Redirect::HereString) => self.input = Some(Input::HereString(word + "\n")),
+            Some(Redirect::Target) => {}
+            None => self.words.push(word),
         }
     }
 
     fn end_segment(&mut self) {
         self.end_word();
-        self.skip_word = false;
-        self.heredoc_word = false;
-        self.herestring_word = false;
-
-        let at = self.segments.len();
-        let herestring = self.herestring.take();
-        if !self.words.is_empty() {
-            self.segments.push(std::mem::take(&mut self.words));
-            if let Some(body) = herestring {
-                self.bodies.push((at, body));
-            }
-
+        self.redirect = None;
+        let input = self.input.take();
+        if self.words.is_empty() {
             return;
         }
 
-        // a heredoc on a command with no words feeds nothing
-        for heredoc in &mut self.heredocs {
-            if heredoc.segment == Some(at) {
-                heredoc.segment = None;
+        // consume all heredoc bodies but attach only the one still on stdin
+        let stdin = match input {
+            Some(Input::Heredoc) => {
+                if let Some(heredoc) = self.heredocs.last_mut() {
+                    heredoc.segment = Some(self.segments.len());
+                }
+                None
             }
-        }
+            Some(Input::HereString(body)) => Some(body),
+            None => None,
+        };
+        self.segments.push(Invocation {
+            words: std::mem::take(&mut self.words),
+            stdin,
+        });
     }
 
     fn redirection(&mut self, c: char) {
@@ -627,14 +615,14 @@ impl Lexer {
         if c == '<' && self.peek(1) == Some('<') {
             if self.peek(2) == Some('<') {
                 self.take(3);
-                self.herestring_word = true;
+                self.redirect = Some(Redirect::HereString);
             } else {
                 self.take(2);
-                self.heredoc_tabs = self.peek(0) == Some('-');
-                if self.heredoc_tabs {
+                let strip_tabs = self.peek(0) == Some('-');
+                if strip_tabs {
                     self.take(1);
                 }
-                self.heredoc_word = true;
+                self.redirect = Some(Redirect::Heredoc { strip_tabs });
             }
             return;
         }
@@ -644,7 +632,7 @@ impl Lexer {
         {
             self.take(1);
         }
-        self.skip_word = true;
+        self.redirect = Some(Redirect::Target);
     }
 
     fn double_quoted(&mut self) {
@@ -762,11 +750,12 @@ impl Lexer {
         }
 
         let inner = self.chars[start..end].iter().collect::<String>();
-        self.nested.append(parse_at(&inner, self.depth + 1, None));
+        self.nested
+            .extend(parse_at(&inner, self.depth + 1, None).commands);
     }
 
-    /// Skips the bodies of heredocs opened on the line that just ended,
-    /// keeping each one for the segment that reads it
+    /// Skips the bodies of heredocs opened on the line that just ended, keeping
+    /// each as the stdin of the command it feeds
     fn skip_heredoc_bodies(&mut self) {
         for heredoc in std::mem::take(&mut self.heredocs) {
             let mut body = String::new();
@@ -794,7 +783,7 @@ impl Lexer {
             }
 
             if let Some(segment) = heredoc.segment {
-                self.bodies.push((segment, body));
+                self.segments[segment].stdin = Some(body);
             }
         }
     }
@@ -808,7 +797,7 @@ mod tests {
         Script::parse(source)
             .commands
             .iter()
-            .map(|words| words.join(" "))
+            .map(|invocation| invocation.words.join(" "))
             .collect()
     }
 
@@ -900,12 +889,12 @@ mod tests {
     fn reads_trailing_commands() {
         let trailing = |source: &str| {
             let script = Script::parse(source);
-            let command = script.iter().next().unwrap();
+            let command = script.invocations().next().unwrap();
             command.trailing_command().map(|script| {
                 script
                     .commands
                     .iter()
-                    .map(|words| words.join(" "))
+                    .map(|invocation| invocation.words.join(" "))
                     .collect::<Vec<_>>()
             })
         };
@@ -933,12 +922,12 @@ mod tests {
     fn reads_ssh_remote_commands() {
         let remote = |source: &str| {
             let script = Script::parse(source);
-            let command = script.iter().next().unwrap();
+            let command = script.invocations().next().unwrap();
             command.remote_command().map(|script| {
                 script
                     .commands
                     .iter()
-                    .map(|words| words.join(" "))
+                    .map(|invocation| invocation.words.join(" "))
                     .collect::<Vec<_>>()
             })
         };
@@ -980,6 +969,51 @@ mod tests {
 
         let script = Script::parse("cat <<EOF\n# note: x\nEOF\nls");
         assert_eq!(script.text, "cat <<EOF\nls");
+    }
+
+    /// A command's words and the heredoc body on its stdin
+    type Invocation<'a> = (&'a str, Option<&'a str>);
+
+    #[test]
+    fn keeps_heredoc_bodies_as_stdin() {
+        let cases: &[(&str, &[Invocation])] = &[
+            (
+                "git commit -F - <<'EOF' && git push\nSubject\n\nBody\nEOF\nls",
+                &[
+                    ("git commit -F -", Some("Subject\n\nBody\n")),
+                    ("git push", None),
+                    ("ls", None),
+                ],
+            ),
+            (
+                "a <<A; b <<B\n1\nA\n2\nB",
+                &[("a", Some("1\n")), ("b", Some("2\n"))],
+            ),
+            ("cat <<-EOF\n\tx\n\t\ty\n\tEOF", &[("cat", Some("x\ny\n"))]),
+            ("timeout 5 cat <<EOF\nx\nEOF", &[("cat", Some("x\n"))]),
+            // the last heredoc is the one on stdin
+            ("cat <<A <<B\n1\nA\n2\nB", &[("cat", Some("2\n"))]),
+            ("cat <<EOF\nx", &[("cat", Some("x\n"))]),
+            ("cat <<EOF\nEOF", &[("cat", Some(""))]),
+        ];
+
+        for (source, want) in cases {
+            let got = Script::parse(source)
+                .invocations()
+                .map(|command| {
+                    let words = std::iter::once(command.program())
+                        .chain(command.args())
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    (words, command.stdin().map(str::to_owned))
+                })
+                .collect::<Vec<_>>();
+            let want = want
+                .iter()
+                .map(|(words, body)| (words.to_string(), body.map(str::to_owned)))
+                .collect::<Vec<_>>();
+            assert_eq!(got, want, "{source:?}");
+        }
     }
 
     #[test]

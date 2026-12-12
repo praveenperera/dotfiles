@@ -1,0 +1,6 @@
+interface:
+  display_name: "Go Faster"
+  short_description: "Prune accumulated agent rules from instructions and state files"
+  default_prompt: "Use $go-faster to prune accumulated agent-written rules."
+policy:
+  allow_implicit_invocation: false

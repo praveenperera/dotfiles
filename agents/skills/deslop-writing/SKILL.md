@@ -11,14 +11,25 @@ Produce specific, direct prose without replacing the writer's voice with another
 
 Read [references/aiisms.md](references/aiisms.md) before drafting, rewriting, or auditing prose. Apply its tiered rules and final checks. Treat the catalog as editorial guidance, never as proof of authorship.
 
-For drafts and rewrites, also read [references/add-soul.md](references/add-soul.md) and apply it by default. Skip its voice changes only when the user explicitly asks for a faithful cleanup, the same level of formality, a neutral or impersonal style, or no added soul, personality, warmth, opinion, or informality. A supplied voice sample controls how to add soul; the guide does not permit invented beliefs, identity, emotions, or experience.
+Also read the guide for the type of writing. It sets how much detail to keep, the expected structure, and whether add-soul applies:
+
+- blog posts, READMEs, announcements, and other introductory writing: [references/blog-and-readme.md](references/blog-and-readme.md)
+- docs under `docs/`, reference pages, guides, runbooks, and reproduce notes: [references/docs.md](references/docs.md)
+- outbound messages such as live chat, Q&A, email, DMs, forum posts, and support tickets: [references/messages-and-chat.md](references/messages-and-chat.md)
+- agent output such as replies to the user, reports, PR descriptions, and issue comments: [references/agent-output.md](references/agent-output.md)
+
+For other writing, such as fiction or academic papers, use the catalog and the brief alone.
+
+When writing as Praveen Perera (his blog posts, project READMEs, or Avencera copy), also read [references/voice-praveen.md](references/voice-praveen.md) and treat it as the supplied voice sample.
+
+For drafts and rewrites, also read [references/add-soul.md](references/add-soul.md) and apply it by default unless the type guide says to skip it. Skip its voice changes only when the user explicitly asks for a faithful cleanup, the same level of formality, a neutral or impersonal style, or no added soul, personality, warmth, opinion, or informality. A supplied voice sample controls how to add soul; the guide does not permit invented beliefs, identity, emotions, or experience.
 
 ## Choose the mode
 
 Infer the mode from the request. Ask only when the requested output would materially differ.
 
 - **Draft**: create prose from facts, notes, or an outline
-- **Rewrite**: revise supplied prose while preserving its claims and recognizable voice
+- **Rewrite**: revise supplied prose while preserving its claims and recognizable voice. A **copyedit** keeps every detail; a **cut** drops secondary detail on purpose to fit the audience or channel. Treat requests to shorten, tighten, or retarget, as well as rewrites for conversational or length-constrained channels (blogs, READMEs, live chat, Q&A, short emails), as a cut, and follow the type guide's default otherwise.
 - **Audit**: identify formulaic patterns without rewriting the whole piece
 
 ## Establish the brief
@@ -29,7 +40,9 @@ When source material is incomplete, do not fill gaps with generic claims. Ask fo
 
 ## Preserve invariants
 
-Before rewriting, record the details that must survive:
+Separate accuracy from retention.
+
+Accuracy is absolute. Never alter, distort, or fabricate anything you keep:
 
 - names, numbers, dates, chronology, quotations, technical terms, and instructions
 - claims, causal relationships, uncertainty, modality, and negation
@@ -37,17 +50,21 @@ Before rewriting, record the details that must survive:
 - stance, humor, dialect, contractions, cultural markers, and intentional repetition
 - required headings, calls to action, citations, and channel constraints
 
+Retention depends on the mode. A copyedit keeps every detail. A cut keeps the core claim, ask, or evidence the reader needs to act, drops secondary detail (side caveats, section citations, intermediate counts, micro-benchmarks, and verification receipts), points to a linked doc or table when one exists, and collapses narrower questions into one higher-level ask. Dropping a detail is allowed, and so is a clearly marked approximation in introductory prose (`around 26 seconds`, `~40 s`) when the exact figure stays in a table, diagram, or linked doc. Silently changing an exact figure, or rounding, merging, or paraphrasing it into something the source does not say, is not.
+
 Do not normalize regional English toward American English. Do not add slang, typos, fragments, anecdotes, emotion, or personal experience merely to simulate humanity. A deliberate fragment can stay or be added when the add-soul guide supports it and the speaker and channel permit it. Do not replace empty rhetoric with a new fact, instruction, motive, or consequence; delete it when the source provides no concrete meaning to preserve. Never promise human authorship or detector evasion.
 
 ## Edit from meaning
 
-1. Identify the load-bearing claims and concrete evidence.
-2. Draft or reconstruct the passage from those claims instead of swapping synonyms sentence by sentence.
-3. Remove core formulas from the catalog unless quoting or discussing them.
-4. Change contextual signals only when they are repeated, imprecise, ornamental, or wrong for the voice and format.
-5. Prefer exact nouns, simple verbs, named sources, and concrete consequences.
-6. Let syntax, sentence length, and formatting follow the thought. Do not manufacture randomness.
-7. Compare the result with the invariants and run the catalog's final checks.
+1. Identify the main claims and concrete evidence.
+2. Fix the structure before the sentences: merge thin sections, ask one level up when questions overlap, cut redundant tables and recaps, and match the target length and detail level. Paragraph-by-paragraph rewrites inside an AI outline still read like an AI outline.
+3. When cutting technical writing, cut redundant tables, secondary numbers, and prose summaries first. Keep code snippets, data layouts, and diagrams that show the actual artifact; never replace them with a paragraph describing them.
+4. Draft or reconstruct the passage from those claims instead of swapping synonyms sentence by sentence.
+5. Remove core formulas from the catalog unless quoting or discussing them.
+6. Change contextual signals only when they are repeated, imprecise, ornamental, or wrong for the voice and format.
+7. Prefer exact nouns, simple verbs, named sources, and concrete consequences.
+8. Let syntax, sentence length, and formatting follow the thought. Do not manufacture randomness.
+9. Compare the result with the invariants and run the catalog's final checks.
 
 ## Return the requested artifact
 

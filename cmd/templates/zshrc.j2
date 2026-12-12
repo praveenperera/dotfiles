@@ -304,6 +304,10 @@ export PKG_CONFIG_PATH="/usr/lib/x86_64-linux-gnu/pkgconfig${PKG_CONFIG_PATH:+:$
 if [[ -z "$TMUX" ]]; then
   export TERM=xterm-256color
 fi
+
+# /tmp is tmpfs on these machines, so keep Claude Code's temp files on disk
+export CLAUDE_CODE_TMPDIR="$HOME/.cache/claude-tmp"
+[[ -d $CLAUDE_CODE_TMPDIR ]] || mkdir -p -m 0700 "$CLAUDE_CODE_TMPDIR"
 {% endif %}
 
 
@@ -389,12 +393,14 @@ export PATH="/opt/homebrew/opt/llvm/bin:$PATH"
 export PATH="/opt/homebrew/bin:$PATH"
 {% endif %}
 
-# enable sccache for rust projects
+# enable kache for rust projects
 {% if os == Os::MacOS %}
-export RUSTC_WRAPPER=$(which sccache)
-export SCCACHE_CACHE_SIZE="50G"
+if command -v kache >/dev/null 2>&1; then
+  export RUSTC_WRAPPER=$(command -v kache)
+fi
+export KACHE_MAX_SIZE="50GiB"
 # keep the compiler cache off the internal ssd when the cache disk is mounted
-[[ -n $DEV_CACHE_ROOT ]] && export SCCACHE_DIR="$DEV_CACHE_ROOT/sccache/shared"
+[[ -n $DEV_CACHE_ROOT ]] && export KACHE_CACHE_DIR="$DEV_CACHE_ROOT/kache"
 export HOMEBREW_NO_AUTO_UPDATE=1
 {% endif %}
 

@@ -1,6 +1,6 @@
 ---
 name: recall
-description: Reconstruct recent work on a named topic from local Codex conversation history, repository state, and linked work records. Use for catch-up, recent-work summaries, resuming a topic across chats, or finding where the user left off. Do not use when a supplied handoff already contains current verified state.
+description: Reconstruct recent work on a named topic from local agent history (Claude, Codex, T3/Antigravity), repo state, and linked records. Use for catch-up or resuming across chats.
 disable-model-invocation: true
 ---
 
@@ -12,15 +12,13 @@ Build a current-state brief from history. A transcript records what happened. Li
 
 Default to the active workspace and the last seven days. Use the topic, workspace, and time range that the user gives. Never search another workspace without a clear request.
 
-Route one known session to the product's resume mechanism when available. Use [handoff](../handoff/SKILL.md) when the task is to prepare future resumption. Use this skill when context must be rebuilt across records.
+## Search local agent history
 
-## Search local Codex history
+Check the relevant sources for this workspace:
 
-Use these sources in order:
-
-1. `~/.codex/history.jsonl` for a cheap prompt index
-2. matching files under `~/.codex/sessions/` for the full record
-3. `~/.codex/archived_sessions/` only when the active history does not cover the requested period
+1. `~/.claude/projects/` for Claude Code transcripts
+2. `~/.codex/history.jsonl` (index), `~/.codex/sessions/`, and `~/.codex/archived_sessions/` for Codex
+3. T3 threads (`homebased thread read` / `t3_thread_search`) and Antigravity transcripts when applicable
 
 Read session metadata before using a match. Confirm that its `cwd` or workspace roots match the requested workspace. Search terms first, then read only the relevant message regions. Exclude the current session, generated test sessions, and unrelated subagent runs when possible.
 

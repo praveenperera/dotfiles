@@ -4,8 +4,8 @@ use std::process::{Command, Output};
 
 use tempfile::{tempdir, TempDir};
 
-const FRAGMENTS: &[&str] = &["common.md", "claude.md", "codex.md"];
-const GENERATED: &[&str] = &["claude/CLAUDE.md", "agents/AGENTS.md"];
+const FRAGMENTS: &[&str] = &["common.md", "claude.md", "codex.md", "gemini.md"];
+const GENERATED: &[&str] = &["claude/CLAUDE.md", "agents/AGENTS.md", "agents/GEMINI.md"];
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("..")
@@ -13,7 +13,7 @@ fn repo_root() -> PathBuf {
 
 fn instructions(root: &Path, action: &str) -> Output {
     Command::new(env!("CARGO_BIN_EXE_cmd"))
-        .args(["instructions", action, "--root"])
+        .args(["rules", action, "--root"])
         .arg(root)
         .output()
         .unwrap()
@@ -62,11 +62,9 @@ fn checked_in_files_match_a_render_of_the_fragments() {
     assert!(render.status.success(), "{}", stderr(&render));
 
     for generated in GENERATED {
-        assert_eq!(
-            read(dir.path(), generated),
-            read(&repo, generated),
-            "{generated}"
-        );
+        let rendered = read(dir.path(), generated);
+        assert!(rendered.starts_with("# Standards\n"), "{generated}");
+        assert_eq!(rendered, read(&repo, generated), "{generated}");
     }
 }
 
@@ -78,10 +76,10 @@ fn fragment_edit_fails_check_until_rerendered() {
     let common = root.join("agents/instructions/common.md");
     let text = fs::read_to_string(&common).unwrap();
     let edited = text.replace(
-        "# Testing\n\n",
-        "# Testing\n\n- Shared rule from the test.\n",
+        "# Verification\n\n",
+        "# Verification\n\n- Shared rule from the test.\n",
     );
-    assert_ne!(edited, text, "common.md lost its Testing section");
+    assert_ne!(edited, text, "common.md lost its Verification section");
     fs::write(&common, edited).unwrap();
 
     let codex = root.join("agents/instructions/codex.md");
@@ -94,7 +92,8 @@ fn fragment_edit_fails_check_until_rerendered() {
     let message = stderr(&check);
     assert!(message.contains("claude/CLAUDE.md"), "{message}");
     assert!(message.contains("agents/AGENTS.md"), "{message}");
-    assert!(message.contains("cmd instructions render"), "{message}");
+    assert!(message.contains("agents/GEMINI.md"), "{message}");
+    assert!(message.contains("cmd rules render"), "{message}");
 
     let render = instructions(root, "render");
     assert!(render.status.success(), "{}", stderr(&render));
@@ -104,10 +103,13 @@ fn fragment_edit_fails_check_until_rerendered() {
 
     let claude = read(root, "claude/CLAUDE.md");
     let agents = read(root, "agents/AGENTS.md");
-    assert!(claude.contains("# Testing\n\n- Shared rule from the test.\n"));
-    assert!(agents.contains("# Testing\n\n- Shared rule from the test.\n"));
+    let gemini = read(root, "agents/GEMINI.md");
+    assert!(claude.contains("# Verification\n\n- Shared rule from the test.\n"));
+    assert!(agents.contains("# Verification\n\n- Shared rule from the test.\n"));
+    assert!(gemini.contains("# Verification\n\n- Shared rule from the test.\n"));
     assert!(agents.contains("# Codex Only\n\n- Codex rule from the test.\n"));
     assert!(!claude.contains("Codex rule from the test"));
+    assert!(!gemini.contains("Codex rule from the test"));
 }
 
 #[test]
@@ -135,7 +137,7 @@ fn checkout_with_a_missing_fragment_fails_instead_of_using_another_checkout() {
 
     // no --root, so the root comes from the current directory
     let check = Command::new(env!("CARGO_BIN_EXE_cmd"))
-        .args(["instructions", "check"])
+        .args(["ru", "check"])
         .current_dir(root.join("claude"))
         .output()
         .unwrap();

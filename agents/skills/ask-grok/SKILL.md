@@ -7,7 +7,7 @@ description: Use Grok through the installed Grok CLI only to search and read X.c
 
 Grok only searches and reads X. Never ask it to analyze, compare, review, read a repository, or apply what it finds; that wastes tokens. Ask it to fetch the posts and return their content or a short summary with post URLs, then do any analysis yourself.
 
-If you are running in Codex, use the `$hbd` skill.
+Submit through `homebased` when running unattended or from a sandboxed session without direct network access.
 
 Otherwise, run the command from a new empty temporary directory so Grok cannot read the repository. Grok headless mode does not read piped stdin as the prompt. Pass the prompt with `-p` and a quoted here-document inside command substitution:
 

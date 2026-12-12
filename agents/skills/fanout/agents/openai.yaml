@@ -1,0 +1,6 @@
+interface:
+  display_name: "Fanout"
+  short_description: "Hand off independent work into new T3 threads"
+  default_prompt: "Use $fanout to split this work into new T3 threads."
+policy:
+  allow_implicit_invocation: false

@@ -42,10 +42,30 @@ deploy = [
 notes = "Deploy publishes the web Worker to preview.avencera.com only; production (`wrangler deploy --env production`, avencera.com) is a separate, explicit request. Verify the changed pages on https://preview.avencera.com. Skip deploy when the work touches nothing under web/"
 
 
+[repos."praveenperera/bizpodsearch"]
+steps = ["sol", "commit", "push", "deploy", "clean"]
+deploy = [
+  "pnpm --filter @bizpodsearch/api exec wrangler deploy --env production",
+  "just deploy-web",
+  "pnpm --filter @bizpodsearch/admin build && pnpm --filter @bizpodsearch/admin run deploy",
+]
+notes = "Deploy runs the Cloudflare Workers: API (apps/api), web (apps/web, bizpodsearch.com) and admin (apps/admin). Run only the commands for Workers whose app, or a package under packages/ it uses, the work touched, API first since web and admin reach it over a service binding; skip deploy when the work touches nothing under apps/ or packages/. A new D1 migration or secret needs the steps in apps/api/README.md before the API deploy. Verify the changed routes or pages on https://bizpodsearch.com; public responses cache for 60 seconds, so add a cache-busting query when checking right after a deploy"
+
 [repos."praveenperera/homelab"]
 steps = ["commit", "push", "deploy", "clean"]
 deploy = ["just deploy <item>"]
 notes = "Run `just deploy <item>` once per stack or item the change touched; see the deploy recipe comment for item names. Never run it without an item, since that opens an fzf picker"
+
+[repos."praveenperera/books-sync"]
+steps = ["sol", "commit", "push", "deploy", "clean"]
+deploy = [
+  "docker buildx build -t 192.168.1.14:5000/book-sync:v<next> --load .",
+  "docker save 192.168.1.14:5000/book-sync:v<next> | gzip -1 | ssh root@media 'gunzip | docker load && docker push 192.168.1.14:5000/book-sync:v<next>'",
+  "sed -i 's#192.168.1.14:5000/book-sync:v[0-9]*#192.168.1.14:5000/book-sync:v<next>#' ~/code/homelab/stacks/media/docker-compose.yml",
+  "git -C ~/code/homelab commit -m 'Deploy book-sync v<next> with <summary>' stacks/media/docker-compose.yml",
+  "scp ~/code/homelab/stacks/media/docker-compose.yml root@media:/opt/stack/docker-compose.yml && ssh root@media 'cd /opt/stack && docker compose up -d book-sync'",
+]
+notes = "Commit straight to master. <next> is one past the `book-sync:vN` tag in ~/code/homelab/stacks/media/docker-compose.yml. Before the scp, check `ssh root@media cat /opt/stack/docker-compose.yml` matches the homelab copy apart from this change. Migrations apply on startup. If nginx.conf in the homelab media stack changed too, scp it to /opt/stack/nginx.conf and run `docker exec nginx nginx -s reload` (check the container name). Verify `docker inspect book-sync` shows the new image and healthy, then load https://media.camel-scylla.ts.net/books/ and the changed pages"
 
 [repos."praveenperera/lookout-hub"]
 steps = ["commit", "push", "deploy", "clean"]
@@ -148,6 +168,16 @@ notes = "`just bump` only edits the version files and `just release github` only
 
 # -- PR gated
 
+[repos."avencera/cloudlease"]
+steps = ["sol", "commit", "push", "pr", "merge", "deploy", "clean"]
+deploy = [
+  "ssh main 'cd ~/code/cloudlease && git switch master && git pull --ff-only'",
+  "ssh main 'cd ~/code/cloudlease && pnpm install --frozen-lockfile && PATH=$HOME/.local/worker-build-0.8.5/bin:$PATH pnpm run build:machines && cargo install --locked --path crates/cloudlease-cli'",
+  "ssh main 'cd ~/p4d-deploy && cp -a build build.pre-<item> && cp wrangler.jsonc wrangler.jsonc.pre-<item> && rm -rf build && cp -a ~/code/cloudlease/apps/machines/build build && cp ~/code/cloudlease/apps/machines/wrangler.jsonc wrangler.jsonc'",
+  "ssh main 'cloudlease deploy check ~/p4d-deploy && cloudlease deploy deploy ~/p4d-deploy --message \"<summary>\"'",
+]
+notes = "Skip deploy when the work touches nothing under apps/machines/, crates/, infra/aws-*, or infra/gcp-machines. Deploy is the machines Worker, from ~/p4d-deploy on the Mac mini (`ssh main`), which holds the Cloudflare login; <item> is a short kebab-case name for the change. Before deploying, diff ~/p4d-deploy/wrangler.jsonc against origin/master's apps/machines/wrangler.jsonc as it was before this change and stop on any other difference, since the deploy sets every var in the file. When the change touches infra/aws-machines or infra/aws-operator, run `terraform plan` there on the Mac mini (its state and terraform.tfvars live only there), carry the change into terraform.tfvars, show the plan, and apply before the Worker deploy. When the change touches infra/gcp-machines, run `./tf.sh plan` and `./tf.sh apply` on `forge` (its state and terraform.tfvars live there, where `gcloud` is authed only to `ppraveen25@gmail.com` / `gen-lang-client-0828469940`; NEVER run `infra/gcp-machines` on `main`, where `gcloud` is authed to Sequence/InfraOps). The queue Worker (apps/queue) and Modal app deploy separately; see their READMEs. The Mac mini's global worker-build is 0.9.0, which refuses this repo's pinned worker crate, so the build uses the worker-build CI pins (.github/workflows/ci.yml, 0.8.5 on 2026-12-07) from ~/.local/worker-build-0.8.5 (`cargo install worker-build --version <v> --locked --root ~/.local/worker-build-<v>` when CI moves). CI runs `just check`; wait for it with `cmd ship watch-pr <n>` (no Greptile here)"
+
 [repos."avencera/codemode-mcp"]
 steps = ["commit", "push", "pr", "greptile", "merge", "deploy", "clean"]
 greptile = true
@@ -202,9 +232,19 @@ greptile = true
 publish = [
   "git tag v<version>",
   "git push origin v<version>",
-  "homebased --json task run --name \"Package run for v<version>\" --timeout 6h -- sh -c 'gh run watch \"$(gh run list --workflow package.yml --branch v<version> --event push --json databaseId --jq .[0].databaseId)\" --exit-status --interval 60'",
+  "homebased --json task run --name \"Package run for v<version>\" --timeout 6h -- cmd ship watch-run package.yml v<version>",
 ]
-notes = "A release follows the steps in .github/workflows/package.yml: before the merge, add a 'Release <version>' commit to the PR that sets the version in Cargo.toml, python/Cargo.toml and Cargo.lock, dates the CHANGELOG entry and adds its compare link, and updates the version python/API.md shows. Merge with `gh pr merge <n> --rebase --match-head-commit <sha>` rather than --squash, keeping each commit as earlier PRs did, then tag the merged master tip. The tag and the master push start Package runs on the same commit, and `cmd ship watch-run` resolves a tag to its commit and can pick the master run, so the watch selects the run by the tag's name; give the tag's run a few seconds to appear after the push. The pypi environment waits for Praveen's approval before PyPI, crates.io and the GitHub release; once the run passes, confirm the version on PyPI and crates.io"
+notes = "A release follows the steps in .github/workflows/package.yml: before the merge, add a 'Release <version>' commit to the PR that sets the version in Cargo.toml, python/Cargo.toml and Cargo.lock, dates the CHANGELOG entry and adds its compare link, and updates the version python/API.md shows. Merge with `gh pr merge <n> --rebase --match-head-commit <sha>` rather than --squash, keeping each commit as earlier PRs did, then tag the merged master tip. The tag and the master push start Package runs on the same commit; `cmd ship watch-run` given a tag waits for the run the tag started, not the master push's. The pypi environment waits for Praveen's approval before PyPI, crates.io and the GitHub release; once the run passes, confirm the version on PyPI and crates.io"
+
+[repos."praveenperera/fibrs"]
+steps = ["sol", "commit", "push", "pr", "merge", "clean"]
+# opt-in with `release`: tags the merge commit of a separate release PR
+deploy = [
+  "git tag -a v<version> -m 'fibrs <version>'",
+  "git push origin v<version>",
+  "homebased --json task run --name \"Package run for v<version>\" --timeout 6h -- cmd ship watch-run package.yml v<version>",
+]
+notes = "Greptile does not review fibrs. A release follows the header of .github/workflows/package.yml and PR #47: after the feature PR merges, open a separate 'Release <version>' PR from master that sets the version in Cargo.toml and Cargo.lock (pyproject.toml reads it), turns the CHANGELOG's Unreleased heading into '## [<version>] - <date>' with a one-paragraph summary, and adds its link at the bottom; squash-merge it once CI passes, then run deploy from the main checkout so the tag lands on that merge commit. The tag and the master push start Package runs on the same commit; `cmd ship watch-run` given a tag waits for the run the tag started, not the master push's. The tag's run waits for a reviewer of the pypi and crates-io environments: approve them through `gh api repos/praveenperera/fibrs/actions/runs/<run>/pending_deployments` only when Praveen asked for the release. Once the run passes, check `pip install fibrs==<version>`, `cargo binstall fibrs`, and the GitHub release's assets"
 
 [repos."bitcoinppl/cove"]
 steps = ["sol", "commit", "push", "pr", "greptile", "clean"]

@@ -1,7 +1,7 @@
 interface:
   display_name: "Orchestrate"
-  short_description: "Coordinate many delegates, PRs, or jobs with a small root context"
-  default_prompt: "Use $orchestrate to coordinate this work through delegates and keep a state file."
+  short_description: "Coordinate subagents, child threads, PRs, or jobs with a small root context"
+  default_prompt: "Use $orchestrate to coordinate this work across subagents and child threads with a state file."
 
 policy:
   allow_implicit_invocation: true

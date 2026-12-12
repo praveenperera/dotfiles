@@ -200,6 +200,19 @@ pub enum MainCmd {
         subcommand: crate::cmd::file::FileCmd,
     },
 
+    /// Antigravity (agy) operations, such as importing its conversations into the chat history
+    #[command(arg_required_else_help = true)]
+    Agy {
+        #[command(subcommand)]
+        subcommand: crate::cmd::agy::AgyCmd,
+    },
+
+    /// Import Cursor agent runs into the chat history
+    Cursor {
+        #[command(subcommand)]
+        subcommand: crate::cmd::cursor::CursorCmd,
+    },
+
     /// ai5090 fleet operations
     #[command(visible_alias = "fl", arg_required_else_help = true)]
     Fleet {
@@ -227,8 +240,8 @@ pub enum MainCmd {
     },
 
     /// Render or check CLAUDE.md and AGENTS.md from agents/instructions
-    #[command(arg_required_else_help = true)]
-    Instructions {
+    #[command(visible_alias = "ru", arg_required_else_help = true)]
+    Rules {
         #[command(subcommand)]
         subcommand: crate::cmd::instructions::InstructionsCmd,
     },
@@ -662,6 +675,27 @@ mod tests {
 
         assert_eq!(args.profile.as_deref(), Some("billing"));
         assert_eq!(args.services, ["Amazon Simple Storage Service"]);
+    }
+
+    #[test]
+    fn parses_personal_gcp_billing() {
+        for (alias, format, output) in [
+            ("b", "json", BillingOutput::Json),
+            ("billing", "human", BillingOutput::Human),
+        ] {
+            let cmd = Cmd::from_args(
+                &[alias, "gcp", "--output", format, "--no-live"].map(OsString::from),
+            )
+            .unwrap();
+            let MainCmd::Billing(args) = cmd.subcommand else {
+                panic!("expected combined billing command");
+            };
+            let Some(BillingCmd::Gcp(args)) = args.subcommand else {
+                panic!("expected GCP billing command");
+            };
+            assert_eq!(args.output, output);
+            assert!(args.no_live);
+        }
     }
 
     #[test]

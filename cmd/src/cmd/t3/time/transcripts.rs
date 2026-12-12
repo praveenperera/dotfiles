@@ -1,21 +1,26 @@
 //! Prompts from the Claude Code transcripts and Codex rollouts on this
 //! machine, which cover terminal sessions that bypass both T3 and the proxy
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeZone as _, Utc};
 use eyre::Result;
+use rusqlite::{Connection, OpenFlags};
 use serde_json::Value;
 
 use super::model::{
-    prompts_with_replies, typed_content, Agent, Conversation, Driver, KnownSession, Prompt,
-    SessionId, Source, SourceData, Step, Window,
+    prompts_with_replies, typed_block, typed_content, Agent, Conversation, Driver, KnownSession,
+    Prompt, SessionId, Source, SourceData, Step, Window,
 };
+use crate::cmd::agy::conversation::Conversation as AgyConversation;
+use crate::cmd::agy::proto::{Seconds, StepType};
 use crate::cmd::t3::transcript::{
     claude_home, codex_home, read_lines, sorted_dirs, str_field, CODEX_TUI_ORIGINATORS,
 };
+use crate::fsutil;
 
 /// Read Claude Code transcripts changed since the window opened, or `None`
 /// when this machine has no Claude Code history
@@ -61,6 +66,158 @@ pub fn collect_codex(window: &Window) -> Result<Option<SourceData>> {
     Ok(Some(gather(parallel_map(&files, |path| {
         read_codex(path, window)
     }))))
+}
+
+/// Read standalone Antigravity CLI (`agy`) conversations changed since the
+/// window opened, or `None` when this machine has no standalone `agy` history
+pub fn collect_antigravity(window: &Window) -> Result<Option<SourceData>> {
+    let cli_dir = fsutil::home_dir()?.join(".gemini/antigravity-cli");
+    collect_antigravity_from(&cli_dir, window)
+}
+
+fn collect_antigravity_from(cli_dir: &Path, window: &Window) -> Result<Option<SourceData>> {
+    let conversations = cli_dir.join("conversations");
+    if !conversations.is_dir() {
+        return Ok(None);
+    }
+
+    let files = changed_since(&conversations, window, |name| name.ends_with(".db"));
+    let workspaces = antigravity_workspaces(&cli_dir.join("conversation_summaries.db"));
+
+    Ok(Some(gather(parallel_map(&files, |path| {
+        read_antigravity(path, window, &workspaces)
+    }))))
+}
+
+fn antigravity_workspaces(path: &Path) -> HashMap<String, String> {
+    if !path.is_file() {
+        return HashMap::new();
+    }
+
+    let Ok(conn) = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY) else {
+        return HashMap::new();
+    };
+    let _ = conn.busy_timeout(Duration::from_secs(5));
+
+    let Ok(mut stmt) = conn.prepare(
+        "SELECT conversation_id, workspace_uris FROM conversation_summaries WHERE workspace_uris != ''",
+    ) else {
+        return HashMap::new();
+    };
+
+    let Ok(rows) = stmt.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    }) else {
+        return HashMap::new();
+    };
+
+    let mut workspaces = HashMap::new();
+    for row in rows.flatten() {
+        let (id, uris) = row;
+        if let Some(dir) = first_workspace_path(&uris) {
+            workspaces.insert(id, dir);
+        }
+    }
+
+    workspaces
+}
+
+fn first_workspace_path(uris_json: &str) -> Option<String> {
+    let uris: Vec<String> = serde_json::from_str(uris_json).ok()?;
+    uris.into_iter().find_map(|uri| {
+        let path = uri.strip_prefix("file://").unwrap_or(&uri);
+        (!path.is_empty()).then(|| percent_decode(path))
+    })
+}
+
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3]) {
+                if let Ok(byte) = u8::from_str_radix(hex, 16) {
+                    out.push(byte);
+                    i += 3;
+                    continue;
+                }
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+
+    String::from_utf8(out).unwrap_or_else(|_| text.to_owned())
+}
+
+fn agy_timestamp(seconds: Seconds) -> Option<DateTime<Utc>> {
+    Utc.timestamp_millis_opt(seconds.millis()).single()
+}
+
+fn read_antigravity(
+    path: &Path,
+    window: &Window,
+    workspaces: &HashMap<String, String>,
+) -> Option<Transcript> {
+    let conversation = AgyConversation::load(path).ok()?;
+    if conversation.id.is_empty() || conversation.parent_id.is_some() {
+        return None;
+    }
+
+    let mut steps = Vec::new();
+    for step in conversation.steps.values() {
+        let metadata = step.metadata.as_ref();
+        match StepType::from_i32(step.r#type) {
+            Some(StepType::UserInput) => {
+                let input = step.user_input.as_ref()?;
+                let text = if input.user_response.is_empty() {
+                    &input.query
+                } else {
+                    &input.user_response
+                };
+                if !typed_block(text) {
+                    continue;
+                }
+
+                if let Some(at) = metadata
+                    .and_then(|m| m.created_at.or(m.completed_at))
+                    .and_then(agy_timestamp)
+                {
+                    steps.push(Step { at, prompt: true });
+                }
+            }
+            Some(StepType::PlannerResponse) => {
+                if let Some(at) = metadata
+                    .and_then(|m| m.completed_at.or(m.created_at))
+                    .and_then(agy_timestamp)
+                {
+                    steps.push(Step { at, prompt: false });
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let place = workspaces.get(&conversation.id).map(String::as_str);
+    let session = SessionId {
+        agent: Agent::Antigravity,
+        id: conversation.id,
+    };
+
+    Some(Transcript {
+        prompts: prompts_with_replies(
+            &steps,
+            window,
+            &Conversation::Session(session.clone()),
+            Source::Antigravity,
+            place,
+        ),
+        session: KnownSession {
+            session,
+            driver: Driver::Terminal,
+        },
+    })
 }
 
 /// One transcript's session and the prompts typed in it
@@ -307,7 +464,6 @@ fn read_codex(path: &Path, window: &Window) -> Option<Transcript> {
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone as _;
     use serde_json::json;
 
     use super::*;
@@ -345,5 +501,165 @@ mod tests {
             .collect();
 
         assert_eq!(got, [(at(1), Some(at(3))), (at(9), None)]);
+    }
+
+    #[test]
+    fn collects_standalone_antigravity_prompts_and_skips_subagents() {
+        use prost::Message as _;
+
+        use crate::cmd::agy::proto::{
+            PlannerResponse, Step as AgyStep, StepMetadata, TrajectoryMetadata, UserInput,
+        };
+
+        let dir = tempfile::tempdir().unwrap();
+        let conversations = dir.path().join("conversations");
+        std::fs::create_dir(&conversations).unwrap();
+
+        let summaries = Connection::open(dir.path().join("conversation_summaries.db")).unwrap();
+        summaries
+            .execute(
+                "CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, workspace_uris TEXT NOT NULL)",
+                [],
+            )
+            .unwrap();
+        summaries
+            .execute(
+                "INSERT INTO conversation_summaries VALUES ('c1', '[\"file:///Users/me/code/my%20app\"]')",
+                [],
+            )
+            .unwrap();
+
+        let now = Utc::now();
+        let t1 = now - chrono::Duration::minutes(10);
+        let t2 = now - chrono::Duration::minutes(8);
+        let t3 = now - chrono::Duration::minutes(4);
+        let secs = |at: DateTime<Utc>| Seconds {
+            seconds: at.timestamp(),
+            nanos: 0,
+        };
+
+        let write_db = |name: &str, parent: &str, steps: &[(u32, AgyStep)]| {
+            let db = Connection::open(conversations.join(format!("{name}.db"))).unwrap();
+            db.execute_batch(
+                "CREATE TABLE trajectory_metadata_blob (data BLOB);
+                 CREATE TABLE steps (idx INTEGER PRIMARY KEY, step_payload BLOB, metadata BLOB);
+                 CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB);",
+            )
+            .unwrap();
+            if !parent.is_empty() {
+                let meta = TrajectoryMetadata {
+                    parent_conversation_id: parent.to_owned(),
+                };
+                db.execute(
+                    "INSERT INTO trajectory_metadata_blob VALUES (?1)",
+                    [meta.encode_to_vec()],
+                )
+                .unwrap();
+            }
+            for (idx, step) in steps {
+                db.execute(
+                    "INSERT INTO steps VALUES (?1, ?2, NULL)",
+                    rusqlite::params![idx, step.encode_to_vec()],
+                )
+                .unwrap();
+            }
+        };
+
+        write_db(
+            "c1",
+            "",
+            &[
+                (
+                    0,
+                    AgyStep {
+                        r#type: 14,
+                        metadata: Some(StepMetadata {
+                            created_at: Some(secs(t1)),
+                            ..Default::default()
+                        }),
+                        user_input: Some(UserInput {
+                            query: "fix the resolver".to_owned(),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    },
+                ),
+                (
+                    1,
+                    AgyStep {
+                        r#type: 15,
+                        metadata: Some(StepMetadata {
+                            completed_at: Some(secs(t2)),
+                            ..Default::default()
+                        }),
+                        planner_response: Some(PlannerResponse {
+                            response: "done".to_owned(),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    },
+                ),
+                (
+                    2,
+                    AgyStep {
+                        r#type: 14,
+                        metadata: Some(StepMetadata {
+                            created_at: Some(secs(t3)),
+                            ..Default::default()
+                        }),
+                        user_input: Some(UserInput {
+                            query: "now run tests".to_owned(),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    },
+                ),
+            ],
+        );
+
+        // subagent conversation must be skipped
+        write_db(
+            "sub1",
+            "c1",
+            &[(
+                0,
+                AgyStep {
+                    r#type: 14,
+                    metadata: Some(StepMetadata {
+                        created_at: Some(secs(t1)),
+                        ..Default::default()
+                    }),
+                    user_input: Some(UserInput {
+                        query: "subagent prompt".to_owned(),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+            )],
+        );
+
+        let window = Window {
+            since: now - chrono::Duration::hours(1),
+            until: now + chrono::Duration::minutes(5),
+        };
+        let data = collect_antigravity_from(dir.path(), &window)
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(data.sessions.len(), 1);
+        assert_eq!(data.sessions[0].session.agent, Agent::Antigravity);
+        assert_eq!(data.sessions[0].session.id, "c1");
+        assert_eq!(data.prompts.len(), 2);
+        assert_eq!(
+            data.prompts[0].place.as_deref(),
+            Some("/Users/me/code/my app")
+        );
+        assert_eq!(data.prompts[0].at.timestamp(), t1.timestamp());
+        assert_eq!(
+            data.prompts[0].reply_done.map(|at| at.timestamp()),
+            Some(t2.timestamp())
+        );
+        assert_eq!(data.prompts[1].at.timestamp(), t3.timestamp());
+        assert_eq!(data.prompts[1].reply_done, None);
     }
 }

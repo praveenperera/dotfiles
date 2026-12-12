@@ -10,10 +10,11 @@
 //! per tool call, so this path starts no async runtime and forks nothing except
 //! `ps` for the rare checks that need the process tree
 
-mod agent;
-mod bash;
+pub(super) mod agent;
+pub(super) mod bash;
+mod commit;
 mod monitor;
-mod shell;
+pub(super) mod shell;
 mod text;
 
 use std::io::Read;
@@ -215,6 +216,7 @@ pub fn decide(event: Event, input: &HookInput, host: &impl Host) -> Decision {
             bash::wait_timeout(input),
             bash::ci_wait(input),
             bash::pattern_kill(input),
+            bash::commit_subject(input),
         ]),
         (Event::PreToolUse, "Monitor") => monitor::quiet(input),
         (Event::PreToolUse, "Agent" | "mcp__t3-code__delegate_task") => {

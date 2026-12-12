@@ -1,12 +1,14 @@
 use std::collections::BTreeMap;
 use std::env;
 use std::fmt::Write as _;
+use std::future::Future;
 use std::time::Duration;
 
 use chrono::{DateTime, NaiveDate, Utc};
 use clap::Args;
 use eyre::{eyre, ContextCompat, Result, WrapErr};
 use reqwest::{StatusCode, Url};
+use rust_decimal::Decimal;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 use crate::cmd::billing::{
@@ -24,7 +26,7 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// Arguments for the DigitalOcean billing report
 #[derive(Debug, Clone, Args)]
 pub struct BillingArgs {
-    /// DigitalOcean API token with the `billing:read` scope
+    /// DigitalOcean API token with the `billing:read` scope; defaults to the `doctl auth login` token
     #[arg(
         long = "api-token",
         visible_alias = "token",
@@ -107,6 +109,15 @@ struct InvoiceListResponse {
 struct InvoicePreview {
     invoice_period: Option<String>,
     updated_at: Option<DateTime<Utc>>,
+}
+
+/// Month-to-date figures from `/v2/customers/my/balance`, which DigitalOcean refreshes
+/// sooner than the itemized invoice preview
+#[derive(Debug, Deserialize)]
+struct BalanceResponse {
+    month_to_date_usage: String,
+    account_balance: String,
+    generated_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -194,38 +205,208 @@ pub(super) async fn run(args: BillingArgs) -> Result<()> {
     write_stdout(&rendered)
 }
 
+// the overview reads the balance endpoint because the invoice preview lags behind it,
+// so its total would disagree with `doctl balance get` and the dashboard
 pub(super) async fn summary() -> Result<ProviderBillingSummary> {
-    let report = load_report(BillingArgs {
-        api_token: env::var(BILLING_TOKEN_ENV_VAR).ok(),
-        products: Vec::new(),
-        verbose: false,
-        output: BillingOutput::Human,
-        api_base_url: API_BASE_URL.to_string(),
-    })
-    .await?;
-    let total_cost = report.total_cost()?;
+    load_summary_with(
+        API_BASE_URL,
+        env::var(BILLING_TOKEN_ENV_VAR).ok(),
+        env::var(LEGACY_TOKEN_ENV_VAR).ok(),
+        doctl_auth_token,
+    )
+    .await
+}
 
-    Ok(ProviderBillingSummary::new(Some(report.period), total_cost))
+async fn load_summary_with(
+    api_base_url: &str,
+    explicit_token: Option<String>,
+    legacy_token: Option<String>,
+    doctl_token: impl Fn() -> Option<String>,
+) -> Result<ProviderBillingSummary> {
+    let balance = fetch_with_token(
+        api_base_url,
+        explicit_token,
+        legacy_token,
+        doctl_token,
+        |client| async move { client.get_balance().await },
+    )
+    .await?;
+
+    balance_summary(balance)
+}
+
+fn balance_summary(balance: BalanceResponse) -> Result<ProviderBillingSummary> {
+    let period = BillingPeriod::current_month(balance.generated_at.date_naive())?;
+    let usage = Money::new(
+        &balance.month_to_date_usage,
+        "USD",
+        "DigitalOcean month-to-date usage",
+    )?;
+    if usage.is_zero() {
+        return Ok(ProviderBillingSummary::new(Some(period), None));
+    }
+
+    let account_balance = Money::new(
+        &balance.account_balance,
+        "USD",
+        "DigitalOcean account balance",
+    )?;
+
+    // a negative account balance is a credit DigitalOcean applies to this month's
+    // invoice, while a positive one is an unpaid earlier invoice and not this month's cost
+    let credit = account_balance.amount().min(Decimal::ZERO);
+    let billed = (usage.amount() + credit).max(Decimal::ZERO);
+    let billed = Money::from_decimal(billed, "USD", "DigitalOcean billed usage")?;
+
+    Ok(ProviderBillingSummary::new(Some(period), Some(usage)).with_net_cost(billed))
 }
 
 async fn load_report(args: BillingArgs) -> Result<BillingReport> {
-    let token = resolve_token(args.api_token)?;
+    load_report_with(args, env::var(LEGACY_TOKEN_ENV_VAR).ok(), doctl_auth_token).await
+}
+
+async fn load_report_with(
+    args: BillingArgs,
+    legacy_token: Option<String>,
+    doctl_token: impl Fn() -> Option<String>,
+) -> Result<BillingReport> {
     let filters = LabelFilter::new(args.products)?;
-    let client = BillingClient::new(&args.api_base_url, token)?;
-    let (preview, items) = client.get_current_invoice().await?;
+    let (preview, items) = fetch_with_token(
+        &args.api_base_url,
+        args.api_token,
+        legacy_token,
+        doctl_token,
+        |client| async move { client.get_current_invoice().await },
+    )
+    .await?;
 
     BillingReport::new(preview, items, &filters, args.verbose)
 }
 
-fn resolve_token(value: Option<String>) -> Result<ApiToken> {
-    let value = value
-        .or_else(|| env::var(LEGACY_TOKEN_ENV_VAR).ok())
+// a configured token can go stale while the doctl login stays fresh, so a rejected
+// token falls back to doctl instead of failing the whole report
+async fn fetch_with_token<T, Fut>(
+    api_base_url: &str,
+    explicit_token: Option<String>,
+    legacy_token: Option<String>,
+    doctl_token: impl Fn() -> Option<String>,
+    fetch: impl Fn(BillingClient) -> Fut,
+) -> Result<T>
+where
+    Fut: Future<Output = Result<T>>,
+{
+    let (source, token) = resolve_token(explicit_token, legacy_token, &doctl_token)?;
+    let rejection = match fetch(BillingClient::new(api_base_url, token)?).await {
+        Err(err) if source.is_configured() && is_token_rejection(&err) => err,
+        result => return result,
+    };
+
+    let Some(token) = doctl_token().and_then(non_empty_token) else {
+        return Err(rejection);
+    };
+
+    eprintln!(
+        "warning: DigitalOcean rejected the token from {}, using the doctl login instead: {rejection}",
+        source.label()
+    );
+    fetch(BillingClient::new(api_base_url, ApiToken::new(token)?)?).await
+}
+
+fn is_token_rejection(err: &eyre::Report) -> bool {
+    err.downcast_ref::<TokenRejected>().is_some()
+}
+
+/// Where the DigitalOcean API token came from
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TokenSource {
+    /// `--api-token` or `DIGITALOCEAN_BILLING_TOKEN`, which clap merges
+    Explicit,
+    Legacy,
+    Doctl,
+}
+
+impl TokenSource {
+    fn is_configured(self) -> bool {
+        self != Self::Doctl
+    }
+
+    fn label(self) -> String {
+        match self {
+            Self::Explicit => format!("--api-token or {BILLING_TOKEN_ENV_VAR}"),
+            Self::Legacy => LEGACY_TOKEN_ENV_VAR.to_string(),
+            Self::Doctl => "`doctl auth token`".to_string(),
+        }
+    }
+}
+
+// configured tokens win so a dedicated billing token still overrides the doctl login,
+// and doctl only runs when nothing is configured
+fn resolve_token(
+    explicit_token: Option<String>,
+    legacy_token: Option<String>,
+    doctl_token: impl Fn() -> Option<String>,
+) -> Result<(TokenSource, ApiToken)> {
+    let (source, value) = explicit_token
+        .and_then(non_empty_token)
+        .map(|token| (TokenSource::Explicit, token))
+        .or_else(|| legacy_token.and_then(non_empty_token).map(|token| (TokenSource::Legacy, token)))
+        .or_else(|| doctl_token().and_then(non_empty_token).map(|token| (TokenSource::Doctl, token)))
         .ok_or_else(|| {
-            eyre!("set {BILLING_TOKEN_ENV_VAR} or {LEGACY_TOKEN_ENV_VAR}, or pass --api-token")
+            eyre!(
+                "set {BILLING_TOKEN_ENV_VAR} or {LEGACY_TOKEN_ENV_VAR}, pass --api-token, or run `doctl auth login`"
+            )
         })?;
 
-    ApiToken::new(value)
+    Ok((source, ApiToken::new(value)?))
 }
+
+// `doctl auth login` stores a short-lived OAuth token that doctl renews itself, so
+// asking doctl for it avoids keeping a long-lived personal access token around
+fn doctl_auth_token() -> Option<String> {
+    let output = std::process::Command::new("doctl")
+        .args(["auth", "token"])
+        .output()
+        .ok()?;
+
+    if !output.status.success() {
+        return None;
+    }
+
+    String::from_utf8(output.stdout).ok()
+}
+
+fn non_empty_token(token: String) -> Option<String> {
+    let token = token.trim().to_string();
+    if token.is_empty() {
+        None
+    } else {
+        Some(token)
+    }
+}
+
+/// DigitalOcean refused the token itself (401 or 403), as opposed to failing the request
+#[derive(Debug)]
+struct TokenRejected {
+    status: StatusCode,
+    context: String,
+    message: String,
+}
+
+impl std::fmt::Display for TokenRejected {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let Self {
+            status,
+            context,
+            message,
+        } = self;
+        write!(
+            formatter,
+            "DigitalOcean {context} failed ({status}): {message}"
+        )
+    }
+}
+
+impl std::error::Error for TokenRejected {}
 
 impl ApiToken {
     fn new(value: String) -> Result<Self> {
@@ -324,6 +505,11 @@ impl BillingClient {
         Ok((preview, items))
     }
 
+    async fn get_balance(&self) -> Result<BalanceResponse> {
+        self.get_json("v2/customers/my/balance", "get balance")
+            .await
+    }
+
     async fn get_invoice_items_page(&self, page: usize) -> Result<InvoiceItemsResponse> {
         self.get_json(
             &format!("v2/customers/my/invoices/preview?per_page={PAGE_SIZE}&page={page}"),
@@ -379,6 +565,14 @@ fn api_error(status: StatusCode, body: &[u8], context: &str) -> eyre::Report {
         .and_then(|error| error.message)
         .filter(|message| !message.trim().is_empty())
         .unwrap_or_else(|| "the provider returned no error message".to_string());
+
+    if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
+        return eyre::Report::new(TokenRejected {
+            status,
+            context: context.to_string(),
+            message,
+        });
+    }
 
     eyre!("DigitalOcean {context} failed ({status}): {message}")
 }
@@ -654,11 +848,14 @@ mod tests {
         Mock, MockServer, ResponseTemplate,
     };
 
+    use chrono::NaiveDate;
+
     use super::{
-        render_json_report, render_report, ApiToken, BillingArgs, BillingClient, BillingReport,
-        BILLING_TOKEN_ENV_VAR,
+        balance_summary, load_report_with, load_summary_with, render_json_report, render_report,
+        resolve_token, ApiToken, BalanceResponse, BillingArgs, BillingClient, BillingOutput,
+        BillingReport, TokenSource, BILLING_TOKEN_ENV_VAR,
     };
-    use crate::cmd::billing::LabelFilter;
+    use crate::cmd::billing::{BillingPeriod, LabelFilter, Money, ProviderBillingSummary};
 
     #[tokio::test]
     async fn fetches_all_invoice_preview_pages_with_a_billing_token() {
@@ -825,6 +1022,167 @@ mod tests {
         .unwrap()];
 
         assert!(BillingReport::new(preview, items, &LabelFilter::default(), false).is_err());
+    }
+
+    #[test]
+    fn configured_tokens_win_over_doctl() {
+        let no_doctl = || -> Option<String> { panic!("doctl must not run when a token is set") };
+        let doctl = || Some("doctl-token\n".to_string());
+
+        let (explicit, _) =
+            resolve_token(Some("billing".into()), Some("legacy".into()), no_doctl).unwrap();
+        let (blank_explicit, _) =
+            resolve_token(Some("  ".into()), Some("legacy".into()), no_doctl).unwrap();
+        let (only_doctl, token) = resolve_token(None, None, doctl).unwrap();
+        let none = resolve_token(None, None, || Some(String::new()));
+
+        assert_eq!(explicit, TokenSource::Explicit);
+        assert_eq!(blank_explicit, TokenSource::Legacy);
+        assert_eq!(only_doctl, TokenSource::Doctl);
+        assert_eq!(token.expose(), "doctl-token");
+        assert!(none.is_err());
+    }
+
+    #[tokio::test]
+    async fn rejected_configured_token_falls_back_to_doctl() {
+        let server = MockServer::start().await;
+        Mock::given(header("authorization", "Bearer stale"))
+            .respond_with(
+                ResponseTemplate::new(401)
+                    .set_body_json(json!({"message": "Unable to authenticate you"})),
+            )
+            .mount(&server)
+            .await;
+        mount_single_page_invoice(&server, "Bearer fresh").await;
+
+        let report = load_report_with(billing_args(&server, "stale"), None, || {
+            Some("fresh".to_string())
+        })
+        .await
+        .unwrap();
+
+        let products: Vec<_> = report
+            .products
+            .iter()
+            .map(|product| product.name.as_str())
+            .collect();
+        assert_eq!(products, ["Droplets"]);
+    }
+
+    #[tokio::test]
+    async fn non_auth_failures_do_not_fall_back_to_doctl() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(500).set_body_json(json!({"message": "down"})))
+            .mount(&server)
+            .await;
+        let doctl_calls = std::cell::Cell::new(0);
+
+        let error = load_report_with(billing_args(&server, "configured"), None, || {
+            doctl_calls.set(doctl_calls.get() + 1);
+            Some("fresh".to_string())
+        })
+        .await
+        .unwrap_err()
+        .to_string();
+
+        assert!(error.contains("500"));
+        assert_eq!(doctl_calls.get(), 0);
+    }
+
+    #[tokio::test]
+    async fn summary_reads_the_balance_and_applies_account_credit() {
+        let server = MockServer::start().await;
+        Mock::given(header("authorization", "Bearer stale"))
+            .respond_with(
+                ResponseTemplate::new(401)
+                    .set_body_json(json!({"message": "Unable to authenticate you"})),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v2/customers/my/balance"))
+            .and(header("authorization", "Bearer fresh"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "month_to_date_balance": "20.61",
+                "account_balance": "-5.00",
+                "month_to_date_usage": "25.61",
+                "generated_at": "2026-11-24T06:48:00Z"
+            })))
+            .mount(&server)
+            .await;
+
+        let summary = load_summary_with(&server.uri(), Some("stale".to_string()), None, || {
+            Some("fresh".to_string())
+        })
+        .await
+        .unwrap();
+
+        let expected = ProviderBillingSummary::new(
+            Some(BillingPeriod {
+                start: NaiveDate::from_ymd_opt(2026, 11, 1).unwrap(),
+                usage_through: NaiveDate::from_ymd_opt(2026, 11, 24).unwrap(),
+            }),
+            Some(usd("25.61")),
+        )
+        .with_net_cost(usd("20.61"));
+        assert_eq!(summary, expected);
+    }
+
+    #[test]
+    fn unpaid_earlier_balance_does_not_count_as_this_months_cost() {
+        let summary = balance_summary(BalanceResponse {
+            month_to_date_usage: "3.00".to_string(),
+            account_balance: "12.00".to_string(),
+            generated_at: "2026-11-10T00:00:00Z".parse().unwrap(),
+        })
+        .unwrap();
+
+        let expected = ProviderBillingSummary::new(
+            Some(BillingPeriod {
+                start: NaiveDate::from_ymd_opt(2026, 11, 1).unwrap(),
+                usage_through: NaiveDate::from_ymd_opt(2026, 11, 10).unwrap(),
+            }),
+            Some(usd("3.00")),
+        )
+        .with_net_cost(usd("3.00"));
+        assert_eq!(summary, expected);
+    }
+
+    fn usd(amount: &str) -> Money {
+        Money::new(amount, "USD", "test").unwrap()
+    }
+
+    async fn mount_single_page_invoice(server: &MockServer, authorization: &str) {
+        Mock::given(path("/v2/customers/my/invoices"))
+            .and(header("authorization", authorization))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "invoice_preview": {
+                    "invoice_period": "2026-08",
+                    "updated_at": "2026-08-10T12:00:00Z"
+                }
+            })))
+            .mount(server)
+            .await;
+        Mock::given(path("/v2/customers/my/invoices/preview"))
+            .and(header("authorization", authorization))
+            .respond_with(ResponseTemplate::new(200).set_body_json(page(
+                vec![item("Droplets", "builder", "1.25")],
+                1,
+                false,
+            )))
+            .mount(server)
+            .await;
+    }
+
+    fn billing_args(server: &MockServer, token: &str) -> BillingArgs {
+        BillingArgs {
+            api_token: Some(token.to_string()),
+            products: Vec::new(),
+            verbose: false,
+            output: BillingOutput::Human,
+            api_base_url: server.uri(),
+        }
     }
 
     #[test]

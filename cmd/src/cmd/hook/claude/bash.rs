@@ -1,12 +1,13 @@
 //! Checks on the Bash tool: CI waits held in the turn, background commands an
-//! agent will wait on, the timeout of a background `homebased wait`, the
-//! reminder to register one, and kills that pick processes by name or pattern,
-//! here or on another machine through `ssh` or a homebased task
+//! agent will wait on, the timeout and registration of a background
+//! `homebased wait`, commit subjects without a blank line before the body,
+//! and process kills by name or pattern, locally or through ssh or homebased
 
 use clap::Parser;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
+use super::commit;
 use super::shell::{file_name, Command, Script};
 use super::text::{mentions_homebased_wait, starts_line_with_homebased_wait};
 use super::{recommend, Decision, HookInput, Host};
@@ -25,13 +26,17 @@ struct BashInput {
 }
 
 /// Reads `true` as true and any other value as false, as the jq check did
-fn only_true<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+pub(in crate::cmd::hook) fn only_true<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<bool, D::Error> {
     Ok(Value::deserialize(deserializer)? == Value::Bool(true))
 }
 
 /// Reads a JSON whole number, and any other value as unset, so a malformed
 /// timeout never blocks a call
-fn whole_number<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<u64>, D::Error> {
+pub(in crate::cmd::hook) fn whole_number<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<u64>, D::Error> {
     // a model sometimes quotes the number
     Ok(match Value::deserialize(deserializer)? {
         Value::String(text) => text.trim().parse().ok(),
@@ -113,6 +118,17 @@ pub fn ci_wait_reason() -> String {
     )
 }
 
+/// Whether `command` blocks on CI or a release run inside the turn
+pub(in crate::cmd::hook) fn is_ci_wait(command: &str) -> bool {
+    let script = Script::parse(command);
+
+    // a wait handed to homebased is one of its arguments, never a command that
+    // runs here, so a submission needs no exemption and cannot cover another
+    // command on the same line
+    let polls = script.runs(|command| command.program() == "sleep") && script.runs(calls_gh_ci);
+    script.runs(watches_ci) || polls
+}
+
 /// A CI or release wait run in the turn, such as `gh run watch` or a sleep loop
 /// around `gh pr checks`, holds the thread for as long as CI takes, and agents
 /// chain 10-minute foreground chunks to get around the Bash timeout. CI time is
@@ -125,17 +141,43 @@ pub fn ci_wait(input: &HookInput) -> Decision {
         return Decision::Allow;
     };
 
-    let script = Script::parse(&bash.command);
-
-    // a wait handed to homebased is one of its arguments, never a command that
-    // runs here, so a submission needs no exemption and cannot cover another
-    // command on the same line
-    let polls = script.runs(|command| command.program() == "sleep") && script.runs(calls_gh_ci);
-    if script.runs(watches_ci) || polls {
+    if is_ci_wait(&bash.command) {
         return Decision::Deny(ci_wait_reason());
     }
 
     Decision::Allow
+}
+
+pub const COMMIT_SUBJECT_REASON: &str = "This commit message has no blank line after its subject, so git would show the whole first paragraph as the subject. Put an empty line between the subject and the body, then commit again.";
+
+/// Whether `command` runs a `git commit` whose message puts the body right
+/// after the subject without a blank line
+pub(in crate::cmd::hook) fn has_joined_commit_subject(command: &str) -> bool {
+    // most calls never commit, so skip the parse for them
+    if !command.contains("commit") {
+        return false;
+    }
+
+    Script::parse(command)
+        .invocations()
+        .filter_map(|command| commit::message(&command))
+        .any(commit::joins_subject)
+}
+
+/// Agents writing a commit message in a heredoc sometimes put the body on the
+/// line right after the subject, about one Opus commit in 75 in late 2026, and
+/// git then shows the whole first paragraph as the subject. The commit guide
+/// already asks for the blank line, and fixing it after a push takes a
+/// force-push, so this stops the commit before it lands
+pub fn commit_subject(input: &HookInput) -> Decision {
+    let Some(bash) = input.tool_input::<BashInput>() else {
+        return Decision::Allow;
+    };
+
+    match has_joined_commit_subject(&bash.command) {
+        true => Decision::Deny(COMMIT_SUBJECT_REASON.to_owned()),
+        false => Decision::Allow,
+    }
 }
 
 /// A command that blocks until CI or a run ends
@@ -229,7 +271,7 @@ pub fn pattern_kill(input: &HookInput) -> Decision {
 
 fn kills_by_pattern(script: Script) -> bool {
     let scripts = with_delegated(script);
-    let commands = || scripts.iter().flat_map(Script::iter);
+    let commands = || scripts.iter().flat_map(Script::invocations);
 
     // a variable pid is fine on its own, as in `kill "$pid"`, but not when the
     // same command line looked it up, here or on another machine, as in
@@ -253,7 +295,7 @@ fn with_delegated(script: Script) -> Vec<Script> {
     let mut at = 0;
     while let Some(script) = scripts.get(at) {
         let inner = script
-            .iter()
+            .invocations()
             .filter_map(|command| match command.program() {
                 "homebased" => command.trailing_command(),
                 "ssh" => command.remote_command(),
@@ -400,7 +442,10 @@ mod tests {
     use super::super::recommend;
     use super::super::tests::{decision, pre, Fixture};
     use super::super::{Decision, Event};
-    use super::{background_reason, ci_wait_reason, pattern_kill_reason, wait_timeout_reason};
+    use super::{
+        background_reason, ci_wait_reason, pattern_kill_reason, wait_timeout_reason,
+        COMMIT_SUBJECT_REASON,
+    };
 
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum Want {
@@ -409,6 +454,7 @@ mod tests {
         Background,
         Both,
         Kill,
+        Subject,
     }
 
     fn want(want: Want) -> Decision {
@@ -420,6 +466,7 @@ mod tests {
                 Decision::Deny(format!("{}\n\n{}", background_reason(), ci_wait_reason()))
             }
             Want::Kill => Decision::Deny(pattern_kill_reason()),
+            Want::Subject => Decision::Deny(COMMIT_SUBJECT_REASON.to_owned()),
         }
     }
 
@@ -702,6 +749,8 @@ mod tests {
                 ("fuser -km .", Kill),
                 ("fuser --kill -n tcp 3000", Kill),
                 ("bash <<< 'pkill -f worker'", Kill),
+                ("bash <<EOF <<< 'pkill worker'\necho ok\nEOF", Kill),
+                ("bash <<< 'echo ok' <<EOF\npkill worker\nEOF", Kill),
                 ("ssh code <<< 'pkill -f worker'", Kill),
                 ("ssh code bash -s <<< \"pkill -f worker\"", Kill),
                 ("sudo -s <<'EOF'\npkill -f worker\nEOF", Kill),
@@ -787,8 +836,41 @@ mod tests {
                 ("fuser 3000/tcp", Allow),
                 ("fuser -v -n tcp 3000", Allow),
                 ("cat <<< 'pkill -f worker'", Allow),
+                ("<<EOF; bash\npkill worker\nEOF", Allow),
+                ("git commit -F - <<< 'Subject\n\npkill worker'", Allow),
                 ("grep -c pkill <<< \"$notes\"", Allow),
                 ("sudo -u root tee x <<'EOF'\npkill -f worker\nEOF", Allow),
+            ],
+            false,
+        );
+    }
+
+    #[test]
+    fn commit_subjects_need_a_blank_line() {
+        use Want::{Allow, Subject};
+
+        check(
+            &[
+                // the call behind lookout-hub's bdd7dac
+                (
+                    "cd /home/praveen/code/lookout-hub && git add web/videos.html tests/hub.rs && git commit -q -F - <<'EOF'\nStop the explainers page from showing \"null\"\nThe last video in a list has no next video, and the action row put\nthat missing link straight into the DOM.\nEOF\ngit log -1 --oneline && git push 2>&1 | tail -2",
+                    Subject,
+                ),
+                (
+                    "git commit -q -F - <<'EOF'\nStop the explainers page from showing \"null\"\n\nThe last video in a list has no next video.\nEOF\ngit push",
+                    Allow,
+                ),
+                ("git commit -m \"Subject\nBody\"", Subject),
+                ("git commit -F - <<< 'Subject\npkill worker'", Subject),
+                ("git commit -m \"Subject\n\nBody\"", Allow),
+                ("git commit -m Subject -m \"Body\nmore\"", Allow),
+                ("git -C repo commit -qam 'Subject\nBody'", Subject),
+                ("git commit --amend -F - <<-EOF\n\tSubject\n\tBody\n\tEOF", Subject),
+                ("git commit -m 'Subject only'", Allow),
+                ("git commit --amend --no-edit", Allow),
+                // text that only names a commit
+                ("cat <<'EOF' > notes.md\ngit commit -m \"a\nb\"\nEOF", Allow),
+                ("python3 - <<'EOF'\nCommit the files\nthen push\nEOF", Allow),
             ],
             false,
         );
