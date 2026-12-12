@@ -160,6 +160,11 @@ output = "text"
 [servers.context7.tools.query-docs]
 output = "text"
 
+# Firecrawl Search uses the hub's OAuth login for all machines
+[servers.firecrawl]
+url = "https://mcp.firecrawl.dev/v2/mcp-search"
+oauth = true
+
 # Superlogical's Rex community server; signs in with OAuth through dynamic
 # client registration, so run `codemode-mcp oauth login superlogical` once
 [servers.superlogical]
