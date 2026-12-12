@@ -1,4 +1,6 @@
 //! Cursor SDK checkpoints contain ordered messages. Only the run has token totals
+mod billing;
+
 use std::{
     collections::HashMap,
     fs,
@@ -25,6 +27,8 @@ use super::chat_history::{
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum CursorCmd {
+    /// Match Cursor Agent API charges to imported runs, optionally once an hour
+    Billing(billing::Args),
     /// Upload terminal Cursor SDK runs and their message histories
     Import {
         #[command(flatten)]
@@ -52,6 +56,7 @@ pub struct Options {
 pub fn run(command: CursorCmd) -> Result<()> {
     let home = crate::fsutil::home_dir()?;
     let (args, dry_run, all, watch) = match command {
+        CursorCmd::Billing(args) => return billing::run(args, &home),
         CursorCmd::Import { args, dry_run, all } => (args, dry_run, all, false),
         CursorCmd::Watch(args) => (args, false, false, true),
     };
