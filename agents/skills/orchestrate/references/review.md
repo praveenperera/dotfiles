@@ -44,7 +44,7 @@ If a required reviewer is unavailable, report the missing review and stop. Never
 
 ## Decide and stop
 
-Before applying fixes to orchestrated Astra `medium` work, check the [second correction rule](agents.md#second-substantive-correction). A handoff replaces the normal final review below.
+If the root [changes implementer](agents.md#when-progress-stalls) during review, use the new implementer’s primary reviewer for the next available round. At the final round this replaces the usual cross-model review. Keep all stop conditions.
 
 1. Check each finding against the code. Merge duplicates. Judge impact, reachability, likelihood and cost. Fix confirmed, realistic failures with a proportionate change. Write a failing test first where practical and check the nearest case that must still work. For a read-only request, report and stop.
 2. Record rare or disproportionate cases as known limits, including in the PR body when authorized. Ask before accepting a limit that risks keys, funds or user data. Drop false positives and speculation with a reason. Keep unresolved claims explicit.

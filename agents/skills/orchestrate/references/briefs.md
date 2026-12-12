@@ -3,16 +3,16 @@
 Resolve [model and review selection](agents.md) before launch. Use the target machine's provider instance from `homebased --json t3 projects`. Choose one command and specify the model and effort explicitly.
 
 ```sh
-# small, well-defined change
+# default implementation and fixes
 homebased t3 launch --child --project <project> --message-file <brief> \
   --provider <codex-instance> --model gpt-6.3-astra --model-option reasoningEffort=medium
 
-# complex change, correctness risk or handoff
+# if the root selects Opus high
 homebased t3 launch --child --project <project> --message-file <brief> \
   --provider <claude-instance> --model claude-opus-5-5 --model-option effort=high
 ```
 
-For a remote child, pass `--machine <machine>` to both `t3 projects` and `t3 launch`. Homebased appends parent coordinates and wait/report commands. Change the launch options when the user chooses another model or effort.
+For a remote child, pass `--machine <machine>` to both `t3 projects` and `t3 launch`. Homebased appends parent coordinates and wait/report commands. For Astra `high`, change `reasoningEffort` to `high`. Honor user overrides.
 
 ## Required for PR-producing briefs
 
@@ -37,14 +37,14 @@ Rules (same machine): read <abs path to TASKS.md> ("Rules") and follow it; it ov
 Rules (another machine): read "Rules" on <root ssh host> via `ssh <host> cat <abs path to TASKS.md>` (reread when told rules changed); it overrides conflicts here. Do not edit it.
 
 Verification: <commands and pass condition>
-Progress (child thread only): after each item, update <abs progress file path> with done, left, and commit SHAs.
+Progress (child thread only): record when the first implementation is ready in <abs progress file path>. Track completed work, remaining work, commit SHAs, correction rounds and each review model and effort.
 
 <keep one Long work line>
 Long work (child thread): follow ~/.agents/skills/homebased/references/t3.md. Submit long work and sleep with `homebased wait --long`. Send one `homebased thread report` only when done, failed, or blocked (never for a progress update).
 Long work (T3 subagent): read-only leaf work finishing this turn. Start no waits or agents; report blocked if either is needed.
 
-Review loop: after verification and before opening the PR, follow <review skill or paired review path> with <models, efforts and rounds>. Use fresh read-only sessions and verify the reviewed content stayed unchanged. Report blocked if a concern survives two fixes. Report only the final verdict.
-Handoff (Astra medium only): track correction rounds and follow “Second substantive correction” in ~/.agents/skills/orchestrate/references/agents.md before making a second substantive fix.
+Review loop: after verification and before opening the PR, follow <review skill or paired review path> with <models, efforts and rounds>. Use fresh read-only sessions and verify the reviewed content stayed unchanged. Report blocked if a concern survives two fixes. Include reviewer models, efforts and round counts in the final report. Keep findings out of reviewer prompts.
+If stuck, record the revision, failed checks, attempts and remaining review rounds in the progress file. Report the blocker to the root for a decision.
 PR: open a draft (`draft: true`) unless asked for ready. List known limits in its body. <No PR: omit this line and skip or name the review.>
 
 Shared resources: do not delete files, reorder queues, rebase/merge other PRs, or take unowned locks; request them in your report.

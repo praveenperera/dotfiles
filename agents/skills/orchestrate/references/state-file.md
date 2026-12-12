@@ -12,7 +12,7 @@ Put each run in its own `_scratch/<short-task>/` (pick another name if taken): `
 - One line per settled decision; when overriding an earlier decision, delete the old line and log the change in `JOURNAL.md`.
 - Record every id when created: T3 subagent task and thread ids, child thread ids with machine and parent, homebased task/job/wait/watch ids (with limits), scheduled task ids, and PR numbers.
 - Record commands in the exact form that worked.
-- Keep the recovery instructions, availability and deferred decisions on every rewrite. Add missing recovery instructions to older runs. A missing availability line means available.
+- Keep the recovery instructions, availability, deferred decisions and [model results](results.md) paths and keys on every rewrite. Add missing recovery instructions to older runs. A missing availability line means available.
 
 ## Template
 
@@ -36,7 +36,7 @@ Deferred decisions: none
 - Out of scope: <...>
 
 ## Owners
-| Item | Owner (T3 subagent task id, or child thread id and machine) | Model | State |
+| Item | Owner (T3 subagent task id, or child thread id and machine) | Model and effort | State |
 |---|---|---|---|
 
 ## Rules
@@ -49,6 +49,7 @@ Deferred decisions: none
 <!-- One line each: time, decision, reason. Replace overrides in place -->
 
 ## Operations
+- Model results: <domain, absolute log path, task key, active child ID and launch time, pending rows if any>
 - Live T3 subagents: <task id, thread id, scope>
 - Child threads: <thread id, machine, link, parent, scope, reported?>
 - Waits and jobs: <homebased task/job ids, wait id or sleep, outcome meaning>

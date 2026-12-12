@@ -15,8 +15,8 @@ Command details are in [homebased threads.md](https://github.com/avencera/homeba
 
 ## Replacing an agent
 
-- Replace only when confirmed dead, or when it repeats the same disproved action or breaks the same stated invariant after one correction with no new evidence (log both occurrences and the correction in the state file first). A failed test or valid wait is not grounds.
-- Stop the old agent first (`task_cancel` for a T3 subagent; `homebased thread interrupt --stop <ref>` and `t3_thread_organize` for a child thread), then launch a fresh one from the state file, its last report, and its progress file.
+- Replace a dead agent or [change implementers](agents.md#when-progress-stalls) when the root judges that a different model or effort would help. Record the evidence first. A valid wait is not a stall.
+- If the old agent is still active, stop it first (`task_cancel` for a T3 subagent; `homebased thread interrupt --stop <ref>` and `t3_thread_organize` for a child thread), then launch a fresh one from the state file, its last report, and its progress file.
 
 ## Context limits
 
