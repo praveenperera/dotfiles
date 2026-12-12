@@ -13,7 +13,7 @@ Keep root context small and recovery state on disk. Choose [models and reviewers
 |---|---|
 | [state-file.md](references/state-file.md) | before starting the first agent |
 | [briefs.md](references/briefs.md) | before writing each brief |
-| [results.md](references/results.md) | before assigning work in a domain, changing models or recording an outcome |
+| [results.md](references/results.md) | only for runs expected to last an hour or more, or when a run reaches one hour |
 | [status.md](references/status.md) | before any status update, milestone ping, or report page |
 | [ops.md](references/ops.md) | on a block or stall, before replacing an agent, changing a context limit, or compacting the root |
 | [stacks.md](references/stacks.md) | when coordinating stacked PRs |
@@ -30,8 +30,8 @@ Keep root context small and recovery state on disk. Choose [models and reviewers
 
 - Read only agent final reports, the state file, and decision-relevant command output. Read an agent's full diff only for irreversible decisions (such as final acceptance); always check diffs of your own integration fixes.
 - Assign edits, builds, tests and reviews using the [launch rules](references/agents.md#launch).
-- Edit only the state file and small integration fixes (a few lines); hand any second edit-build-test cycle on the same problem to a child thread.
-- On wakeup, read the report and update the state file. Record each implementation outcome in the domain log. Assign follow-up work to a child thread.
+- Edit only the run records and small integration fixes (a few lines); hand any second edit-build-test cycle on the same problem to a child thread.
+- On wakeup, read the report and update the state file. For long runs, log outcomes and reassess model choices once at the first update after one hour. Assign follow-up work to a child thread.
 
 ## Agents
 

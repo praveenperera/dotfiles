@@ -37,7 +37,7 @@ Rules (same machine): read <abs path to TASKS.md> ("Rules") and follow it; it ov
 Rules (another machine): read "Rules" on <root ssh host> via `ssh <host> cat <abs path to TASKS.md>` (reread when told rules changed); it overrides conflicts here. Do not edit it.
 
 Verification: <commands and pass condition>
-Progress (child thread only): record when the first implementation is ready in <abs progress file path>. Track completed work, remaining work, commit SHAs, correction rounds and each review model and effort.
+Progress (child thread only): update <abs progress file path> with completed work, remaining work and commit SHAs. For long runs, include the first implementation time and correction count.
 
 <keep one Long work line>
 Long work (child thread): follow ~/.agents/skills/homebased/references/t3.md. Submit long work and sleep with `homebased wait --long`. Send one `homebased thread report` only when done, failed, or blocked (never for a progress update).

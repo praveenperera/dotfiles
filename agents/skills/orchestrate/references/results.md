@@ -1,19 +1,20 @@
-# Model results
+# Model results for long runs
 
-The root keeps a private log at `~/code/private-workbench/ops/<project>/orchestrate/<domain>.tsv`. Use the project's existing name and a stable area such as `compiler`, `sync` or `ci`. Reuse the same file across runs.
+For runs expected to last at least an hour, the root starts `model-results.tsv` in the run directory from the [TSV header](results.tsv). Skip this for short runs. If a run crosses an hour unexpectedly, start then using evidence already in the state file and reports.
 
-## Choose
+## Record outcomes
 
-Read recent rows for similar tasks before the first assignment in an area and before changing models. Start with Astra `medium` by default. Use the evidence to decide whether more effort or another model could help with the current problem. Honor explicit choices.
+Add one row per implementation attempt from normal reports. Use a stable domain such as `compiler` or `ci`. Keep the task key across handoffs. Update the same task and child thread row on resume. A new owner gets a new row.
 
-Compare verified outcomes, regressions, correction rounds and total time through checks and review. Group by actual model versions, efforts and reviewer sequence. Keep different tasks, review requirements and handoffs distinct. Include failures in counts. Exclude unknown times from timing summaries and state the sample size. Treat sparse or unmatched results as clues.
+- Record actual models and efforts, reviewers in order, substantive correction rounds and elapsed seconds from launch to first implementation and to the outcome, including checks, reviews and fixes.
+- Use `verified` only after required checks and reviews pass. Other outcomes are `handoff`, `blocked`, `failed` or `cancelled`. Mark missing evidence `unknown`. Distinguish missing reviews from `none` required. Note external delays and link evidence. Omit secrets.
 
-## Record
+## Decide once
 
-Create the file from the [TSV header](results.tsv) on first use. Only the root writes it. Record one row per implementation attempt when accepted, handed off, stopped or abandoned. Use a stable task key across handoffs. Update the same task and child thread row on resume or a later confirmed regression. A new implementer gets a new row.
+At the first normal update at or after one hour from the original start, check **only this run**. Compare similar work by verified results, regressions, rework and total time. Discount external waits. Keep the current choice if evidence is weak. If a change would help, use the [routing rules](agents.md#when-progress-stalls). Record the decision and reason in `TASKS.md` and mark the check done, even if nothing changed.
 
-- Use the actual model, effort and ordered reviews, for example `claude-opus-5-5/high,gpt-6.1-sol/xhigh`. Use `missing` for outstanding required reviews and `none` if no review was required.
-- Count substantive correction rounds. Measure elapsed seconds from launch to first implementation and from launch to the outcome, including reviews and fixes. Record major external waits in the note. Use `unknown` for missing evidence.
-- Use `verified` only after required checks and reviews pass. Other outcomes are `handoff`, `blocked`, `failed` or `cancelled`. Link the evidence by revision or report. Keep notes short, single-line and free of secrets.
+Keep recording outcomes. On resume, preserve the original check time and skip a completed check. Do not poll, start another agent or schedule a timer. Review the log again or compare earlier runs only on request.
 
-Follow the workbench's commit rules. If unavailable, keep pending rows in the run directory and record their path in `TASKS.md` for later import by key. Keep results out of the project and reviewer prompts.
+## Save for later
+
+At close, save the log once in `~/code/private-workbench/ops/<project>/orchestrate/<run-id>.tsv` using the root thread ID and original start date as the run ID. Follow workbench commit rules. Record the saved path in `TASKS.md`. If the workbench is unavailable, preserve and report the local copy.

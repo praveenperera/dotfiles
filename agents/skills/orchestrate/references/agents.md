@@ -11,7 +11,7 @@ Honor the user's model and effort choices until changed. Explain any departure f
 
 ## Default routing
 
-Start implementation and fixes with **Astra 6.3 at `medium`**, including complex work. Check [results for this domain](results.md) before assigning work. Honor explicit choices.
+Start implementation and fixes with **Astra 6.3 at `medium`**, including complex work. Honor explicit choices.
 
 Choose the first independent review by actual implementer. Keep required repository reviews and named overrides.
 
@@ -22,9 +22,9 @@ For major correctness changes, consider an additional independent Astra `high` r
 
 ## When progress stalls
 
-The root decides whether to continue, try Astra `high` or switch to Opus `high`. Use the failure, evidence of progress and results on similar tasks. Repeated regressions or a disproved approach can justify a change. No correction count forces a switch. Fix missing inputs or infrastructure problems directly.
+The root decides whether to continue, try Astra `high` or switch to Opus `high`. Use the current failure and evidence of progress. Do not wait for the one-hour check to address a blocker. Repeated regressions or a disproved approach can justify a change. No correction count forces a switch. Fix missing inputs or infrastructure problems directly.
 
-Record the reason and the [outcome of the attempt](results.md). For a change, transfer ownership once using the [replacement procedure](ops.md#replacing-an-agent). Carry forward the revision, verified failures, checks and remaining review rounds. Choose the next reviewer by the new implementer. A change never resets the review limit.
+Record the reason in the state file. For a change, transfer ownership once using the [replacement procedure](ops.md#replacing-an-agent). Carry forward the revision, verified failures, checks and remaining review rounds. Choose the next reviewer by the new implementer. A change never resets the review limit.
 
 ## Launch
 
