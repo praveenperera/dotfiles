@@ -1,6 +1,6 @@
 //! Cursor SDK checkpoints contain ordered messages. Only the run has token totals
 use std::{
-    collections::HashSet,
+    collections::HashMap,
     fs,
     path::{Path, PathBuf},
     rc::Rc,
@@ -12,7 +12,7 @@ use chrono::{DateTime, Utc};
 use clap::{Args, Subcommand};
 use eyre::{bail, ensure, ContextCompat, Result, WrapErr};
 use prost::Message;
-use rusqlite::{Connection, OpenFlags, Row};
+use rusqlite::{types::ValueRef, Connection, OpenFlags, Row};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -84,14 +84,26 @@ fn directories(path: &Path) -> Result<Vec<PathBuf>> {
     Ok(dirs)
 }
 
+enum Stored {
+    TraceOnly,
+    Measured,
+}
+
 fn import(projects: &Path, db: Option<&ClickHouse>, all: bool) -> Result<()> {
-    let mut stored = HashSet::new();
+    let mut stored = HashMap::new();
     if let Some(db) = db.filter(|_| !all) {
         let ids = db.select(
-            "SELECT DISTINCT request_id FROM chat.requests WHERE source='cursor' FORMAT TSV",
+            "SELECT request_id, toUInt8(usage_available) FROM chat.requests FINAL WHERE source='cursor' FORMAT TSV",
             &[],
         )?;
-        stored.extend(ids.lines().map(str::to_owned));
+        for line in ids.lines() {
+            let (id, state) = match line.split_once('\t') {
+                Some((id, "0")) => (id, Stored::TraceOnly),
+                Some((id, "1")) => (id, Stored::Measured),
+                _ => bail!("invalid Cursor run state from ClickHouse"),
+            };
+            stored.insert(id.to_owned(), state);
+        }
     }
     let mut recorder = Recorder::default();
     let mut errors = 0;
@@ -115,8 +127,8 @@ fn import(projects: &Path, db: Option<&ClickHouse>, all: bool) -> Result<()> {
             };
             for (id, run) in runs {
                 match run.and_then(|run| record(&dir, &id, run, &mut recorder)) {
-                    Ok(()) => {
-                        stored.insert(id);
+                    Ok(state) => {
+                        stored.insert(id, state);
                     }
                     Err(error) => {
                         errors += 1;
@@ -197,7 +209,7 @@ fn messages(dir: &Path, agent: &str, reference: Reference) -> Result<Vec<Value>>
 }
 
 // release the index read transaction before decoding checkpoints or waiting for ClickHouse
-fn pending(path: &Path, stored: &HashSet<String>) -> Result<Vec<(String, Result<Run>)>> {
+fn pending(path: &Path, stored: &HashMap<String, Stored>) -> Result<Vec<(String, Result<Run>)>> {
     let index = open(path)?;
     let mut stmt = index.prepare(
         "SELECT agent_id,run_id,turn_number,status,model,model_params_json,usage_json,
@@ -210,8 +222,10 @@ fn pending(path: &Path, stored: &HashSet<String>) -> Result<Vec<(String, Result<
     let mut runs = Vec::new();
     while let Some(row) = rows.next()? {
         let id: String = row.get(1)?;
-        if !stored.contains(&id) {
-            runs.push((id, Run::read(row)));
+        match stored.get(&id) {
+            Some(Stored::Measured) => continue,
+            Some(Stored::TraceOnly) if matches!(row.get_ref(6)?, ValueRef::Null) => continue,
+            _ => runs.push((id, Run::read(row))),
         }
     }
     Ok(runs)
@@ -279,7 +293,7 @@ impl Run {
     }
 }
 
-fn record(dir: &Path, id: &str, run: Run, recorder: &mut Recorder) -> Result<()> {
+fn record(dir: &Path, id: &str, run: Run, recorder: &mut Recorder) -> Result<Stored> {
     let Run {
         agent,
         turn,
@@ -371,7 +385,11 @@ fn record(dir: &Path, id: &str, run: Run, recorder: &mut Recorder) -> Result<()>
         },
     };
     recorder.add(&session, &call, Request::new(&session, &call));
-    Ok(())
+    Ok(if usage.is_some() {
+        Stored::Measured
+    } else {
+        Stored::TraceOnly
+    })
 }
 
 #[cfg(test)]
@@ -415,13 +433,15 @@ mod tests {
         index.execute_batch(r#"CREATE TABLE runs(agent_id,run_id,turn_number,status,model,model_params_json,usage_json,started_at,finished_at,cancelled_at,expired_at,updated_at,error_code,latest_checkpoint_ref_json,result);
         INSERT INTO runs VALUES('agent-a','run-a',1,'FINISHED','gemini-4-neon','[{"id":"reasoning_effort","value":"high"}]',
         '{"inputTokens":123,"outputTokens":12,"cacheReadTokens":100}','2026-10-01T00:00:00Z','2026-10-01T00:00:03Z',NULL,NULL,NULL,NULL,'{"blobId":"checkpoint"}','reply');
-        INSERT INTO runs(run_id,status,started_at) VALUES('stored','FINISHED','x'),('live','RUNNING','x');"#)?;
+        INSERT INTO runs(run_id,status,started_at) VALUES('stored','FINISHED','x'),('live','RUNNING','x'),('missing','FINISHED','x');"#)?;
         let runtime = tokio::runtime::Runtime::new()?;
         let server = runtime.block_on(async {
             let server = MockServer::start().await;
             Mock::given(method("POST"))
                 .and(query_param_is_missing("query"))
-                .respond_with(ResponseTemplate::new(200).set_body_string("stored\n"))
+                .respond_with(
+                    ResponseTemplate::new(200).set_body_string("stored\t1\nmissing\t0\nrun-a\t0\n"),
+                )
                 .mount(&server)
                 .await;
             Mock::given(method("POST"))
