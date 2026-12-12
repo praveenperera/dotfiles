@@ -1,6 +1,6 @@
 # Agent run reference
 
-CLI transports share one lightweight scratch directory and prompt contract. Transport references give the model flags and permission rules.
+CLI transports share one lightweight scratch directory and prompt contract. Transport references give the model flags and permission rules. Where the repository requires saved sessions, omit `--ephemeral` and `--no-session-persistence`.
 
 ## Run directory
 
@@ -13,7 +13,7 @@ mkdir -p "$delegate_dir/prompts" "$delegate_dir/raw"
 
 ## Prompt contract
 
-Include these fields concretely:
+For a code review use only the [independent request](review.md#reviewer-request). For other tasks include these fields.
 
 - **Mode:** `read-only analysis` or `implementation`
 - **Objective & Success condition:** concrete outcome and how completion is checked

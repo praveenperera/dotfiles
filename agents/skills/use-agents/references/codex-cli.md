@@ -1,6 +1,6 @@
 # Codex CLI delegation reference
 
-Use `codex exec` for read-only runs only: GPT-6.1 Sol (`gpt-6.1-sol`) at `xhigh` for reviews, and GPT-6.3 Astra (`gpt-6.3-astra`) for rare second opinions. Both draw on the single Codex plan, so do not send implementation or exploration here unless the user explicitly asks for Sol.
+This reference covers read-only reviews and second opinions with `codex exec`. For Astra implementation under `orchestrate`, use the [child thread instructions](../../orchestrate/references/briefs.md).
 
 ## Preflight
 
@@ -18,13 +18,14 @@ Do not modify login or global configuration automatically. If authentication or 
 
 ## Run a fresh read-only session
 
-Use the run directory, prompt contract, and postflight capture in [delegate-run.md](delegate-run.md), with the prompt in read-only mode. Set the model and effort for the role: Sol at `xhigh` for a review, or Astra at `low` for a focused question and `high` for a broad or high-risk one:
+Use the run directory and postflight capture in [delegate-run.md](delegate-run.md). Use the model and effort for the current review round. For an Astra second opinion, use `low` for a focused question and `high` for a broad or high-risk one.
 
 ```sh
 delegate_model=gpt-6.1-sol   # or gpt-6.3-astra
 delegate_effort=xhigh        # Astra: low or high
 codex --ask-for-approval never exec \
   --cd "$PWD" \
+  --sandbox read-only \
   --ephemeral \
   --model "$delegate_model" \
   --config "model_reasoning_effort=\"$delegate_effort\"" \
@@ -39,4 +40,4 @@ printf '%s\n' "$delegate_exit_status" > "$delegate_dir/raw/exit-status.txt"
 
 Add `--json` only when the event stream is useful; `--output-last-message` already captures the final natural-language report. Do not use a priority service tier unless the user explicitly requested it.
 
-Give Sol the diff, relevant paths, and user constraints without telling it which conclusion to reach, and do not send prior review verdicts into an independent review. Give Astra the goal, the options, and the evidence so far. The root keeps the decision. Use `codex exec resume <session>` only when continuity is essential and the first run was intentionally persisted without `--ephemeral`.
+For reviews use the [independent request](review.md#reviewer-request). For a second opinion give Astra the goal, options and evidence. The root keeps the decision. Resume a session only for work that needs continuity and was intentionally persisted.

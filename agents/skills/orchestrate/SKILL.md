@@ -5,7 +5,7 @@ description: "Coordinate 3+ subagents, child threads, PRs, PR stacks, or queued 
 
 # Orchestrate
 
-Keep root context small, spend tokens in child agents, and keep recovery state on disk. Use [use-agents](../use-agents/SKILL.md) for model, effort, and runner selection.
+Keep root context small and recovery state on disk. Unless the user specifies otherwise, **GPT-6.3 Astra at high implements, and Opus 5.5 at high reviews**. After fixes, use a fresh Opus high delta review. Only if that requires substantive fixes, get one final Neon high general review on the corrected head. Follow [use-agents](../use-agents/SKILL.md#default-routing) for other implementers, user overrides and required Sol and Terra reviews.
 
 | Read | When |
 |---|---|
@@ -33,7 +33,7 @@ Keep root context small, spend tokens in child agents, and keep recovery state o
 ## Agents
 
 - Write briefs from [briefs.md](references/briefs.md); never send a PR-producing brief missing its required lines.
-- Implementers own their [sol-review](../sol-review/SKILL.md) loop and report the final verdict; never relay findings between reviewer and implementer.
+- Implementers own the review loop in their brief and report the final verdict. Keep the review independent. Never relay findings between reviewer and implementer.
 - Give each child thread one coherent phase (do not split a phase for context); start the next phase in a fresh child thread with the state file and prior report. Short follow-ups on the same change can reuse the agent.
 - Never mention context size, limits, or compaction to an agent, never tell it to stop or hand off for context, and never replace it for context size or compaction count.
 - Never wait on, poll, or relay an agent's tasks or jobs, or read its thread in a loop; completions and reports wake the root.

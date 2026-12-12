@@ -1,6 +1,6 @@
 ---
 name: run-auto
-description: Run an explicitly requested task end to end without the user after an upfront setup interview, delegating to Opus through homebased and use-agents, reviewing with Sol, saving Astra for rare hard calls, and keeping a decision log. Use only when the user invokes $run-auto or /run-auto.
+description: Run a task unattended after an upfront interview, using homebased, the selected implementation and review models, and a decision log. Use only when the user invokes $run-auto or /run-auto.
 disable-model-invocation: true
 ---
 
@@ -46,13 +46,13 @@ The script reads the topic from `RUN_AUTO_NTFY_TOPIC`, falling back to `~/.secre
 
 When two options remain close after you have weighed the evidence, ask a fresh read-only Opus at `high` for a second opinion through the [use-agents](../use-agents/SKILL.md) routing. Give it the goal, the options, the evidence so far, and the constraint that the answer must pick one. Then decide yourself and log the decision with its input as evidence. The advisor advises; the root decides.
 
-Save GPT-6.3 Astra for the hardest calls, since it shares the single Codex plan with Sol reviews: a decision that is expensive to reverse, or a point where you are stuck after an Opus second opinion. Consult it at most twice in a run, at `low` effort unless the question is broad or high-risk, and log each consultation.
+Reserve Astra second opinions for decisions that are expensive to reverse or still unresolved after an Opus second opinion. Limit these consultations to two per run. Use `low` effort unless the question is broad or high-risk. Log each consultation. This limit applies only to advice.
 
 Do not ask for a second opinion on routine choices with a conventional default.
 
 ## Delegate through homebased
 
-Use [use-agents](../use-agents/SKILL.md) to pick the model and effort for each piece of work: Opus 5.5 for most delegated work, and one fresh GPT-6.1 Sol `xhigh` review of the finished change set before acceptance. Submit agent work and long-running commands through [homebased](../homebased/SKILL.md) so they run unattended and report back with events. Use [fleet](../fleet/SKILL.md) to choose the machine for heavy work.
+Use [default routing](../use-agents/SKILL.md#default-routing) for implementation and independent review before acceptance. When [orchestrate](../orchestrate/SKILL.md) applies, use its child threads and review briefs. Submit unattended work and long commands through [homebased](../homebased/SKILL.md) and use [fleet](../fleet/SKILL.md) to choose the machine for heavy work.
 
 Run independent work in parallel when it does not contend for the same hardware.
 

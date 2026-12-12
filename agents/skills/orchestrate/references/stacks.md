@@ -8,7 +8,7 @@
 - Typical items:
   - **Stacked:** base is the PR below, and lower head is an ancestor (`git merge-base --is-ancestor`)
   - **Complete:** PR body done; no unresolved review threads
-  - **Reviewed:** one fresh review, plus a delta review per subsequent code commit
+  - **Reviewed:** complete the [selected review rounds](../../use-agents/SKILL.md#default-routing). Record any fixes made after the last round. Review later code changes outside those rounds separately.
   - **CI:** passes on current head SHA
 
 ## Ownership

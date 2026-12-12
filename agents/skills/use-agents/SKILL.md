@@ -1,6 +1,6 @@
 ---
 name: use-agents
-description: Model roster and routing notes for delegating work to Opus 5.5, GPT-6.1 Sol, GPT-6.3 Astra, Sonnet 5.5, and Haiku 5.5 subagents, and Grok for reading X posts. Use when the user says "use agents", "use subagents", names which providers or models to delegate to (for example "only Claude agents", "mostly Opus"), or invokes $use-agents.
+description: Choose an implementer, reviewer, effort and runner. Use when the user requests agents, names a model mix or invokes $use-agents.
 disable-model-invocation: true
 ---
 
@@ -10,7 +10,7 @@ This skill is informational. It describes the models Praveen uses, what each is 
 
 ## Budget
 
-Praveen has two Claude Ultra plans and one $100 Codex plan. Claude capacity is plentiful, so Opus 5.5 does most delegated work. Sol and Astra share the single Codex plan, so spend it on reviews and rare second opinions, not on implementation or exploration.
+Praveen has two Claude Ultra plans and one $100 Codex plan. Astra and Sol share the Codex plan. Allow for required Sol reviews when planning parallel Astra work. Report any missing review if usage runs out.
 
 ## Apply the user's mix
 
@@ -22,18 +22,19 @@ Praveen has two Claude Ultra plans and one $100 Codex plan. Claude capacity is p
 - Keep the selection for the rest of the session until the user changes it
 - If a selected model is unavailable, report it; do not silently substitute another model or a lower effort
 
-The root thread keeps scope, design decisions, integration, and acceptance. The agent terms in your instructions name the runners: in-session subagent, T3 subagent, child thread, and worker. Give each agent you start a self-contained prompt with the objective, owned scope, excluded scope, decided approach, verification commands, stop conditions, and a final report of changed files, check results, and risks. Do not give two writing agents overlapping scope. Inspect every agent's diff; its report is evidence, not proof. Under [orchestrate](../orchestrate/SKILL.md), the implementer's review loop stands in until an irreversible decision needs the diff.
+The root keeps scope, design decisions, integration and acceptance. Give implementers a self-contained brief with the objective, owned and excluded scope, approach, verification, stop conditions and report requirements. Give reviewers only the [independent request](references/review.md#reviewer-request). Avoid overlapping writers. Inspect each diff. Under [orchestrate](../orchestrate/SKILL.md), the implementer's review loop stands in until an irreversible decision needs the diff.
 
 ## Roster
 
-| Model                                              | Use for                                                                                                                                                                                                                                     | Launch                                                                                                                                     |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Claude Opus 5.5 (`claude-opus-5-5`)                | Default model for most work: implementation, tests, migrations, fix passes, bug investigation and root-cause analysis, codebase triage, exploration, verification, computer use, long unattended builds, heavy rewrites, and front-end work | Claude Agent tool with `model: opus`, or [claude-cli.md](references/claude-cli.md) with `claude-opus-5-5` when a specific effort is needed |
-| GPT-6.1 Sol (`gpt-6.1-sol`) at `xhigh`             | Code review, read-only. One fresh review of a finished change set before acceptance (use `gpt-6.2-sol` only when explicitly requested)                                                                                                      | [codex-native.md](references/codex-native.md) in Codex; [codex-cli.md](references/codex-cli.md) elsewhere                                  |
-| GPT-6.3 Astra (`gpt-6.3-astra`) at `low` or `high` | Second opinion only, read-only, and sparingly: a big architecture or design decision, or when the root is stuck after its own attempts. The root keeps the decision. `low` for a focused question, `high` for a broad or high-risk one      | [codex-native.md](references/codex-native.md) in Codex; [codex-cli.md](references/codex-cli.md) elsewhere                                  |
-| Claude Haiku 5.5 (`claude-haiku-5-5`)              | Optional. High-volume mechanical fan-out where following the prompt literally is enough and a cheap check proves it, such as renames, fixtures, inventories, and repeated transforms across many slices                                     | Claude Agent tool with `model: haiku`, or [claude-cli.md](references/claude-cli.md) with `claude-haiku-5-5`                                |
-| Claude Sonnet 5.5 (`claude-sonnet-5-5`)            | Optional, at the root's discretion. Well-scoped work where Opus would be more than the task needs, such as bounded implementation with a cheap check, investigation, or verification                                                        | Claude Agent tool with `model: sonnet`, or [claude-cli.md](references/claude-cli.md) with `claude-sonnet-5-5`                              |
-| Grok 4.5 (`grok-4.5`) at `high`                    | Reading X posts only. Never analysis, review, or implementation                                                                                                                                                                             | `ask-grok` skill                                                                                                                           |
+| Model | Use for | Launch |
+| --- | --- | --- |
+| GPT-6.3 Astra (`gpt-6.3-astra`) | Orchestrated implementation at `high`. Also available for occasional read-only second opinions | [Child thread](../orchestrate/references/briefs.md) for implementation under orchestrate |
+| Claude Opus 5.5 (`claude-opus-5-5`) | Reviews at `high`, investigation, verification, exploration, computer use and implementation outside orchestrate | T3 Claude, Claude Agent or [Claude CLI](references/claude-cli.md) |
+| Gemini 4 Neon (`gemini-4-neon`) | Independent review at `high`, or implementation when selected | T3 Antigravity |
+| GPT-6.1 Sol (`gpt-6.1-sol`) | Independent code review. Use `gpt-6.2-sol` only on request | T3 Codex or [Codex CLI](references/codex-cli.md) |
+| Claude Haiku 5.5 (`claude-haiku-5-5`) | Optional. High-volume mechanical fan-out where following the prompt literally is enough and a cheap check proves it, such as renames, fixtures, inventories, and repeated transforms across many slices | Claude Agent tool with `model: haiku`, or [claude-cli.md](references/claude-cli.md) with `claude-haiku-5-5` |
+| Claude Sonnet 5.5 (`claude-sonnet-5-5`) | Optional, at the root's discretion. Well-scoped work where Opus would be more than the task needs, such as bounded implementation with a cheap check, investigation, or verification | Claude Agent tool with `model: sonnet`, or [claude-cli.md](references/claude-cli.md) with `claude-sonnet-5-5` |
+| Grok 4.5 (`grok-4.5`) at `high` | Reading X posts only. Never analysis, review, or implementation | `ask-grok` skill |
 
 Do not use these unless the user names them: Claude Fable (any version), GPT-6 Luna, GPT-5.6 Sol, or Sol for implementation/exploration. When the user explicitly asks for Sol implementation, decompose into bounded passes after the root decides the design, default Sol to `low` reasoning (never ask Sol to discover architecture), and inspect its diff + run checks in the root. When the user explicitly asks to consult Fable outside T3, run `claude -p --model fable --effort high --permission-mode plan --no-session-persistence` without steering it.
 
@@ -41,22 +42,29 @@ Outside T3, run Claude agents as workers through the Claude CLI with `homebased`
 
 ## Default routing
 
-Send work to **Opus 5.5** unless another row of the roster fits better. Pick the effort from [Opus 5.5 effort levels](#opus-55-effort-levels).
+Under [orchestrate](../orchestrate/SKILL.md), launch **Astra high** for implementation, including follow-up fixes. For other delegated work, default to **Opus 5.5** at the [appropriate effort](#opus-55-effort-levels). Explicit choices win. Choose the reviewer by who implemented the change, regardless of the root model.
+
+| Implementer | Review skill | After fixes | After substantive fixes in round two |
+| --- | --- | --- | --- |
+| Astra, including medium and high | [opus-review](../opus-review/SKILL.md) high | Opus high delta | Neon high general review |
+| Opus or Neon | [sol-review](../sol-review/SKILL.md) xhigh | Sol high delta | Neon high for Opus work, Opus high for Neon work |
+| Astra with Neon review requested | [neon-review](../neon-review/SKILL.md) high | Neon high delta | Opus high general review |
+| Other or unknown | [sol-review](../sol-review/SKILL.md) xhigh | Sol high delta | Opus high general review |
+
+For security or money handling, one [Sol and Terra review](../sol-review/SKILL.md#rounds) replaces the default loop in the table, regardless of implementer. Keep required repository reviews. A named reviewer overrides the default but cannot satisfy a requirement for another model. Honor provider restrictions through the last round. If a required review is unavailable or conflicts with a restriction, report it. Never substitute a different model.
+
+Use the [shared procedure](references/review.md) for requested independent reviews, every orchestrated PR and larger changes. Review related changes together. Skip small reversible changes the root checked unless a review is requested or required.
 
 Use **Sonnet 5.5** when you judge that Opus is more than the task needs, such as a bounded pass with a decided approach and a cheap check, or a long agent loop where the cheaper model is good enough. If a Sonnet pass fails its check twice on the same defect, rerun it on Opus.
 
 Use **Haiku 5.5** only for wide mechanical fan-out, where many cheap slices finish faster than a few Opus runs and a check catches every mistake. Haiku is priced at $0.10/$0.50 per MTok only while the prompt stays under 100K tokens; above that it costs five times as much, while its auto-compaction only starts at 256K. So split the work into slices that each finish well under 100K tokens, such as one directory, file group, or batch of items per agent. If a Haiku pass fails its check or needs a judgment call, rerun it on Opus at `medium` instead of sending repair passes to Haiku.
 
-Send **reviews to Sol at `xhigh`**. For a larger task, run one fresh review of the related change set once the implementation is done and verified; add a second only when another risk area would bloat that prompt. Do not start one reviewer per package or file, do not repeat completed checks, and skip the Sol review for small, reversible changes the root has already checked, except a PR under `orchestrate`, whose brief sets the review loop. When Sol is unavailable or its usage is exhausted, report that and run the review on a fresh Opus at `high`.
-
-Use **Astra sparingly**. Consult it at most once or twice in a task, and only for a decision that is expensive to reverse or when the root is stuck after its own attempts. For an ordinary close call, ask a fresh read-only Opus at `high` instead. Do not consult Astra for routine choices with a conventional default.
-
-A common split: the root decides the design (with an Astra second opinion only on a big decision), Opus implements at `medium` or `high`, Haiku handles any wide mechanical pass, the root verifies, and one fresh Sol `xhigh` review checks the result. No agent replaces the root's diagnosis, architecture, or final acceptance.
+For **second opinions**, consult Astra at most once or twice on hard decisions. Use `low` for a focused question and `high` for a broad or high-risk one. For an ordinary close call, ask a fresh read-only Opus at `high`. The root keeps the decision.
 
 ## Route inside one provider
 
-- **Claude only:** the default routing with no Sol, Astra, or Grok. Reviews go to a fresh Opus at `high`; keep big design decisions in the root
-- **OpenAI only:** Sol for implementation (bounded passes at `low` reasoning) and for reviews at `xhigh`, Astra for second opinions. Say that this draws on the single Codex plan
+- **Claude only.** Use Opus for implementation and a fresh Opus at `high` for review. Omit cross-provider rounds.
+- **OpenAI only.** Use Astra for implementation and Sol for review. Omit cross-provider rounds.
 
 ## Opus 5.5 effort levels
 
@@ -75,7 +83,6 @@ Guidance for delegation:
 - A detailed spec makes effort levels converge. With a precise prompt, `medium` implementation is usually enough; save higher effort for verification
 - An agent you start has no user in the loop. When it must make judgment calls on its own, such as choosing between two valid readings of the data, `high` does that better than `low`
 - Give the agent a way to check its work (tests, a reference implementation, a repro) before raising effort
-- Pattern that works well: implement at `medium`, verify in the root or with a fresh Opus at `high`, then one Sol `xhigh` review of the change set
 - If Opus 5.5 at `xhigh` hits the same problem twice, the approach is probably wrong; return the decision to the root, optionally with an Astra second opinion, instead of raising effort
 
 ## Sonnet 5.5 and Haiku 5.5 effort levels
@@ -94,7 +101,7 @@ Pick the runner from the agent terms in your instructions:
 
 When it is unclear whether a task is short, use a worker outside T3. In T3, use a child thread when it may wait on long work, and a T3 subagent otherwise.
 
-Under [orchestrate](../orchestrate/SKILL.md), launch every implementation pass, PR or stacked-PR task, investigation with a deliverable, and async review or workstream that creates a branch or PR or may start its own agents as a child thread, however short. T3 subagents take only quick read-only leaf work there, such as a lookup or the Sol review an implementer child thread starts in its own review loop. Never run an implementer that starts its own review as a T3 subagent, so T3 subagents never nest.
+Under [orchestrate](../orchestrate/SKILL.md), launch every implementation pass, PR or stacked-PR task, investigation with a deliverable, and async review or workstream that creates a branch or PR or may start its own agents as a child thread, however short. T3 subagents take only quick read-only leaf work, such as a lookup or an independent review. Never nest T3 subagents.
 
 The transport references below still give the model flags, permission rules, prompt contract, and evidence capture to put in the homebased spec.
 
@@ -140,5 +147,6 @@ Briefs point to this section instead of restating it. [orchestrate](../orchestra
 Read [delegate-run.md](references/delegate-run.md) for the shared run directory, prompt contract, and postflight capture, then only the reference for the transport in use:
 
 - [claude-cli.md](references/claude-cli.md): Claude CLI for Opus 5.5, Haiku 5.5, or Sonnet 5.5 with an explicit effort
-- [codex-native.md](references/codex-native.md): Codex `collaboration.spawn_agent` for Sol reviews and Astra
+- [review.md](references/review.md) for independent code reviews
+- [codex-native.md](references/codex-native.md) for Codex `collaboration.spawn_agent` on short tasks
 - [codex-cli.md](references/codex-cli.md): `codex exec` for Sol reviews and Astra outside Codex

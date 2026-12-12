@@ -16,7 +16,7 @@ Use the run directory, prompt contract, and postflight capture in [delegate-run.
 
 ## Read-only review
 
-Write the task to `$delegate_dir/prompts/task.md` before starting print mode. Investigation, and review when Sol is unavailable or the run is Claude-only, default to Opus at `high`:
+Write the task to `$delegate_dir/prompts/task.md` before starting print mode. For an Opus review, use the [independent request](review.md#reviewer-request) at `high`.
 
 ```sh
 claude -p --model claude-opus-5-5 --effort high \
@@ -33,8 +33,6 @@ printf '%s\n' "$delegate_exit_status" > "$delegate_dir/raw/exit-status.txt"
 ```
 
 Run from the repository directory. Add only necessary context directories with `--add-dir`. Plan mode and tool denies are permission controls, not a proof of OS-level isolation. Keep the task read-only, inspect the effective tool permissions, and check the resulting repository state.
-
-Provide the diff, relevant paths, and user constraints without telling the reviewer which conclusion to reach. Do not send prior review verdicts into an independent review.
 
 ## Scoped implementation
 
