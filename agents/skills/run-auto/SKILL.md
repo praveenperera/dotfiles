@@ -46,7 +46,7 @@ The script reads the topic from `RUN_AUTO_NTFY_TOPIC`, falling back to `~/.secre
 
 When two options remain close after you have weighed the evidence, ask a fresh read-only Opus at `high` for a second opinion through the [use-agents](../use-agents/SKILL.md) routing. Give it the goal, the options, the evidence so far, and the constraint that the answer must pick one. Then decide yourself and log the decision with its input as evidence. The advisor advises; the root decides.
 
-Save Astra for the hardest calls, since it shares the single Codex plan with Sol reviews: a decision that is expensive to reverse, or a point where you are stuck after an Opus second opinion. Consult it at most twice in a run, at `low` effort unless the question is broad or high-risk, and log each consultation.
+Save GPT-6.3 Astra for the hardest calls, since it shares the single Codex plan with Sol reviews: a decision that is expensive to reverse, or a point where you are stuck after an Opus second opinion. Consult it at most twice in a run, at `low` effort unless the question is broad or high-risk, and log each consultation.
 
 Do not ask for a second opinion on routine choices with a conventional default.
 
