@@ -2,7 +2,7 @@
 
 ## Select the model and transport
 
-Use `claude-opus-5-5` for Opus. Select the effort from [SKILL.md](../SKILL.md#opus-55-effort-levels). The native Claude Agent tool with `model: opus` uses the session effort. Use the CLI when the task needs a specific effort. Do not use Fable unless the user names it.
+Use `claude-opus-5-5` for Opus. Select the effort from [SKILL.md](../SKILL.md#default-routing). The native Claude Agent tool with `model: opus` uses the session effort. Use the CLI when the task needs a specific effort. Do not use Fable unless the user names it.
 
 Check the installed CLI before using its flags:
 
