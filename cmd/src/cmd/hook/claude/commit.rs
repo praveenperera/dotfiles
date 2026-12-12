@@ -1,6 +1,5 @@
-//! Reads the message a `git commit` call gives on its command line or in a
-//! heredoc, so a check can catch a message git would misread before the
-//! commit lands
+//! Reads a `git commit` message from arguments, a heredoc, or a here-string
+//! so the hook can detect a missing blank line after the subject
 
 use super::shell::Command;
 
@@ -10,7 +9,7 @@ enum Source<'a> {
     /// The first `-m`, which git makes the first paragraph; any later `-m` is
     /// a paragraph of the body
     Flag(&'a str),
-    /// `-F -`, read from the heredoc that feeds the command
+    /// `-F -`, read from the input that feeds the command
     Stdin,
     /// `-F <file>`, an editor, or a reused message, none of which the
     /// command's text holds
@@ -31,7 +30,7 @@ pub fn message<'a>(command: &Command<'a>) -> Option<&'a str> {
 
     match source(args) {
         Source::Flag(message) => Some(message),
-        Source::Stdin => command.heredoc(),
+        Source::Stdin => command.stdin(),
         Source::Elsewhere => None,
     }
 }
