@@ -10,7 +10,7 @@ The root tracks the user's availability. Keep the same task, plan, agents, permi
 - `Availability: away until return` applies when no duration was given.
 - `Availability: away until <absolute timestamp with offset> | reminder <message UUID>` records a timed absence. Keep the task deadline separate.
 
-For a timed absence, [schedule a reminder](../../homebased/references/messages.md#send-at-a-set-time) in the root thread. Set `tasks` to the absolute checklist path. Use the requested duration or `--at` with an absolute timestamp for a specific return time.
+For a timed absence, [schedule a reminder](https://github.com/avencera/homebased/blob/master/.agents/skills/homebased/references/messages.md#send-at-a-set-time) in the root thread. Set `tasks` to the absolute checklist path. Use the requested duration or `--at` with an absolute timestamp for a specific return time.
 
 ```sh
 homebased --json message send --self --steer --in 8h \
@@ -24,7 +24,7 @@ Save `message.deliver_at` and `message.request.message_id` from the waiting resp
 - Check the current availability on every wake, after compaction and before each decision. Honor the cutoff even if delivery is late. Ignore reminders for a superseded window or closed run.
 - Never ask the user questions or send progress alerts. Route agent questions to the root. Make routine decisions and [log](../../show-me-your-work/SKILL.md) the evidence, choices and blockers. Record anything that needs user input under `Deferred decisions`, with the affected step and recommendation.
 - Continue all authorized work. Defer steps that need new permission, including unresolved [ship](../../ship/SKILL.md) confirmations. If all remaining work needs input, preserve the checklist and reminder and end the turn.
-- Follow the usual [model selection](agents.md) and [wait rules](../../homebased/SKILL.md). For measurable improvements, use [hill climbing](hill-climb.md).
+- Follow the usual [model selection](agents.md) and [wait rules](https://github.com/avencera/homebased/blob/master/.agents/skills/homebased/SKILL.md). For measurable improvements, use [hill climbing](hill-climb.md).
 
 ## Return or finish
 

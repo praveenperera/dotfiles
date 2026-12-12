@@ -1,6 +1,6 @@
 # Codex CLI delegation reference
 
-This reference covers read-only reviews and second opinions with `codex exec`. For Astra implementation under `orchestrate`, use the [child thread instructions](briefs.md).
+This reference covers read-only reviews and second opinions with `codex exec`. For Astra implementation under `orchestrate`, use the [child thread instructions](../skills/orchestrate/references/briefs.md).
 
 ## Preflight
 
@@ -40,4 +40,4 @@ printf '%s\n' "$delegate_exit_status" > "$delegate_dir/raw/exit-status.txt"
 
 Add `--json` only when the event stream is useful; `--output-last-message` already captures the final natural-language report. Do not use a priority service tier unless the user explicitly requested it.
 
-For reviews use the [independent request](review.md#reviewer-request). For a second opinion give Astra the goal, options and evidence. The root keeps the decision. Resume a session only for work that needs continuity and was intentionally persisted.
+For reviews use the [independent request](../skills/orchestrate/references/review.md#reviewer-request). For a second opinion give Astra the goal, options and evidence. The root keeps the decision. Resume a session only for work that needs continuity and was intentionally persisted.

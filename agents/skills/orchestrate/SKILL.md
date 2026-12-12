@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: "Coordinate 3+ agents, PRs, stacks or queued jobs. Also use for explicit away mode requests such as I’m away for 8 hours, and for I’m back during an active run."
+description: "Coordinate 3+ agents, PRs, stacks or queued jobs in T3 Code. Also use for explicit away mode requests such as I’m away for 8 hours, and for I’m back during an active run."
 ---
 
 # Orchestrate
@@ -28,7 +28,7 @@ Keep root context small and recovery state on disk. Choose [models and reviewers
 ## Coordinate, don't implement
 
 - Read only agent final reports, the state file, and decision-relevant command output. Read an agent's full diff only for irreversible decisions (such as final acceptance); always check diffs of your own integration fixes.
-- Delegate edits, builds, test loops, CI fixes, log reading, and reviews. Keep in-session subagents to single-turn lookups under ~150K context.
+- Assign edits, builds, tests and reviews using the [launch rules](references/agents.md#launch).
 - Edit only the state file and small integration fixes (a few lines); hand any second edit-build-test cycle on the same problem to a child thread.
 - On wakeup, read the report, update the state file, and hand fixes or PR updates to a child thread.
 
@@ -57,7 +57,7 @@ Keep root context small and recovery state on disk. Choose [models and reviewers
 
 ## Context watches
 
-Compact limits: root `200k`, Claude T3 subagents and child threads `250k`, Codex and in-session subagents none (Codex self-compacts). Record limits and watch ids in the state file's Operations block:
+Compact limits: root `200k`, Claude T3 subagents and child threads `250k`, Codex self-compacts. Record limits and watch ids in the state file's Operations block:
 
 ```bash
 # root: at start and after any restart or manual /compact, at its recorded limit

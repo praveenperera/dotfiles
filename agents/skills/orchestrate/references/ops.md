@@ -1,6 +1,6 @@
 # Operations
 
-Command details are in [homebased threads.md](../../homebased/references/threads.md).
+Command details are in [homebased threads.md](https://github.com/avencera/homebased/blob/master/.agents/skills/homebased/references/threads.md).
 
 ## Blocked or stalled agents
 

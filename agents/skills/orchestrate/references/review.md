@@ -28,7 +28,11 @@ Start a fresh session for every reviewer and round. Give only the repository, ex
 
 > Review `<previous head>..<new head>` independently. Are these changes correct, and did they break anything? Check affected behavior in context. Give severity, `path:line`, a concrete failure scenario and evidence for each finding, or say there are none. Do not edit files, post externally or start agents.
 
-In T3, use one `delegate_task` with `role: "review"` per session. Use the provider instance and option names from `orchestrator_capabilities`. T3 does not enforce read-only access. Compare the reviewed revision or patch before and after each session. Ignore unrelated edits in a shared checkout. If the reviewed content changed or the reviewer wrote files, discard the verdict and report the difference. Preserve other work.
+Compare the reviewed revision or patch before and after each session. Ignore unrelated edits in a shared checkout. If the reviewed content changed or the reviewer wrote files, discard the verdict and report the difference. Preserve other work.
+
+## T3 review sessions
+
+Use one `delegate_task` with `role: "review"` per session. Use the provider instance and option names from `orchestrator_capabilities`. T3 does not enforce read-only access.
 
 | Model | Provider | Effort in `target.options` |
 | --- | --- | --- |
@@ -36,7 +40,7 @@ In T3, use one `delegate_task` with `role: "review"` per session. Use the provid
 | `gemini-4-neon` | Antigravity | `thought_level` |
 | Sol or Astra | Codex | `reasoningEffort` |
 
-Outside T3 use the read-only [Claude](claude-cli.md) or [Codex](codex-cli.md) instructions through homebased. Neon requires T3 Antigravity. If a required reviewer is unavailable, report the missing review and stop. Never substitute a model or count a missing review as clean.
+If a required reviewer is unavailable, report the missing review and stop. Never substitute a model or count a missing review as clean.
 
 ## Decide and stop
 

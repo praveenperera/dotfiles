@@ -9,4 +9,6 @@ Follow the [shared review procedure](../orchestrate/references/review.md). Use a
 
 ## Caller only
 
+For standalone reviews outside T3, launch the [Claude CLI](../../references/claude-cli.md) through homebased. Keep the same review procedure and report any unavailable round.
+
 Check the reported failure, explanation and proposed fix separately. A failing operation can be real even when the suggested cause is wrong. Try the proposed regression test on the reviewed version first. Preserve existing guarantees when choosing the repair.

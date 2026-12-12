@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 A homebased pool is a CI class whose machines cloudlease creates while the pool's jobs wait and deletes when they go idle, stall, or reach the pool's deadline. cloudlease alone holds the provider tokens and decides whether a machine exists, so the work is: decide that the Fleet is not enough, pick the cheapest safe class, get approval, create the pool, submit one job per unit of work, and confirm afterwards that every machine is gone.
 
-The mechanics of pools are in the `homebased` skill's [pools.md](../homebased/references/pools.md). This skill adds when to use them, how to choose, and the limits that cost money.
+The mechanics of pools are in the `homebased` skill's [pools.md](https://github.com/avencera/homebased/blob/master/.agents/skills/homebased/references/pools.md). This skill adds when to use them, how to choose, and the limits that cost money.
 
 ## Requires
 
@@ -94,7 +94,7 @@ Jobs:
 - Set `--kill-after` to the longest job plus a margin. A job runs only on a machine that will outlive its `--kill-after`, so it must fit in the deadline minus the class's boot grace, and in the class's `max_hours` minus boot. Otherwise the job is refused with `pool_deadline_too_close`. Until the pool's first lease names the grace, homebased assumes DigitalOcean's 8 minutes, so on phoenixNAP (20 minutes), queued GCP Flex-start (`gcp-l4-flex`, 18 minutes), and Latitude.sh (15 minutes) give `--deadline` that much slack past `--kill-after`, or an early job a new machine cannot reach in time waits for a running machine's slot or fails with `pool_deadline_too_close`. A machine that has not joined by the end of its grace is deleted by cloudlease and its slot freed.
 - **A job must upload its outputs, and check the upload, before it exits.** A deleted machine takes its local files and the job's log with it.
 - **Make every job safe to rerun.** An interrupted job runs again on its own (see AWS spot above), after its first run may have uploaded part of its output. So name each output after the job's input, upload it whole (write and then rename, or put the object in one call), and skip work whose output already exists. A job that saves checkpoints off the machine as it goes can resume from the last one. For jobs that cannot be rerun, create the pool with `--job-retries 0`. Any other lost machine (`heartbeat_lapsed`, `hard_deadline`) still ends its job `JOB_FAILED` with `machine_released`; fix the cause and resubmit.
-- Wait with `homebased wait --next <job ids>` for runs under an hour. A longer run is long work: run it from a child thread that sleeps with `homebased wait --long <job ids>` (see [long waits](../homebased/references/t3.md#sleeping-on-long-work)). One wait takes at most 16 ids, so for more jobs, start one wait for each group of 16.
+- Wait with `homebased wait --next <job ids>` for runs under an hour. A longer run is long work: run it from a child thread that sleeps with `homebased wait --long <job ids>` (see [long waits](https://github.com/avencera/homebased/blob/master/.agents/skills/homebased/references/t3.md#sleeping-on-long-work)). One wait takes at most 16 ids, so for more jobs, start one wait for each group of 16.
 - When every job has its final event, run `homebased --json pool release <pool>`. That saves the idle tail. Never release while jobs run: release deletes every machine at once.
 
 ## What cloudlease enforces
@@ -113,12 +113,12 @@ Never hold, ask for, or read a provider token or the cloudlease client token. Ne
 
 After the run, `homebased --json pool show <pool>` must show the pool `released` and every machine `released`. A machine released with a cloudlease reason (such as `idle`, `requested`, `hard_deadline`, `heartbeat_lapsed`) is one that cloudlease confirmed gone at the provider. A machine released with `lease_not_found` or `run_not_found` only means cloudlease no longer lists it, which proves nothing about the provider. Tell Praveen when that happens, when a machine stays `releasing` for more than about 10 minutes, or when the pool does not reach `released`. The operator checks in the runbook's "Watching it" section list every provider resource with the Worker's tag; you do not run them.
 
-When a pool stops or ends with a code (`spend_cap_reached`, `run_ended`, `create_failed`, `deadline_too_far`, `unknown_class`, `invalid_request`), tell Praveen the code. These need a budget, stock, or Worker change, not a retry. [pools.md](../homebased/references/pools.md) explains each one.
+When a pool stops or ends with a code (`spend_cap_reached`, `run_ended`, `create_failed`, `deadline_too_far`, `unknown_class`, `invalid_request`), tell Praveen the code. These need a budget, stock, or Worker change, not a retry. [pools.md](https://github.com/avencera/homebased/blob/master/.agents/skills/homebased/references/pools.md) explains each one.
 
 ## Where the details live
 
 - [providers.md](references/providers.md): effective cost, provider facts, classes and caps, unconfirmed numbers, and the worked example
-- homebased `docs/temporary-machines.md` and the `homebased` skill's [pools.md](../homebased/references/pools.md): pool lifecycle, flags, error codes
+- homebased `docs/temporary-machines.md` and the `homebased` skill's [pools.md](https://github.com/avencera/homebased/blob/master/.agents/skills/homebased/references/pools.md): pool lifecycle, flags, error codes
 - `~/code/research/dev-infra/cloudlease/README.md`: the cloudlease design, live test results, and the temporary machines contract
 - `~/code/research/dev-infra/batch-compute-providers/README.md`: provider research, the speed model, and the afv-clean reference run
 - `~/code/private-workbench/ops/cloudlease/machines-deploy.md`: deploying the Worker, classes, caps, and operator checks

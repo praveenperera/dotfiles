@@ -1,7 +1,5 @@
 # Choose agents
 
-Use this reference directly for a single task or review. Start the full [orchestration workflow](../SKILL.md) only when it applies.
-
 ## Provider limits
 
 Only an explicit restriction limits every role and round to one provider. “Use Opus” selects Opus for the requested role and still permits Sol review.
@@ -26,4 +24,4 @@ A named reviewer overrides the default. Keep required repository reviews. For se
 
 ## Launch
 
-Use the [runner guide](../../homebased/references/t3.md#choosing-the-runner) in T3. Outside T3, default to a [worker](../../homebased/references/worker.md). For CLI runs, use the [run directory and brief](delegate-run.md) with [Claude](claude-cli.md) or [Codex](codex-cli.md). For reviews, give each reviewer only the [independent request](review.md#reviewer-request).
+Use [child threads](briefs.md) for implementation, PRs, phases and long work. Reserve [T3 subagents](https://github.com/avencera/homebased/blob/master/.agents/skills/homebased/references/t3.md#choosing-the-runner) (`delegate_task`) for short read-only tasks, including [independent reviews](review.md#reviewer-request). Never nest them.

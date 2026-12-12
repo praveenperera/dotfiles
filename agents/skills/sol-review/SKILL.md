@@ -9,6 +9,8 @@ Use the [shared review procedure](../orchestrate/references/review.md) with GPT-
 
 ## Rounds
 
+For standalone reviews outside T3, launch the [Codex CLI](../../references/codex-cli.md) through homebased. Keep the same review procedure and report any unavailable round.
+
 - **Round limit.** Default to two Sol rounds unless the user specifies another limit. For [security or money handling](../orchestrate/references/review.md#security-or-money-handling), follow the paired review procedure instead of this loop.
 - **Effort.** Use Sol `xhigh` for the general review and Sol `high` for the fresh delta after fixes. An explicit `xhigh` request keeps Sol at `xhigh` through round three if those rounds run.
 

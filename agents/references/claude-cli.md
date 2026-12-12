@@ -2,7 +2,7 @@
 
 ## Select the model and transport
 
-Use `claude-opus-5-5` for Opus. Select the effort from [the model guide](agents.md#default-routing). The native Claude Agent tool with `model: opus` uses the session effort. Use the CLI when the task needs a specific effort. Do not use Fable unless the user names it.
+Use `claude-opus-5-5` for Opus. Select the effort from [the model guide](../skills/orchestrate/references/agents.md#default-routing). The native Claude Agent tool with `model: opus` uses the session effort. Use the CLI when the task needs a specific effort. Do not use Fable unless the user names it.
 
 Check the installed CLI before using its flags:
 
@@ -16,7 +16,7 @@ Use the run directory, prompt contract, and postflight capture in [delegate-run.
 
 ## Read-only review
 
-Write the task to `$delegate_dir/prompts/task.md` before starting print mode. For an Opus review, use the [independent request](review.md#reviewer-request) at `high`.
+Write the task to `$delegate_dir/prompts/task.md` before starting print mode. For an Opus review, use the [independent request](../skills/orchestrate/references/review.md#reviewer-request) at `high`.
 
 ```sh
 claude -p --model claude-opus-5-5 --effort high \

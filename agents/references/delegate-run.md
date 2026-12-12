@@ -13,7 +13,7 @@ mkdir -p "$delegate_dir/prompts" "$delegate_dir/raw"
 
 ## Prompt contract
 
-For a code review use only the [independent request](review.md#reviewer-request). For other tasks include these fields.
+For a code review use only the [independent request](../skills/orchestrate/references/review.md#reviewer-request). For other tasks include these fields.
 
 - **Mode:** `read-only analysis` or `implementation`
 - **Objective & Success condition:** concrete outcome and how completion is checked
