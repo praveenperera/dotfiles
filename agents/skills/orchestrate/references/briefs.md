@@ -1,10 +1,15 @@
 # Briefs
 
-Resolve [model and review selection](agents.md) before launch. Use the target machine's provider instance from `homebased --json t3 projects`. Pass the selected model and effort explicitly so a project's saved default cannot change the assignment. For the default implementation child, use
+Resolve [model and review selection](agents.md) before launch. Use the target machine's provider instance from `homebased --json t3 projects`. Choose one command and specify the model and effort explicitly.
 
 ```sh
+# small, well-defined change
 homebased t3 launch --child --project <project> --message-file <brief> \
-  --provider <codex-instance> --model gpt-6.3-astra --model-option reasoningEffort=high
+  --provider <codex-instance> --model gpt-6.3-astra --model-option reasoningEffort=medium
+
+# complex change, correctness risk or handoff
+homebased t3 launch --child --project <project> --message-file <brief> \
+  --provider <claude-instance> --model claude-opus-5-5 --model-option effort=high
 ```
 
 For a remote child, pass `--machine <machine>` to both `t3 projects` and `t3 launch`. Homebased appends parent coordinates and wait/report commands. Change the launch options when the user chooses another model or effort.
@@ -39,6 +44,7 @@ Long work (child thread): follow ~/.agents/skills/homebased/references/t3.md. Su
 Long work (T3 subagent): read-only leaf work finishing this turn. Start no waits or agents; report blocked if either is needed.
 
 Review loop: after verification and before opening the PR, follow <review skill or paired review path> with <models, efforts and rounds>. Use fresh read-only sessions and verify the reviewed content stayed unchanged. Report blocked if a concern survives two fixes. Report only the final verdict.
+Handoff (Astra medium only): track correction rounds and follow “Second substantive correction” in ~/.agents/skills/orchestrate/references/agents.md before making a second substantive fix.
 PR: open a draft (`draft: true`) unless asked for ready. List known limits in its body. <No PR: omit this line and skip or name the review.>
 
 Shared resources: do not delete files, reorder queues, rebase/merge other PRs, or take unowned locks; request them in your report.
