@@ -28,7 +28,7 @@ The root keeps scope, design decisions, integration and acceptance. Give impleme
 
 | Model | Use for | Launch |
 | --- | --- | --- |
-| GPT-6.3 Astra (`gpt-6.3-astra`) | Orchestrated implementation at `high`. Also available for occasional read-only second opinions | [Child thread](../orchestrate/references/briefs.md) for implementation under orchestrate |
+| GPT-6.3 Astra (`gpt-6.3-astra`) | Orchestrated implementation at `high`. Read-only second opinions | [Child thread](../orchestrate/references/briefs.md) for implementation under orchestrate |
 | Claude Opus 5.5 (`claude-opus-5-5`) | Reviews at `high`, investigation, verification, exploration, computer use and implementation outside orchestrate | T3 Claude, Claude Agent or [Claude CLI](references/claude-cli.md) |
 | Gemini 4 Neon (`gemini-4-neon`) | Independent review at `high`, or implementation when selected | T3 Antigravity |
 | GPT-6.1 Sol (`gpt-6.1-sol`) | Independent code review. Use `gpt-6.2-sol` only on request | T3 Codex or [Codex CLI](references/codex-cli.md) |
@@ -52,8 +52,6 @@ Under [orchestrate](../orchestrate/SKILL.md), launch **Astra high** for implemen
 For security or money handling, use the [paired review](#security-or-money-handling). Keep required repository reviews. A named reviewer overrides the default but cannot satisfy a requirement for another model. Honor provider restrictions through the last round. If a required review is unavailable or conflicts with a restriction, report it. Never substitute a different model.
 
 Use the [shared procedure](references/review.md) for requested independent reviews, every orchestrated PR and larger changes. Review related changes together. Skip small reversible changes the root checked unless a review is requested or required.
-
-For **second opinions**, consult Astra at most once or twice on hard decisions. Use `low` for a focused question and `high` for a broad or high-risk one. For an ordinary close call, ask a fresh read-only Opus at `high`. The root keeps the decision.
 
 ## Security or money handling
 
