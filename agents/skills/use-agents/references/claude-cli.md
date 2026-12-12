@@ -2,7 +2,7 @@
 
 ## Select the model and transport
 
-Use the explicit model ID for the routed model: `claude-opus-5-5`, `claude-haiku-5-5`, or `claude-sonnet-5-5`. Pick the effort from the effort tables in [SKILL.md](../SKILL.md). The native Claude Agent tool with `model: opus`, `haiku`, or `sonnet` selects the model but inherits the session effort; use the CLI when the task needs a specific effort. Do not use Fable unless the user names it.
+Use `claude-opus-5-5` for Opus. Select the effort from [SKILL.md](../SKILL.md#opus-55-effort-levels). The native Claude Agent tool with `model: opus` uses the session effort. Use the CLI when the task needs a specific effort. Do not use Fable unless the user names it.
 
 Check the installed CLI before using its flags:
 
@@ -36,7 +36,7 @@ Run from the repository directory. Add only necessary context directories with `
 
 ## Scoped implementation
 
-Use a native writer with explicit owned paths when available. For CLI implementation, adapt the review command: set the routed model and effort (Opus at `medium` or `high`, Haiku at `medium`, or Sonnet at `medium`), use `--permission-mode acceptEdits`, remove the edit-tool denies, and retain `Agent,Task` denies plus `--permission-prompts none`. Allow only the specific local verification commands needed by the task through the installed permission controls. Do not use permission-bypass flags to avoid a headless prompt.
+Use a native writer with explicit owned paths when available. For CLI implementation, adapt the review command: use Opus at `medium` or `high`, use `--permission-mode acceptEdits`, remove the edit-tool denies, and retain `Agent,Task` denies plus `--permission-prompts none`. Allow only the specific local verification commands needed by the task through the installed permission controls. Do not use permission-bypass flags to avoid a headless prompt.
 
 Keep commits, staging, publication, messages, external writes, and nested delegation outside the worker's scope, unless the brief grants them, such as one review of the worker's change. If a needed command is denied, report the exact command; the root can run an already-authorized check or adjust the scoped invocation. Do not change global permissions.
 

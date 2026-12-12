@@ -32,8 +32,6 @@ The root keeps scope, design decisions, integration and acceptance. Give impleme
 | Claude Opus 5.5 (`claude-opus-5-5`) | Reviews at `high`, investigation, verification, exploration, computer use and implementation outside orchestrate | T3 Claude, Claude Agent or [Claude CLI](references/claude-cli.md) |
 | Gemini 4 Neon (`gemini-4-neon`) | Independent review at `high`, or implementation when selected | T3 Antigravity |
 | GPT-6.1 Sol (`gpt-6.1-sol`) | Independent code review. Use `gpt-6.2-sol` only on request | T3 Codex or [Codex CLI](references/codex-cli.md) |
-| Claude Haiku 5.5 (`claude-haiku-5-5`) | Optional. High-volume mechanical fan-out where following the prompt literally is enough and a cheap check proves it, such as renames, fixtures, inventories, and repeated transforms across many slices | Claude Agent tool with `model: haiku`, or [claude-cli.md](references/claude-cli.md) with `claude-haiku-5-5` |
-| Claude Sonnet 5.5 (`claude-sonnet-5-5`) | Optional, at the root's discretion. Well-scoped work where Opus would be more than the task needs, such as bounded implementation with a cheap check, investigation, or verification | Claude Agent tool with `model: sonnet`, or [claude-cli.md](references/claude-cli.md) with `claude-sonnet-5-5` |
 | Grok 4.5 (`grok-4.5`) at `high` | Reading X posts only. Never analysis, review, or implementation | `ask-grok` skill |
 
 Do not use these unless the user names them: Claude Fable (any version), GPT-6 Luna, GPT-5.6 Sol, or Sol for implementation/exploration. When the user explicitly asks for Sol implementation, decompose into bounded passes after the root decides the design, default Sol to `low` reasoning (never ask Sol to discover architecture), and inspect its diff + run checks in the root. When the user explicitly asks to consult Fable outside T3, run `claude -p --model fable --effort high --permission-mode plan --no-session-persistence` without steering it.
@@ -54,10 +52,6 @@ Under [orchestrate](../orchestrate/SKILL.md), launch **Astra high** for implemen
 For security or money handling, one [Sol and Terra review](../sol-review/SKILL.md#rounds) replaces the default loop in the table, regardless of implementer. Keep required repository reviews. A named reviewer overrides the default but cannot satisfy a requirement for another model. Honor provider restrictions through the last round. If a required review is unavailable or conflicts with a restriction, report it. Never substitute a different model.
 
 Use the [shared procedure](references/review.md) for requested independent reviews, every orchestrated PR and larger changes. Review related changes together. Skip small reversible changes the root checked unless a review is requested or required.
-
-Use **Sonnet 5.5** when you judge that Opus is more than the task needs, such as a bounded pass with a decided approach and a cheap check, or a long agent loop where the cheaper model is good enough. If a Sonnet pass fails its check twice on the same defect, rerun it on Opus.
-
-Use **Haiku 5.5** only for wide mechanical fan-out, where many cheap slices finish faster than a few Opus runs and a check catches every mistake. Haiku is priced at $0.10/$0.50 per MTok only while the prompt stays under 100K tokens; above that it costs five times as much, while its auto-compaction only starts at 256K. So split the work into slices that each finish well under 100K tokens, such as one directory, file group, or batch of items per agent. If a Haiku pass fails its check or needs a judgment call, rerun it on Opus at `medium` instead of sending repair passes to Haiku.
 
 For **second opinions**, consult Astra at most once or twice on hard decisions. Use `low` for a focused question and `high` for a broad or high-risk one. For an ordinary close call, ask a fresh read-only Opus at `high`. The root keeps the decision.
 
@@ -85,10 +79,6 @@ Guidance for delegation:
 - Give the agent a way to check its work (tests, a reference implementation, a repro) before raising effort
 - If Opus 5.5 at `xhigh` hits the same problem twice, the approach is probably wrong; return the decision to the root, optionally with an Astra second opinion, instead of raising effort
 
-## Sonnet 5.5 and Haiku 5.5 effort levels
-
-Use Sonnet at `medium` for implementation and `high` for investigation and review; never `xhigh` or `max`. Use Haiku at `low` for lookups, inventories, and classifications and `medium` for mechanical edits; never `max`.
-
 ## Choose the runner
 
 Pick the runner from the agent terms in your instructions:
@@ -111,7 +101,7 @@ When work splits into many parallel agents, such as coverage slices, a race betw
 
 1. Before launching, state the done condition and the report the fan-out must return. For a race, declare the selection rule up front: first pass, rank all, or best of.
 2. Launch every agent at once. Each brief stands alone and names its slice, how to verify, and the exact commits and method when it measures. Each agent reports `PASS`, `ISSUES`, or `BLOCKED` with evidence, and lists every issue it can prove, not only the first.
-3. When the user asks one coordinator to run the fan-out, such as an Opus `high` agent that starts Haiku subagents, that coordinator drains them and sends the single report. Grant it nested delegation in its brief.
+3. If the user asks one coordinator to manage the agents, the coordinator collects all results and sends one report. Grant it nested delegation in its brief.
 4. Drop a result that lacks the commits or method its brief named and respawn that agent once. A second miss is a gap, and a gap is never a pass. If an agent drops out, continue without it and note it.
 5. Report one compact table of results, one-line evidenced issues, gaps and dropouts, and the race rule when used. Do not paste raw agent output.
 
@@ -146,7 +136,7 @@ Briefs point to this section instead of restating it. [orchestrate](../orchestra
 
 Read [delegate-run.md](references/delegate-run.md) for the shared run directory, prompt contract, and postflight capture, then only the reference for the transport in use:
 
-- [claude-cli.md](references/claude-cli.md): Claude CLI for Opus 5.5, Haiku 5.5, or Sonnet 5.5 with an explicit effort
+- [claude-cli.md](references/claude-cli.md): Claude CLI for Opus 5.5 with an explicit effort
 - [review.md](references/review.md) for independent code reviews
 - [codex-native.md](references/codex-native.md) for Codex `collaboration.spawn_agent` on short tasks
 - [codex-cli.md](references/codex-cli.md): `codex exec` for Sol reviews and Astra outside Codex

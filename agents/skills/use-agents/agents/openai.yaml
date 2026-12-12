@@ -1,6 +1,6 @@
 interface:
   display_name: "Use Agents"
-  short_description: "Route work to Astra, Opus, Neon, Sol, Haiku or Sonnet"
+  short_description: "Route work to Astra, Opus, Neon or Sol"
   default_prompt: "Use $use-agents to delegate this task to the models I prefer."
 policy:
   allow_implicit_invocation: false
