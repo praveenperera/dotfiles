@@ -7,7 +7,7 @@ CLI transports share one lightweight scratch directory and prompt contract. Tran
 Run from the repository root and put the prompt in `$delegate_dir/prompts/task.md`:
 
 ```sh
-delegate_dir="_scratch/use-agents/$(date +%Y%m%d-%H%M%S)-$$"
+delegate_dir="_scratch/agent-runs/$(date +%Y%m%d-%H%M%S)-$$"
 mkdir -p "$delegate_dir/prompts" "$delegate_dir/raw"
 ```
 

@@ -1,6 +1,6 @@
 # Briefs
 
-Resolve [model and review selection](../../use-agents/SKILL.md#default-routing) before launch. Use the target machine's provider instance from `homebased --json t3 projects`. Pass the selected model and effort explicitly so a project's saved default cannot change the assignment. For the default implementation child, use
+Resolve [model and review selection](agents.md) before launch. Use the target machine's provider instance from `homebased --json t3 projects`. Pass the selected model and effort explicitly so a project's saved default cannot change the assignment. For the default implementation child, use
 
 ```sh
 homebased t3 launch --child --project <project> --message-file <brief> \
@@ -14,7 +14,7 @@ For a remote child, pass `--machine <machine>` to both `t3 projects` and `t3 lau
 Do not send a PR-producing brief missing any of these:
 
 - **Rules and progress:** Rules line pointing to `<run-dir>/TASKS.md` ("Rules"), and Progress line with this agent's progress file path.
-- **Review loop.** For security or money handling, replace the entire template review line with the [review pair for the implementer](../../use-agents/SKILL.md#security-or-money-handling). For other changes, default to [opus-review](../../opus-review/SKILL.md) for Astra and [sol-review](../../sol-review/SKILL.md) for Opus or Neon. For any override, including [neon-review](../../neon-review/SKILL.md), replace the entire line. Specify the allowed rounds and keep required repository reviews.
+- **Review loop.** Name the [selected review skill](agents.md#default-routing) and allowed rounds. For security or money handling, specify the [review pair](review.md#security-or-money-handling) instead. Keep required repository reviews.
 - **PR.** Open every orchestrated PR as a draft (`draft: true`) unless the user asked for ready, regardless of size or repo ship-plan settings. Only the root marks it ready when the user asks or authorizes merge.
 - **Not yours:** every parallel branch touching adjacent files (by branch name), plus other excluded paths or work.
 
@@ -35,10 +35,10 @@ Verification: <commands and pass condition>
 Progress (child thread only): after each item, update <abs progress file path> with done, left, and commit SHAs.
 
 <keep one Long work line>
-Long work (child thread): follow "Long work" in ~/.agents/skills/use-agents/SKILL.md. Submit long work and sleep with `homebased wait --long`. Send one `homebased thread report` only when done, failed, or blocked (never for a progress update).
+Long work (child thread): follow ~/.agents/skills/homebased/references/t3.md. Submit long work and sleep with `homebased wait --long`. Send one `homebased thread report` only when done, failed, or blocked (never for a progress update).
 Long work (T3 subagent): read-only leaf work finishing this turn. Start no waits or agents; report blocked if either is needed.
 
-Review loop: after verification and before opening the PR, follow ~/.agents/skills/opus-review/SKILL.md. Use fresh delegate_task sessions for Opus high, one Opus high delta after fixes and one final Neon high general review only after substantive delta fixes. Forbid edits and verify the reviewed content stayed unchanged. Report blocked if a concern survives two fixes. Report only the final verdict.
+Review loop: after verification and before opening the PR, follow <review skill or paired review path> with <models, efforts and rounds>. Use fresh read-only sessions and verify the reviewed content stayed unchanged. Report blocked if a concern survives two fixes. Report only the final verdict.
 PR: open a draft (`draft: true`) unless asked for ready. List known limits in its body. <No PR: omit this line and skip or name the review.>
 
 Shared resources: do not delete files, reorder queues, rebase/merge other PRs, or take unowned locks; request them in your report.

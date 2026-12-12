@@ -5,7 +5,7 @@ description: "Coordinate 3+ subagents, child threads, PRs, PR stacks, or queued 
 
 # Orchestrate
 
-Keep root context small and recovery state on disk. Unless the user specifies otherwise, **GPT-6.3 Astra at high implements, and Opus 5.5 at high reviews**. After fixes, use a fresh Opus high delta review. Only if that requires substantive fixes, get one final Neon high general review on the corrected head. Follow [use-agents](../use-agents/SKILL.md#default-routing) for other implementers, user overrides and paired reviews for security or money handling.
+Keep root context small and recovery state on disk. Choose [models and reviewers](references/agents.md) before writing briefs.
 
 | Read | When |
 |---|---|
@@ -26,7 +26,7 @@ Keep root context small and recovery state on disk. Unless the user specifies ot
 ## Coordinate, don't implement
 
 - Read only agent final reports, the state file, and decision-relevant command output. Read an agent's full diff only for irreversible decisions (such as final acceptance); always check diffs of your own integration fixes.
-- Delegate edits, builds, test loops, CI fixes, log reading, and reviews. Keep in-session subagents to single-turn lookups under ~150K context (100K on Haiku).
+- Delegate edits, builds, test loops, CI fixes, log reading, and reviews. Keep in-session subagents to single-turn lookups under ~150K context.
 - Edit only the state file and small integration fixes (a few lines); hand any second edit-build-test cycle on the same problem to a child thread.
 - On wakeup, read the report, update the state file, and hand fixes or PR updates to a child thread.
 

@@ -44,7 +44,7 @@ The script reads the topic from `RUN_AUTO_NTFY_TOPIC`, falling back to `~/.secre
 
 ## Decide hard calls
 
-When two options remain close after you have weighed the evidence, ask a fresh read-only Opus at `high` for a second opinion through the [use-agents](../use-agents/SKILL.md) routing. Give it the goal, the options, the evidence so far, and the constraint that the answer must pick one. Then decide yourself and log the decision with its input as evidence. The advisor advises; the root decides.
+When two options remain close after you have weighed the evidence, ask a fresh read-only Opus at `high` for a second opinion. Give it the goal, the options, the evidence so far, and the constraint that the answer must pick one. Then decide yourself and log the decision with its input as evidence. The advisor advises; the root decides.
 
 Reserve Astra second opinions for decisions that are expensive to reverse or still unresolved after an Opus second opinion. Limit these consultations to two per run. Use `low` effort unless the question is broad or high-risk. Log each consultation. This limit applies only to advice.
 
@@ -52,7 +52,7 @@ Do not ask for a second opinion on routine choices with a conventional default.
 
 ## Delegate through homebased
 
-Use [default routing](../use-agents/SKILL.md#default-routing) for implementation and independent review before acceptance. When [orchestrate](../orchestrate/SKILL.md) applies, use its child threads and review briefs. Submit unattended work and long commands through [homebased](../homebased/SKILL.md) and use [fleet](../fleet/SKILL.md) to choose the machine for heavy work.
+Use [default routing](../orchestrate/references/agents.md#default-routing) for implementation and independent review before acceptance. When [orchestrate](../orchestrate/SKILL.md) applies, use its child threads and review briefs. Submit unattended work and long commands through [homebased](../homebased/SKILL.md) and use [fleet](../fleet/SKILL.md) to choose the machine for heavy work.
 
 Run independent work in parallel when it does not contend for the same hardware.
 

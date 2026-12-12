@@ -1,6 +1,6 @@
 # Codex CLI delegation reference
 
-This reference covers read-only reviews and second opinions with `codex exec`. For Astra implementation under `orchestrate`, use the [child thread instructions](../../orchestrate/references/briefs.md).
+This reference covers read-only reviews and second opinions with `codex exec`. For Astra implementation under `orchestrate`, use the [child thread instructions](briefs.md).
 
 ## Preflight
 

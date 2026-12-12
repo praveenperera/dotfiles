@@ -1,6 +1,10 @@
 # Independent code review
 
-Use this procedure for [Opus](../../opus-review/SKILL.md), [Neon](../../neon-review/SKILL.md) and [Sol](../../sol-review/SKILL.md). The selected skill sets the models, efforts and exceptions. For security or money handling, replace the default loop with [one paired review](../SKILL.md#security-or-money-handling). Honor the user's model, provider, round and read-only limits. Keep required repository checks. Report any conflict that prevents a required review.
+Use this procedure for [Opus](../../opus-review/SKILL.md), [Neon](../../neon-review/SKILL.md) and [Sol](../../sol-review/SKILL.md). The selected skill sets the models, efforts and exceptions. For security or money handling, replace the default loop with [one paired review](#security-or-money-handling). Honor the user's model, provider, round and read-only limits. Keep required repository checks. Report any conflict that prevents a required review.
+
+## Security or money handling
+
+For authentication, permissions, cryptography, secrets, keys, signing, funds, payments, wallets or backup and recovery of keys or funds, run one parallel round. Pair the [primary reviewer](agents.md#default-routing) with a fresh Astra (`gpt-6.3-astra`) at `high`. Give both the same [independent request](#reviewer-request). Verify findings, fix confirmed defects and rerun checks.
 
 ## Caller only
 

@@ -53,7 +53,7 @@ fn prints_the_plan_and_how_this_host_runs_it() {
                 "plan: sol 6.1 xhigh review → commit → push → deploy → clean\n",
                 "skipped: settle (not in a T3 thread)\n",
                 "host: none\n",
-                "sol via: the Codex review command",
+                "sol via: the Codex review command linked from ship/SKILL.md#sol",
                 "wait: submit through homebased and end the turn",
             ],
             &["t3_background_wait"],

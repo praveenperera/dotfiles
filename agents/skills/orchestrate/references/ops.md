@@ -21,7 +21,7 @@ Command details are in [homebased threads.md](../../homebased/references/threads
 ## Context limits
 
 - Adjust within: root 150-250K; Claude agents 200-300K (up to model ceiling only to finish a nearly done item).
-- Keep watches below the model's Claude Code auto-compact ceiling in `~/.claude/settings.json`: 375K Opus 5.5, 256K Sonnet 5.5 and Haiku 5.5.
+- Keep watches below the model's Claude Code auto-compact ceiling in `~/.claude/settings.json` (375K for Opus 5.5).
 - To change a limit, run `homebased thread unwatch <watch-id>` first, then `homebased --json thread watch <ref> --context-above <limit> --action compact` (a new limit adds a second watch, and the lower limit still fires first). Log the change and reason in settled decisions and the new id in Operations.
 - Rerunning a watch at the same limit reuses a live watch or re-arms an ended one (e.g., `caller_gone`).
 

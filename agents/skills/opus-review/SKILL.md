@@ -5,7 +5,7 @@ description: Review one change with Claude Opus 5.5 and verify the findings. Use
 
 # Opus review
 
-Follow the [shared review procedure](../use-agents/references/review.md). Use a fresh **Opus 5.5** (`claude-opus-5-5`) at `high` for the general review and, after fixes, for the delta. If the delta requires substantive fixes, run one final **Gemini 4 Neon** (`gemini-4-neon`) general review at `high` on the corrected head.
+Follow the [shared review procedure](../orchestrate/references/review.md). Use a fresh **Opus 5.5** (`claude-opus-5-5`) at `high` for the general review and, after fixes, for the delta. If the delta requires substantive fixes, run one final **Gemini 4 Neon** (`gemini-4-neon`) general review at `high` on the corrected head.
 
 ## Caller only
 

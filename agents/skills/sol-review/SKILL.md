@@ -5,11 +5,11 @@ description: Run a GPT-6.1 Sol review of one change and triage the findings. Use
 
 # Sol review
 
-Use the [shared review procedure](../use-agents/references/review.md) with GPT-6.1 Sol (`gpt-6.1-sol`). Use GPT-6.2 Sol (`gpt-6.2-sol`) only when explicitly requested. Finishing a change alone does not invoke this skill.
+Use the [shared review procedure](../orchestrate/references/review.md) with GPT-6.1 Sol (`gpt-6.1-sol`). Use GPT-6.2 Sol (`gpt-6.2-sol`) only when explicitly requested. Finishing a change alone does not invoke this skill.
 
 ## Rounds
 
-- **Round limit.** Default to two Sol rounds unless the user specifies another limit. For [security or money handling](../use-agents/SKILL.md#security-or-money-handling), follow the paired review procedure instead of this loop.
+- **Round limit.** Default to two Sol rounds unless the user specifies another limit. For [security or money handling](../orchestrate/references/review.md#security-or-money-handling), follow the paired review procedure instead of this loop.
 - **Effort.** Use Sol `xhigh` for the general review and Sol `high` for the fresh delta after fixes. An explicit `xhigh` request keeps Sol at `xhigh` through round three if those rounds run.
 
 ## Final review after fixes at the cap
