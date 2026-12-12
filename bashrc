@@ -25,3 +25,9 @@ fi
 
 # Added by Antigravity CLI installer
 export PATH="/Users/praveen/.local/bin:$PATH"
+
+# >>> grok installer >>>
+export PATH="$HOME/.grok/bin:$PATH"
+[[ -r "$HOME/.grok/completions/bash/grok.bash" ]] && source "$HOME/.grok/completions/bash/grok.bash"
+if [[ -r "$HOME/.grok/completions/bash/gork.bash" ]]; then source "$HOME/.grok/completions/bash/gork.bash"; fi
+# <<< grok installer <<<
