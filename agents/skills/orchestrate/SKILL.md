@@ -5,7 +5,7 @@ description: "Coordinate 3+ subagents, child threads, PRs, PR stacks, or queued 
 
 # Orchestrate
 
-Keep root context small and recovery state on disk. Unless the user specifies otherwise, **GPT-6.3 Astra at high implements, and Opus 5.5 at high reviews**. After fixes, use a fresh Opus high delta review. Only if that requires substantive fixes, get one final Neon high general review on the corrected head. Follow [use-agents](../use-agents/SKILL.md#default-routing) for other implementers, user overrides and required Sol and Terra reviews.
+Keep root context small and recovery state on disk. Unless the user specifies otherwise, **GPT-6.3 Astra at high implements, and Opus 5.5 at high reviews**. After fixes, use a fresh Opus high delta review. Only if that requires substantive fixes, get one final Neon high general review on the corrected head. Follow [use-agents](../use-agents/SKILL.md#default-routing) for other implementers, user overrides and paired reviews for security or money handling.
 
 | Read | When |
 |---|---|

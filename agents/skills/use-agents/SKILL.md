@@ -49,11 +49,20 @@ Under [orchestrate](../orchestrate/SKILL.md), launch **Astra high** for implemen
 | Astra with Neon review requested | [neon-review](../neon-review/SKILL.md) high | Neon high delta | Opus high general review |
 | Other or unknown | [sol-review](../sol-review/SKILL.md) xhigh | Sol high delta | Opus high general review |
 
-For security or money handling, one [Sol and Terra review](../sol-review/SKILL.md#rounds) replaces the default loop in the table, regardless of implementer. Keep required repository reviews. A named reviewer overrides the default but cannot satisfy a requirement for another model. Honor provider restrictions through the last round. If a required review is unavailable or conflicts with a restriction, report it. Never substitute a different model.
+For security or money handling, use the [paired review](#security-or-money-handling). Keep required repository reviews. A named reviewer overrides the default but cannot satisfy a requirement for another model. Honor provider restrictions through the last round. If a required review is unavailable or conflicts with a restriction, report it. Never substitute a different model.
 
 Use the [shared procedure](references/review.md) for requested independent reviews, every orchestrated PR and larger changes. Review related changes together. Skip small reversible changes the root checked unless a review is requested or required.
 
 For **second opinions**, consult Astra at most once or twice on hard decisions. Use `low` for a focused question and `high` for a broad or high-risk one. For an ordinary close call, ask a fresh read-only Opus at `high`. The root keeps the decision.
+
+## Security or money handling
+
+For changes to authentication, permissions, cryptography, keys, secrets, funds, payments, wallets, signing or backup and recovery of keys or funds, run one parallel review round. Pair the first reviewer from the routing table with a fresh GPT-6.3 Astra session at `high`.
+
+- For Astra work, use Opus `high` plus Astra, or Neon `high` plus Astra when the user requests Neon.
+- For Opus, Neon or other work, use Sol `xhigh` plus Astra.
+
+Give both reviewers the same [independent request](references/review.md#reviewer-request). Verify each finding, fix confirmed defects and rerun checks. This round replaces the default review loop. Keep any additional reviews the repository or user requires.
 
 ## Route inside one provider
 

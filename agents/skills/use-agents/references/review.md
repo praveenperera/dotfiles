@@ -1,6 +1,6 @@
 # Independent code review
 
-Use this procedure for [Opus](../../opus-review/SKILL.md), [Neon](../../neon-review/SKILL.md) and [Sol](../../sol-review/SKILL.md). The selected skill sets the models, efforts and exceptions. For security or money handling, replace the default loop with [Sol and Terra](../../sol-review/SKILL.md#rounds). Honor the user's model, provider, round and read-only limits. Keep required repository checks. Report any conflict that prevents a required review.
+Use this procedure for [Opus](../../opus-review/SKILL.md), [Neon](../../neon-review/SKILL.md) and [Sol](../../sol-review/SKILL.md). The selected skill sets the models, efforts and exceptions. For security or money handling, replace the default loop with [one paired review](../SKILL.md#security-or-money-handling). Honor the user's model, provider, round and read-only limits. Keep required repository checks. Report any conflict that prevents a required review.
 
 ## Caller only
 
@@ -30,7 +30,7 @@ In T3, use one `delegate_task` with `role: "review"` per session. Use the provid
 | --- | --- | --- |
 | `claude-opus-5-5` | Claude | `effort` |
 | `gemini-4-neon` | Antigravity | `thought_level` |
-| Sol or Terra | Codex | `reasoningEffort` |
+| Sol or Astra | Codex | `reasoningEffort` |
 
 Outside T3 use the read-only [Claude](claude-cli.md) or [Codex](codex-cli.md) instructions through homebased. Neon requires T3 Antigravity. If a required reviewer is unavailable, report the missing review and stop. Never substitute a model or count a missing review as clean.
 
@@ -39,7 +39,7 @@ Outside T3 use the read-only [Claude](claude-cli.md) or [Codex](codex-cli.md) in
 1. Check each finding against the code. Merge duplicates. Judge impact, reachability, likelihood and cost. Fix confirmed, realistic failures with a proportionate change. Write a failing test first where practical and check the nearest case that must still work. For a read-only request, report and stop.
 2. Record rare or disproportionate cases as known limits, including in the PR body when authorized. Ask before accepting a limit that risks keys, funds or user data. Drop false positives and speculation with a reason. Keep unresolved claims explicit.
 3. Stop when there is nothing to fix. After each fix, run formatting, lint, tests and required repository checks on the new head. If the same issue survives two fixes, stop and report a design problem.
-4. Below the cap (two primary rounds by default), start a fresh delta review with the same primary model. Fix confirmed failures in the fixes or behavior they affect. Record unrelated issues separately.
+4. For the paired security or money review, stop after checks unless the user or repository requires further review. For other reviews below the cap (two primary rounds by default), start a fresh delta review with the same primary model. Fix confirmed failures in the fixes or behavior they affect. Record unrelated issues separately.
 5. At the cap, only substantive fixes trigger the selected skill's final general review on the corrected head. Skip this round for minor notes or known limits alone. Run the reviewer directly. Check the findings, fix confirmed defects and rerun checks. **Stop after this review.** Never start another review loop. Report any recurring design flaw.
 
 Lead with decisions needed, then list reviewed and final heads, models, efforts and finding counts by round, fixes and tests, known limits, dropped and unresolved findings, check results and scratch path. Identify changes made after the last review. These skills authorize local fixes and checks only. Commits, pushes and PR edits require separate authorization.

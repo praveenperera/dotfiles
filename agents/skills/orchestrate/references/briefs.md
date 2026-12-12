@@ -14,7 +14,7 @@ For a remote child, pass `--machine <machine>` to both `t3 projects` and `t3 lau
 Do not send a PR-producing brief missing any of these:
 
 - **Rules and progress:** Rules line pointing to `<run-dir>/TASKS.md` ("Rules"), and Progress line with this agent's progress file path.
-- **Review loop.** For security or money handling, replace the entire template review line with [sol-review](../../sol-review/SKILL.md#rounds) using Sol `xhigh` and Terra `max` in parallel, regardless of implementer. For other changes, default to [opus-review](../../opus-review/SKILL.md) for Astra and [sol-review](../../sol-review/SKILL.md) for Opus or Neon. For any override, including [neon-review](../../neon-review/SKILL.md), replace the entire line. Specify the allowed rounds and keep required repository reviews.
+- **Review loop.** For security or money handling, replace the entire template review line with the [review pair for the implementer](../../use-agents/SKILL.md#security-or-money-handling). For other changes, default to [opus-review](../../opus-review/SKILL.md) for Astra and [sol-review](../../sol-review/SKILL.md) for Opus or Neon. For any override, including [neon-review](../../neon-review/SKILL.md), replace the entire line. Specify the allowed rounds and keep required repository reviews.
 - **PR.** Open every orchestrated PR as a draft (`draft: true`) unless the user asked for ready, regardless of size or repo ship-plan settings. Only the root marks it ready when the user asks or authorizes merge.
 - **Not yours:** every parallel branch touching adjacent files (by branch name), plus other excluded paths or work.
 
