@@ -207,6 +207,12 @@ pub enum MainCmd {
         subcommand: crate::cmd::agy::AgyCmd,
     },
 
+    /// Import Cursor agent runs into the chat history
+    Cursor {
+        #[command(subcommand)]
+        subcommand: crate::cmd::cursor::CursorCmd,
+    },
+
     /// ai5090 fleet operations
     #[command(visible_alias = "fl", arg_required_else_help = true)]
     Fleet {

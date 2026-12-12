@@ -5,9 +5,11 @@ pub mod better_context;
 pub mod billing;
 pub mod bootstrap;
 pub mod cache;
+mod chat_history;
 pub mod cloudflare;
 pub mod codex;
 pub mod crate_versions;
+mod cursor;
 pub mod digitalocean;
 pub mod file;
 pub mod fleet;
@@ -130,6 +132,7 @@ pub fn run(sh: &Shell, args: &[OsString]) -> Result<()> {
             file::run_with_flags(sh, file_flags)
         }
         MainCmd::Agy { subcommand } => agy::run(subcommand),
+        MainCmd::Cursor { subcommand } => cursor::run(subcommand),
         MainCmd::Fleet { subcommand } => {
             let fleet_flags = fleet::Fleet { subcommand };
             fleet::run_with_flags(sh, fleet_flags)

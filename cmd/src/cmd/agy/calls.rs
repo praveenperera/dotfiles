@@ -19,59 +19,7 @@ use super::proto::{
     stop_reason_name, ChatModel, Media, PlannerResponse, Seconds, Step, StepType, ToolCall,
     ToolDefinition, UserInput,
 };
-use super::rows::{canonical, content_hash, node_hash};
-
-/// A piece of content in its stored form, with its hash
-pub struct Content {
-    pub text: String,
-    pub hash: String,
-}
-
-impl Content {
-    fn new(value: &Value) -> Self {
-        let text = canonical(value);
-        let hash = content_hash(&text);
-        Self { text, hash }
-    }
-}
-
-/// One message at its position in a conversation
-pub struct Entry {
-    pub role: String,
-    pub message: Content,
-    pub node: String,
-    pub parent: String,
-    pub depth: u32,
-}
-
-/// One model call, ready to become rows
-pub struct Call {
-    /// The call's `gen_metadata` index, which Antigravity never reuses within a conversation
-    pub index: u32,
-    pub request_id: String,
-    pub ts_ms: i64,
-    pub model: String,
-    pub response_model: String,
-    pub reasoning_effort: String,
-    pub failed: bool,
-    pub status_code: u16,
-    pub error: String,
-    pub latency_ms: i64,
-    pub ttft_ms: i64,
-    /// prompt tokens including cache reads, as Gemini's promptTokenCount counts them
-    pub input_tokens: u64,
-    pub cache_read_tokens: u64,
-    pub cache_write_tokens: u64,
-    pub output_tokens: u64,
-    pub reasoning_tokens: u64,
-    pub system: Option<Rc<Content>>,
-    pub tools: Option<Rc<Content>>,
-    /// the request's conversation, oldest first
-    pub history: Vec<Rc<Entry>>,
-    pub params: String,
-    /// empty for a failed call
-    pub response: String,
-}
+use super::rows::{canonical, push_message, Call, Content, Entry};
 
 /// What the import saw, for the summary it prints
 #[derive(Default)]
@@ -134,21 +82,7 @@ struct History {
 impl History {
     fn push(&mut self, value: Value) {
         let role = value["role"].as_str().unwrap_or_default().to_owned();
-        let message = Content::new(&value);
-        let parent = self
-            .entries
-            .last()
-            .map(|entry| entry.node.clone())
-            .unwrap_or_default();
-        let node = node_hash(&parent, &message.hash);
-        let depth = u32::try_from(self.entries.len() + 1).unwrap_or(u32::MAX);
-        self.entries.push(Rc::new(Entry {
-            role,
-            message,
-            node,
-            parent,
-            depth,
-        }));
+        push_message(&mut self.entries, role, &value);
     }
 
     fn apply(&mut self, step: &Step, stats: &mut Stats) {

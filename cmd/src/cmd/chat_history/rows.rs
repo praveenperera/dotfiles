@@ -7,20 +7,12 @@
 //! since Antigravity's messages never pass through the proxy
 
 use std::collections::HashSet;
+use std::rc::Rc;
 
 use chrono::DateTime;
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-
-use super::calls::{Call, Content};
-use super::conversation::Conversation;
-
-/// The wire format the rows' messages and responses use
-const FORMAT: &str = "gemini";
-
-/// The source, provider and session prefix of imported rows
-pub const SOURCE: &str = "antigravity";
 
 /// JSON with sorted keys and no HTML escaping, which serde_json's default map gives
 pub fn canonical(value: &Value) -> String {
@@ -99,25 +91,11 @@ struct RequestRow<'a> {
 
 /// The conversation a call belongs to
 pub struct Session {
+    pub source: Source,
     pub id: String,
     pub parent_id: String,
-    /// the Google account, named as the proxy names its auth files, or empty when unknown
+    /// Account identifier when known
     pub auth_id: String,
-}
-
-impl Session {
-    pub fn new(conversation: &Conversation, auth_id: Option<String>) -> Self {
-        let session = |id: &str| format!("{SOURCE}:{id}");
-        Self {
-            id: session(&conversation.id),
-            parent_id: conversation
-                .parent_id
-                .as_deref()
-                .map(session)
-                .unwrap_or_default(),
-            auth_id: auth_id.unwrap_or_default(),
-        }
-    }
 }
 
 /// NDJSON waiting for upload, one buffer per table
@@ -167,11 +145,11 @@ impl Request {
         let row = RequestRow {
             ts: &ts,
             request_id: &call.request_id,
-            source: SOURCE,
+            source: session.source.name(),
             session_id: &session.id,
             parent_session_id: &session.parent_id,
-            format: FORMAT,
-            provider: SOURCE,
+            format: session.source.format(),
+            provider: session.source.name(),
             model: &call.model,
             response_model: &call.response_model,
             auth_id: &session.auth_id,
@@ -223,14 +201,14 @@ impl Recorder {
         let session_id = session.id.as_str();
         let ts = clickhouse_time(call.ts_ms);
         if let Some(system) = call.system.as_deref() {
-            self.blob("system", system, &ts);
+            self.blob(session, "system", system, &ts);
         }
         if let Some(tools) = call.tools.as_deref() {
-            self.blob("tools", tools, &ts);
+            self.blob(session, "tools", tools, &ts);
         }
 
         for entry in &call.history {
-            self.blob("message", &entry.message, &ts);
+            self.blob(session, "message", &entry.message, &ts);
             if !self.nodes.insert(format!("{session_id}|{}", entry.node)) {
                 continue;
             }
@@ -254,7 +232,7 @@ impl Recorder {
     }
 
     /// Writes a blob unless this run already did; empty content has no blob, as in the proxy
-    fn blob(&mut self, kind: &str, content: &Content, ts: &str) {
+    fn blob(&mut self, session: &Session, kind: &str, content: &Content, ts: &str) {
         if blob_ref(Some(content)).is_empty() {
             return;
         }
@@ -264,7 +242,7 @@ impl Recorder {
             let row = BlobRow {
                 hash: &content.hash,
                 kind,
-                format: FORMAT,
+                format: session.source.format(),
                 bytes: content.text.len(),
                 content: &content.text,
                 first_seen: ts,
@@ -292,4 +270,91 @@ fn blob_ref(content: Option<&Content>) -> &str {
 
 fn clamp_u32(value: i64) -> u32 {
     u32::try_from(value.max(0)).unwrap_or(u32::MAX)
+}
+#[derive(Clone, Copy)]
+pub enum Source {
+    Antigravity,
+    Cursor,
+}
+impl Source {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Antigravity => "antigravity",
+            Self::Cursor => "cursor",
+        }
+    }
+    fn format(self) -> &'static str {
+        match self {
+            Self::Antigravity => "gemini",
+            Self::Cursor => "cursor",
+        }
+    }
+}
+/// A piece of content in its stored form, with its hash
+pub struct Content {
+    pub text: String,
+    pub hash: String,
+}
+
+impl Content {
+    pub fn new(value: &Value) -> Self {
+        let text = canonical(value);
+        let hash = content_hash(&text);
+        Self { text, hash }
+    }
+}
+
+/// One message at its position in a conversation
+pub struct Entry {
+    pub role: String,
+    pub message: Content,
+    pub node: String,
+    pub parent: String,
+    pub depth: u32,
+}
+
+/// One model call or Cursor run, ready to become rows
+pub struct Call {
+    /// Provider sequence number within the conversation
+    pub index: u32,
+    pub request_id: String,
+    pub ts_ms: i64,
+    pub model: String,
+    pub response_model: String,
+    pub reasoning_effort: String,
+    pub failed: bool,
+    pub status_code: u16,
+    pub error: String,
+    pub latency_ms: i64,
+    pub ttft_ms: i64,
+    /// Prompt tokens including cache reads
+    pub input_tokens: u64,
+    pub cache_read_tokens: u64,
+    pub cache_write_tokens: u64,
+    pub output_tokens: u64,
+    pub reasoning_tokens: u64,
+    pub system: Option<Rc<Content>>,
+    pub tools: Option<Rc<Content>>,
+    /// the request's conversation, oldest first
+    pub history: Vec<Rc<Entry>>,
+    pub params: String,
+    /// Empty for a failed call
+    pub response: String,
+}
+
+pub fn push_message(entries: &mut Vec<Rc<Entry>>, role: String, value: &Value) {
+    let message = Content::new(value);
+    let parent = entries
+        .last()
+        .map(|entry| entry.node.clone())
+        .unwrap_or_default();
+    let node = node_hash(&parent, &message.hash);
+    let depth = u32::try_from(entries.len() + 1).unwrap_or(u32::MAX);
+    entries.push(Rc::new(Entry {
+        role,
+        message,
+        node,
+        parent,
+        depth,
+    }));
 }

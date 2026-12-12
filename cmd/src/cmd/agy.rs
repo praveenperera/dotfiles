@@ -9,11 +9,9 @@
 //! both on its own while agy is busy, and nothing that reaches Google while it is idle
 
 mod calls;
-mod clickhouse;
 pub(crate) mod conversation;
 pub(crate) mod proto;
 mod quota;
-mod rows;
 mod state;
 #[cfg(test)]
 mod tests;
@@ -28,6 +26,7 @@ use std::path::{Path, PathBuf};
 use clap::{Args, Subcommand};
 use eyre::{bail, Result, WrapErr};
 
+use super::chat_history::{clickhouse, rows, ConnectionArgs};
 use calls::Stats;
 use clickhouse::ClickHouse;
 use conversation::{login_account, Conversation};
@@ -71,37 +70,6 @@ pub enum AgyCmd {
     /// as a standing service
     #[command(visible_alias = "w")]
     Watch(WatchArgs),
-}
-
-/// Where the chat history ClickHouse is and how to sign in to it
-#[derive(Debug, Clone, Args)]
-pub struct ConnectionArgs {
-    #[arg(long, default_value = "http://forge.camel-scylla.ts.net:8123")]
-    endpoint: String,
-
-    #[arg(long, default_value = "chat")]
-    user: String,
-
-    /// Defaults to ~/.config/chat-history/password
-    #[arg(long)]
-    password_file: Option<PathBuf>,
-}
-
-impl ConnectionArgs {
-    fn connect(&self, home: &Path) -> Result<ClickHouse> {
-        let password_file = self
-            .password_file
-            .clone()
-            .unwrap_or_else(|| home.join(".config/chat-history/password"));
-        let password = fs::read_to_string(&password_file).wrap_err_with(|| {
-            format!(
-                "reading the ClickHouse password from {}",
-                password_file.display()
-            )
-        })?;
-
-        ClickHouse::new(&self.endpoint, &self.user, password.trim())
-    }
 }
 
 #[derive(Debug, Clone, Args)]
@@ -604,4 +572,19 @@ fn default_state_path(home: &Path) -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| home.join(".local/state"));
     base.join("agy-import/uploaded.json")
+}
+impl Session {
+    fn new(conversation: &Conversation, auth_id: Option<String>) -> Self {
+        let session = |id: &str| format!("antigravity:{id}");
+        Self {
+            source: rows::Source::Antigravity,
+            id: session(&conversation.id),
+            parent_id: conversation
+                .parent_id
+                .as_deref()
+                .map(session)
+                .unwrap_or_default(),
+            auth_id: auth_id.unwrap_or_default(),
+        }
+    }
 }
