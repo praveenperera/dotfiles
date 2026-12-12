@@ -4,7 +4,7 @@ The root tracks the user's availability. Keep the same task, plan, agents, permi
 
 ## Enter or update
 
-“I’m away for 8 hours” or `@orchestrate away` takes effect immediately. Reuse the current `TASKS.md`. For a new solo task, create `_scratch/<short-task>/TASKS.md` with the goal, limits and next steps. Keep one availability line near the top.
+“Enable away mode”, “I’m away for 8 hours” or `@orchestrate away` takes effect immediately. Reuse the current `TASKS.md`. For a new solo task, create `_scratch/<short-task>/TASKS.md` with the [recovery instructions](state-file.md#template), goal, limits and next steps. Keep one availability line near the top.
 
 - `Availability: available` is the default.
 - `Availability: away until return` applies when no duration was given.
