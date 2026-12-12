@@ -1,9 +1,11 @@
 ---
 name: orchestrate
-description: "Coordinate 3+ subagents, child threads, PRs, PR stacks, or queued jobs across a long run with a compaction-safe state file. Not for single-turn subagents or fanout hand-offs."
+description: "Coordinate 3+ agents, PRs, stacks or queued jobs. Also use for explicit away mode requests such as I’m away for 8 hours, and for I’m back during an active run."
 ---
 
 # Orchestrate
+
+Work independently by default. When the user says “I’m away for 8 hours” or “I’m back”, follow [away mode](references/away.md) in the same run. Check `Availability` in `TASKS.md` on resume. For a solo task in away mode, use only that reference and the checklist.
 
 Keep root context small and recovery state on disk. Choose [models and reviewers](references/agents.md) before writing briefs.
 
@@ -17,8 +19,8 @@ Keep root context small and recovery state on disk. Choose [models and reviewers
 
 ## Start
 
-1. Rename the root thread to `ROOT: <short description>` via `t3_thread_update` (`action: "rename"`, omit `threadId`). Child threads that orchestrate keep a plain title.
-2. Settle scope before spawning any sweeps or implementers: goals, done conditions, out-of-scope items, and ownership. Batch all clarifying questions.
+1. For a new run, rename the root thread to `ROOT: <short description>` via `t3_thread_update` (`action: "rename"`, omit `threadId`). Child threads that orchestrate keep a plain title.
+2. Settle scope before spawning any sweeps or implementers: goals, done conditions, out-of-scope items, and ownership. Defer unresolved questions in away mode.
 3. Create the run directory and state file per [state-file.md](references/state-file.md) before starting agents.
 4. If a brief relies on an old doc, note, or issue, verify its files and architecture with one quick read-only lookup (`Explore` or grep) before spawning.
 5. Set the watches in [Context watches](#context-watches).
@@ -49,9 +51,9 @@ Keep root context small and recovery state on disk. Choose [models and reviewers
 
 ## Decide and log
 
-- Make reversible calls yourself and log one line (time, decision, reason) in settled decisions. Batch questions for the user only on irreversible, outward-facing, or user-reserved calls.
+- Make reversible calls yourself and log one line (time, decision, reason) in settled decisions. Ask only for decisions that need the user. While away, record them for later and continue independent work.
 - Log user corrections in the state file and send each only to the affected agents, naming them.
-- Send status at phase boundaries, on user schedule, or when asked (not per event). Format every status, milestone ping, and report page per [status.md](references/status.md).
+- While the user is available, send status at phase boundaries, on user schedule, or when asked (not per event). Format every status, milestone ping, and report page per [status.md](references/status.md).
 
 ## Context watches
 

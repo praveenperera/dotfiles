@@ -1,7 +1,0 @@
-interface:
-  display_name: "Run Auto"
-  short_description: "Finish work unattended with review and a decision log"
-  default_prompt: "Use $run-auto to interview me, then finish this task unattended and keep a decision log."
-
-policy:
-  allow_implicit_invocation: false

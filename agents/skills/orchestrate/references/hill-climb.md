@@ -22,7 +22,7 @@ Hill climbing only finishes a design; it can't replace one. Compare the floor/sp
 
 ## Stop
 
-Besides the stop conditions in the skill, stop when several consecutive experiments fail to beat the best result and an Astra review of the remaining ideas finds none worth the cost.
+Stop when several consecutive experiments fail to beat the best result and an Astra review of the remaining ideas finds none worth the cost.
 
 ## Report
 

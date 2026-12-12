@@ -1,6 +1,6 @@
 interface:
   display_name: "Orchestrate"
-  short_description: "Coordinate subagents, child threads, PRs, or jobs with a small root context"
+  short_description: "Coordinate work and defer questions while you are away"
   default_prompt: "Use $orchestrate to coordinate this work across subagents and child threads with a state file."
 
 policy:

@@ -20,7 +20,7 @@ The same run saves the plan as `_scratch/ship/<task>/plan.json` and prints a `sa
 
 - When it exits with `unknown word`, the words were a sentence or a typo rather than resolver words, such as `nice ship`, `looks good, no need to deploy`, or `delpoy`. Read what the user meant, translate it into resolver words (nothing at all for a plain "ship it"), and run the resolver once more with those. When the message asked to ship without `/ship`, skip the first run and translate it directly.
 - On any other nonzero exit, or when the translated words fail too, report the error line and stop.
-- Otherwise show the `ship:`, `plan:`, and any `skipped:` lines, then the concrete actions each step will take in this checkout: the branch, the files or hunks to commit, the PR target, the deploy commands with their placeholders filled, and what clean will remove. After a translation, also show how you read the request, such as `read "no need to deploy" as -deploy`. Then start in the same turn; the invocation is the go-ahead. Inside `/run-auto`, also log the plan in the decision log.
+- Otherwise show the `ship:`, `plan:`, and any `skipped:` lines, then the concrete actions each step will take in this checkout: the branch, the files or hunks to commit, the PR target, the deploy commands with their placeholders filled, and what clean will remove. After a translation, also show how you read the request, such as `read "no need to deploy" as -deploy`. Then start in the same turn; the invocation is the go-ahead. In [away mode](../orchestrate/references/away.md), log the plan. If any rule below requires user input, defer shipping and record the decision for their return.
 - Stop and wait for the go-ahead instead when the output has `confirm: wait for go-ahead`, from the `confirm` word, when you are not confident how to translate the request, or when the plan is not obvious for the work, as in the cases below. Put every question in the same message as the plan, and start once they are answered.
 - Ask instead of assuming when the repository is new to the table, which the `ship:` line shows as `default fallback` or `external fallback`. Ask which steps it should use and what deploy means there, and offer to add its entry to [repos.toml](repos.toml) before running.
 - Also ask when anything is unclear: which changes belong to this task, such as unrelated edits or unpushed commits you cannot attribute; a placeholder the notes don't settle; or a plan that looks wrong for the work, such as a deploy for a docs-only change.
@@ -30,7 +30,7 @@ Words: a bare or `+` step adds it, `-step` removes it, `only` replaces the defau
 
 ## Authorization
 
-Invoking `/ship`, or a message that directly asks to ship this work, is explicit authorization for every step in its resolved plan, including merge, deploy, and publish, once any open questions are answered and, with `confirm`, the user gives the go-ahead. It holds inside `/run-auto`. It authorizes nothing else: no force-push, history rewrite, or `--no-verify`; no step the plan lacks; and no deletion of anything this run did not create.
+Invoking `/ship`, or a message that directly asks to ship this work, is explicit authorization for every step in its resolved plan, including merge, deploy, and publish, once any open questions are answered and, with `confirm`, the user gives the go-ahead. This also applies in away mode. It authorizes nothing else: no force-push, history rewrite, or `--no-verify`; no step the plan lacks; and no deletion of anything this run did not create.
 
 ## Status mode
 

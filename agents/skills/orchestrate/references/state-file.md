@@ -12,6 +12,7 @@ Put each run in its own `_scratch/<short-task>/` (pick another name if taken): `
 - One line per settled decision; when overriding an earlier decision, delete the old line and log the change in `JOURNAL.md`.
 - Record every id when created: T3 subagent task and thread ids, child thread ids with machine and parent, homebased task/job/wait/watch ids (with limits), scheduled task ids, and PR numbers.
 - Record commands in the exact form that worked.
+- Preserve availability and deferred decisions on every rewrite. On resume, check [away mode](away.md) before acting. A missing availability line means available.
 
 ## Template
 
@@ -21,6 +22,8 @@ Put each run in its own `_scratch/<short-task>/` (pick another name if taken): `
 Re-read this first after compaction.
 
 Run directory: <abs path, e.g. /home/me/code/app/_scratch/auth-migration>
+Availability: available
+Deferred decisions: none
 
 ## Goals
 <!-- One row per user goal in their words; update Standing on every status -->

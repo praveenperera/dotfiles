@@ -28,7 +28,7 @@ The current setup does not use `~/.aws/credentials`.
 
 ## Values in `~/.secrets.zsh` used by agent skills
 
-The `run-auto` skill sends ntfy notifications to the topic in `RUN_AUTO_NTFY_TOPIC`. Anyone who knows the topic can read and post to it, so keep it out of Git:
+`orchestrate` in [away mode](../agents/skills/orchestrate/references/away.md) sends ntfy notifications to the topic in `RUN_AUTO_NTFY_TOPIC`. Anyone who knows the topic can read and post to it, so keep it out of Git:
 
 ```sh
 export RUN_AUTO_NTFY_TOPIC="..."
