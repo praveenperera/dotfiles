@@ -4,16 +4,18 @@ For runs expected to last at least an hour, the root starts `model-results.tsv` 
 
 ## Record outcomes
 
-Add one row per implementation attempt from normal reports. Use a stable domain such as `compiler` or `ci`. Keep the task key across handoffs. Update the same task and child thread row on resume. A new owner gets a new row.
+**Keep logging cheap.** Use only the state file and reports already in hand. Write one short row per implementation attempt. Mark gaps `unknown`. Never fetch transcripts, request extra reports or analyze performance just to fill a row.
+
+Keep the domain and task key across handoffs. Update the same task and child thread row on resume. A new owner gets a new row.
 
 - Record actual models and efforts, reviewers in order, substantive correction rounds and elapsed seconds from launch to first implementation and to the outcome, including checks, reviews and fixes.
-- Use `verified` only after required checks and reviews pass. Other outcomes are `handoff`, `blocked`, `failed` or `cancelled`. Mark missing evidence `unknown`. Distinguish missing reviews from `none` required. Note external delays and link evidence. Omit secrets.
+- Use `verified` only after required checks and reviews pass. Other outcomes are `handoff`, `blocked`, `failed` or `cancelled`. Distinguish missing reviews from `none` required. Note external delays and link evidence. Omit secrets.
 
 ## Decide once
 
-At the first normal update at or after one hour from the original start, check **only this run**. Compare similar work by verified results, regressions, rework and total time. Discount external waits. Keep the current choice if evidence is weak. If a change would help, use the [routing rules](agents.md#when-progress-stalls). Record the decision and reason in `TASKS.md` and mark the check done, even if nothing changed.
+At the first normal update after one hour, scan this run's recent rows for repeated failures or rework. Keep the current choice unless the evidence supports a [change](agents.md#when-progress-stalls). Record the decision and reason in one line in `TASKS.md` and mark the check done.
 
-Keep recording outcomes. On resume, preserve the original check time and skip a completed check. Do not poll, start another agent or schedule a timer. Review the log again or compare earlier runs only on request.
+Keep logging after the check. Preserve its status on resume. Do not poll, start another agent or schedule a timer. Save the log at close without a performance report. Analyze results in depth or compare runs only on request.
 
 ## Save for later
 

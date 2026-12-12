@@ -31,7 +31,7 @@ Keep root context small and recovery state on disk. Choose [models and reviewers
 - Read only agent final reports, the state file, and decision-relevant command output. Read an agent's full diff only for irreversible decisions (such as final acceptance); always check diffs of your own integration fixes.
 - Assign edits, builds, tests and reviews using the [launch rules](references/agents.md#launch).
 - Edit only the run records and small integration fixes (a few lines); hand any second edit-build-test cycle on the same problem to a child thread.
-- On wakeup, read the report and update the state file. For long runs, log outcomes and reassess model choices once at the first update after one hour. Assign follow-up work to a child thread.
+- On wakeup, read the report, update the state file and assign follow-up work to a child thread. For long runs, keep logging cheap. Copy facts from reports and make one quick model check after an hour. Only analyze performance in depth on request.
 
 ## Agents
 
