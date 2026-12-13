@@ -42,6 +42,8 @@ These are configured roles and addresses, not proof that a machine is online. Co
 
 ## Extra compute beyond the Fleet
 
+For a pool or GitHub Actions runner, start with the smallest size that fits the job and deadline. Consider `cloudlease cpu --seconds 30` during a busy phase on the Linux host. See [how to size a pool or runner](../cloud-machines/SKILL.md#size-a-pool-or-github-actions-runner) for the optional check and saved results.
+
 When a task needs more compute than these machines can give in time, rent it through these tools rather than ad hoc scripts. Every rental is billable: ask Praveen before creating one.
 
 - CPU batch work (many independent jobs): homebased pools of temporary machines leased through cloudlease, on phoenixNAP, AWS Spot, or GCP Compute Engine (Spot, On-Demand, and Flex-start, pinned to personal project `gen-lang-client-0828469940`). Each machine joins the Fleet and runs ordinary homebased jobs, and cloudlease enforces a hard deadline, an orphan sweep, and spend caps. AWS Spot is usually cheapest for compute, with up to **1.1 TB/month** of free egress across the AWS Organization (100 GB direct + 1 TB pulled from same-region S3 through CloudFront Pay-As-You-Go; AWS is not in Cloudflare's Bandwidth Alliance). Read the `cloud-machines` skill to pick the provider and class.

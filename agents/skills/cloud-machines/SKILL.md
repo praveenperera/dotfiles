@@ -24,6 +24,25 @@ The mechanics of pools are in the `homebased` skill's [pools.md](https://github.
 3. CPU batch work runs on the Fleet when it can finish there by its deadline: `forge` costs nothing. Estimate its wall time on `forge` from one timed unit and the memory it can have (the `fleet` skill). For the afv-clean reference run, retired `code` needed about 22 hours while GPU jobs shared it and about 11 hours without them.
 4. Use a pool only when the Fleet cannot finish in time, or Praveen asks for one. Say which in the approval request.
 
+## Size a pool or GitHub Actions runner
+
+Start with the smallest class that fits the work, RAM, disk, bandwidth and deadline. Size each job or shard separately. A serial step gets little benefit from 64 CPUs. For a larger class, give the reason, such as a faster timed run on the same input or a memory limit.
+
+For a new workload or an expensive run, consider a CPU check during a busy phase. This is optional. Use [Cloudlease 0.3.0 or later](https://github.com/avencera/cloudlease/blob/master/crates/cloudlease-cli/README.md#check-cpu-use-during-a-job) on the Linux machine that runs the work. In a pool, put the check inside the job. A separate job can land on a different machine. In GitHub Actions, use the same step as the work.
+
+```sh
+cloudlease cpu --seconds 30 >&2 &
+sampler=$!
+status=0
+./run-batch.sh || status=$?
+wait "$sampler" || true
+exit "$status"
+```
+
+- The report covers the whole host. Check other jobs and thread limits. Repeat during the busiest phase if the window included setup or idle time.
+- If 90% of samples use 8 CPUs or fewer on a 64-CPU host, try a smaller class or fit more independent jobs with `--slots`. Allow for peak RAM and disk per job. If a smaller host stays busy, compare time and total cost on the same input before moving up.
+- To keep a check after release, add `--save` on a Cloudlease machine with access to its lease file. The CLI reads it directly. Review the last 16 checks per run with `cloudlease machines runs --all --since 7d` from a configured host. Without `--save`, the check stays local.
+
 ## Ask Praveen first
 
 Creating a pool creates billable machines. Before `pool create`, get Praveen's approval for: the class, `--max`, `--deadline`, `--spend-cap`, your effective-cost estimate, the worst case, and the expected wall time. On an hourly provider the worst case is the spend cap plus one hour per machine, because the hour that crosses the cap bills when it starts. Skip the request only when he already approved this run with these limits or looser ones; a higher limit is a new request.
