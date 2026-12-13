@@ -30,7 +30,7 @@ Start with the smallest class that fits the work, RAM, disk, bandwidth and deadl
 
 For an optional CPU check during typical work, use [Cloudlease 0.3.1 or later](https://github.com/avencera/cloudlease/blob/master/crates/cloudlease-cli/README.md#check-cpu-use-during-a-job) on the Linux machine that runs the work. In a pool, put the check inside the job. A separate job can land on a different machine.
 
-In GitHub Actions, run the check in the same step as the work. The Cloudlease runner uses the `runner` account. Only root can read the lease file, so add `--no-save` to keep the report in the job log. Leave the lease file and its permissions unchanged.
+In GitHub Actions, run the check alongside the build in the same step. On a Cloudlease runner that already permits passwordless sudo and has a verified, root-owned Cloudlease 0.3.1 or later installed, replace only the first line below with `sudo -n /usr/local/bin/cloudlease cpu --seconds 30 >&2 &`. This lets the sampler read the lease and save automatically. The CLI never invokes sudo. Never run the build or a binary from the checkout as root. Leave lease permissions unchanged.
 
 ```sh
 cloudlease cpu --seconds 30 >&2 &
