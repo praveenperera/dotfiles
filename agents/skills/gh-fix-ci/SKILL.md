@@ -11,7 +11,7 @@ A request to fix CI authorizes diagnosis, scoped local repairs, and relevant loc
 
 ## Quick start
 
-For a slow job, check which step takes the time before increasing the runner size. On Linux, consider `cloudlease cpu --seconds 30` beside that step in an authorized run. Check each shard separately. Compare time, peak RAM and cost on the same input. See the [optional sizing check](../cloud-machines/SKILL.md#size-a-pool-or-github-actions-runner) for examples and saved results.
+For a slow job, check which step takes the time before increasing the runner size. With Cloudlease 0.3.1 or later on Linux, consider `cloudlease cpu --seconds 30 --no-save` during that step in an authorized run. Read the report in the job log. Check each shard separately. Compare time, peak RAM and cost on the same input. See the [optional sizing check](../cloud-machines/SKILL.md#size-a-pool-or-github-actions-runner) for examples and saved results.
 
 - `cmd ship ci-failures <number-or-url>` (or resolve the current branch PR with `gh pr view --json number,url`)
 - Flags: `--json`, `--repo owner/name`, `--max-lines 200`, `--context 40`

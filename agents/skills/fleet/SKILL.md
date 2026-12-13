@@ -42,7 +42,7 @@ These are configured roles and addresses, not proof that a machine is online. Co
 
 ## Extra compute beyond the Fleet
 
-For a pool or GitHub Actions runner, start with the smallest size that fits the job and deadline. Consider `cloudlease cpu --seconds 30` during a busy phase on the Linux host. See [how to size a pool or runner](../cloud-machines/SKILL.md#size-a-pool-or-github-actions-runner) for the optional check and saved results.
+For a pool or GitHub Actions runner, start with the smallest size that fits the job and deadline. With Cloudlease 0.3.1 or later, consider a CPU check during a busy phase on the Linux host that runs the work. See [how to size a pool or runner](../cloud-machines/SKILL.md#size-a-pool-or-github-actions-runner) for the optional check and saved results.
 
 When a task needs more compute than these machines can give in time, rent it through these tools rather than ad hoc scripts. Every rental is billable: ask Praveen before creating one.
 

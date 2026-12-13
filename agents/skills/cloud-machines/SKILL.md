@@ -28,7 +28,9 @@ The mechanics of pools are in the `homebased` skill's [pools.md](https://github.
 
 Start with the smallest class that fits the work, RAM, disk, bandwidth and deadline. Size each job or shard separately. A serial step gets little benefit from 64 CPUs. For a larger class, give the reason, such as a faster timed run on the same input or a memory limit.
 
-For a new workload or an expensive run, consider a CPU check during a busy phase. This is optional. Use [Cloudlease 0.3.0 or later](https://github.com/avencera/cloudlease/blob/master/crates/cloudlease-cli/README.md#check-cpu-use-during-a-job) on the Linux machine that runs the work. In a pool, put the check inside the job. A separate job can land on a different machine. In GitHub Actions, use the same step as the work.
+For an optional CPU check during typical work, use [Cloudlease 0.3.1 or later](https://github.com/avencera/cloudlease/blob/master/crates/cloudlease-cli/README.md#check-cpu-use-during-a-job) on the Linux machine that runs the work. In a pool, put the check inside the job. A separate job can land on a different machine.
+
+In GitHub Actions, run the check in the same step as the work. The Cloudlease runner uses the `runner` account. Only root can read the lease file, so add `--no-save` to keep the report in the job log. Leave the lease file and its permissions unchanged.
 
 ```sh
 cloudlease cpu --seconds 30 >&2 &
@@ -41,7 +43,8 @@ exit "$status"
 
 - The report covers the whole host. Check other jobs and thread limits. Repeat during the busiest phase if the window included setup or idle time.
 - If 90% of samples use 8 CPUs or fewer on a 64-CPU host, try a smaller class or fit more independent jobs with `--slots`. Allow for peak RAM and disk per job. If a smaller host stays busy, compare time and total cost on the same input before moving up.
-- To keep a check after release, add `--save` on a Cloudlease machine with access to its lease file. The CLI reads it directly. Review the last 16 checks per run with `cloudlease machines runs --all --since 7d` from a configured host. Without `--save`, the check stays local.
+- If the sampler can read the Cloudlease lease file, it automatically tries to save the summary. Without a lease file, the check stays local. Use `--no-save` for local results only. With `--save`, an unconfirmed save makes the sampler exit with an error. The example returns the job exit status.
+- Look for `Saved for lease <id>` to confirm storage. After machine release, run `cloudlease machines runs --all --since 7d` on a configured host. Match the lease ID under `Saved host CPU checks`. Each run keeps its latest 200 checks.
 
 ## Ask Praveen first
 
