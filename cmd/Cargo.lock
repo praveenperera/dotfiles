@@ -540,7 +540,7 @@ dependencies = [
 
 [[package]]
 name = "cmd"
-version = "0.0.342"
+version = "0.0.343"
 dependencies = [
  "age",
  "askama",
