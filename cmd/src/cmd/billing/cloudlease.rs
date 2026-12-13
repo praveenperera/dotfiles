@@ -27,7 +27,6 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 #[serde(rename_all = "lowercase")]
 pub(crate) enum CloudleaseProvider {
     Aws,
-    DigitalOcean,
     Gcp,
     PhoenixNap,
     Latitude,
@@ -40,7 +39,6 @@ impl CloudleaseProvider {
     fn parse(name: &str) -> Self {
         match name {
             "aws" => Self::Aws,
-            "digitalocean" => Self::DigitalOcean,
             "gcp" => Self::Gcp,
             "phoenixnap" => Self::PhoenixNap,
             "latitude" => Self::Latitude,
@@ -51,7 +49,6 @@ impl CloudleaseProvider {
     fn label(&self) -> &str {
         match self {
             Self::Aws => "AWS",
-            Self::DigitalOcean => "DigitalOcean",
             Self::Gcp => "GCP",
             Self::PhoenixNap => "phoenixNAP",
             Self::Latitude => "Latitude.sh",
@@ -132,9 +129,7 @@ impl CloudleaseReport {
         self.providers.iter().filter(|spend| {
             !matches!(
                 spend.provider,
-                CloudleaseProvider::Aws
-                    | CloudleaseProvider::DigitalOcean
-                    | CloudleaseProvider::Gcp
+                CloudleaseProvider::Aws | CloudleaseProvider::Gcp
             )
         })
     }
@@ -282,6 +277,7 @@ async fn fetch(base_url: &str, token: &str, since: DateTime<Utc>) -> Result<Clou
     let mut providers = wire
         .providers
         .into_iter()
+        .filter(|provider| provider.provider != "digitalocean")
         .map(|provider| {
             let context = format!("cloudlease {} spend", provider.provider);
             Ok(CloudleaseSpend {
@@ -325,6 +321,8 @@ mod tests {
                 "until": "2026-12-02T18:00:00Z",
                 "complete": false,
                 "providers": [
+                    {"provider": "digitalocean", "accrued_usd": "1.00", "per_hour_usd": "0",
+                     "runs": 1, "unanswered": 0, "complete": true},
                     {"provider": "aws", "accrued_usd": "6.420000", "per_hour_usd": "3.210000",
                      "runs": 3, "unanswered": 1, "complete": false},
                     {"provider": "gcp", "accrued_usd": "1.20", "per_hour_usd": "0.60",
@@ -350,9 +348,7 @@ mod tests {
             "$6.42 USD, $3.21 USD/hour now (1 run did not answer; costs are low)"
         );
         assert_eq!(
-            report
-                .spend(CloudleaseProvider::DigitalOcean)
-                .summary_line(),
+            report.spend(CloudleaseProvider::Latitude).summary_line(),
             "$0.00 USD, $0.00 USD/hour now"
         );
         let gcp = report.spend(CloudleaseProvider::Gcp);

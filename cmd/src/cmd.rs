@@ -10,7 +10,6 @@ pub mod cloudflare;
 pub mod codex;
 pub mod crate_versions;
 mod cursor;
-pub mod digitalocean;
 pub mod file;
 pub mod fleet;
 pub mod gcloud;
@@ -86,9 +85,6 @@ pub fn run(sh: &Shell, args: &[OsString]) -> Result<()> {
             cloudflare::run_with_flags(sh, cloudflare_flags)
         }
         MainCmd::Aws { subcommand } => aws::run_with_flags(aws::Aws { subcommand }),
-        MainCmd::DigitalOcean { subcommand } => {
-            digitalocean::run_with_flags(digitalocean::DigitalOcean { subcommand })
-        }
         MainCmd::Modal { subcommand } => modal::run_with_flags(modal::Modal { subcommand }),
         MainCmd::Billing(flags) => billing::run_with_flags(flags),
         MainCmd::Gcloud { subcommand } => {

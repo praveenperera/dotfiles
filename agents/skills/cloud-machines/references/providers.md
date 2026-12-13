@@ -24,7 +24,7 @@ run cost           = machines x billed per machine x price
 
 | | DigitalOcean | phoenixNAP Bare Metal Cloud | Latitude.sh |
 | --- | --- | --- | --- |
-| In the Worker | Yes, deployed (`do-s1-1g`; Phase 2E pilot) [14] | Yes, deployed (`pnap-s2-large`, `pnap-s2-small`); live-tested in Phase 4c [9][14] | **Not deployed** (`latitude: null` on `/v1/health`). `lat-m4-medium` was removed in `755a9f3` (2026-12-08) while Latitude.sh's control plane is offline (HTTP 530); adapter and tests stay in cloudlease, previously live-tested in Phase 4d [10][14] |
+| In the Worker | Disabled; historical benchmark only | Yes, deployed (`pnap-s2-large`, `pnap-s2-small`); live-tested in Phase 4c [9][14] | **Not deployed** (`latitude: null` on `/v1/health`). `lat-m4-medium` was removed in `755a9f3` (2026-12-08) while Latitude.sh's control plane is offline (HTTP 530); adapter and tests stay in cloudlease, previously live-tested in Phase 4d [10][14] |
 | Billing | Per second, minimum 60 s or $0.01 [1] | Every started hour in full, minimum 1 hour, charged when the hour starts. The hours run from `provisionedOn`, about 12 minutes after the create. Billing stops at deprovision by the docs; the usage record cannot show it [2][9] | Every started hour in full: a server that lived 3 minutes was charged one hour, $1.25. The line started 52 s after the create. Whether the second hour starts 60 minutes after that line's start is unconfirmed; cloudlease counts each started hour from its own `created_at`, the safe side [10] |
 | Boot billed | Yes: from create; cloudlease counts spend from `created_at` [1] | Mostly no: the charge starts at `provisionedOn`, 11m40s after the create on `s2.c2.large`, so provisioning is free. Only the last 1.5 minutes or so, from `provisionedOn` to joined, is billed [9] | On the instant path it cannot be told: the server was `on` within 3 s and the billing line started 52 s after the create, both inside the first billed hour. Unconfirmed outside `deploys_instantly` [10] |
 | Boot to joined | 2m12s to 2m17s, measured on `s-1vcpu-1gb` in `nyc3` [4] | 13m08s, measured on `s2.c2.large` in SEA: 11m40s of provisioning, the OS up 71 s later after the cloud-init reboot, joined 17 s after that [9]. Docs: 1 to 15 minutes by OS [2] | 6.0 s, measured on `m4.metal.medium` in CHI with `ubuntu_24_04_x64_lts`: an instant deploy hands over a server that is already running [10]. Docs: about 10 minutes outside `deploys_instantly`. Not measured [3] |
@@ -52,7 +52,7 @@ Stock is a live fact. A stock-out on phoenixNAP or Latitude.sh fails the create 
 
 **Always check live state before quoting or creating a pool:** read `~/code/cloudlease/apps/machines/wrangler.jsonc` and run `curl -s https://cloudlease-machines.avencera.workers.dev/v1/health` (matching `version` to the git commit and checking each provider boolean; `GET /v1/classes` with a client or operator token also returns the live caps and classes).
 
-A pool may name only a class listed under `apps.homebased.classes` in `wrangler.jsonc` whose provider is enabled on `/v1/health` and not marked `needs_raised_cap`. Snapshot on 2026-12-11 (`cloudlease` master `da10f8f`, live Worker `0.2.0+da10f8fde962`, `/v1/health`: `digitalocean: true`, `phoenixnap: true`, `aws: true`, `gcp: true`, `latitude: null`) [15]:
+A pool may name only a class listed under `apps.homebased.classes` in `wrangler.jsonc` whose provider is enabled on `/v1/health` and not marked `needs_raised_cap`. Snapshot on 2026-12-11 (`cloudlease` master `da10f8f`, live Worker `0.2.0+da10f8fde962`, `/v1/health`: `phoenixnap: true`, `aws: true`, `gcp: true`, `latitude: null`) [15]:
 
 | Setting | Live value (2026-12-11) | Notes |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ A pool may name only a class listed under `apps.homebased.classes` in `wrangler.
 
 Deployed non-AWS classes:
 
-- **DigitalOcean:** `do-s1-1g` (1 vCPU, 1 GB, `$0.00893/h`, `max_hours` 1). No `do-c16` class exists yet.
+- **DigitalOcean:** Disabled. Use its prices and timings only as historical comparisons.
 - **phoenixNAP:** `pnap-s2-large` (`$0.407/h` with `/31` IP block, SEA → NLD, `max_hours` 1), `pnap-s2-small` (`$0.317/h`, SEA → NLD, `max_hours` 1).
 - **Latitude.sh:** none (`lat-m4-medium` dropped in `755a9f3` while Latitude.sh's control plane is offline; `latitude: null` on `/v1/health`).
 - **GCP Compute Engine (`MACHINES_CLASSES_GCP`, single-project pinned to `gen-lang-client-0828469940`):** four starter classes covering Spot, On-Demand, and Flex-start across CPU and L4 GPU VMs (all admitted under live caps; see [GCP Compute Engine](#gcp-compute-engine)) [15]:
@@ -142,7 +142,7 @@ The run cleans 16 scrolls, one job each: 27.0 `c-16`-hours of work in all, about
 | Option | Machines | Billed per machine | (a) Little upload, compute only | (b) This run, 120 GB uploaded | Wall time | Can run today |
 | --- | --- | --- | --- | --- | --- | --- |
 | `forge` (reference timing from retired `code`) | 1 | $0 | $0 | $0 | About 22 h, or 11 h without GPU jobs [6] | Yes |
-| DigitalOcean `c-16`, `--idle-limit 3m` | 16 | 2.5 min boot + 1.69 h work + 3 min idle = 1.78 h; 28.5 h x $0.50 | **$14.24** | **$14.24** | About 3 h | Needs a `do-c16` class and higher caps; `c-16` stock unchecked |
+| DigitalOcean `c-16`, `--idle-limit 3m` | 16 | 2.5 min boot + 1.69 h work + 3 min idle = 1.78 h; 28.5 h x $0.50 | **$14.24** | **$14.24** | About 3 h | Disabled; historical comparison only |
 | Same, default `--idle-limit` (10m) | 16 | 1.90 h; 30.3 h x $0.50 | $15.17 | $15.17 | About 3 h | As above |
 | phoenixNAP `s3.c3.medium`, one job each | 16 | 0.42 h work + boot, rounded to 1 h; 16 h x $0.47 | $7.52 | $7.52 | About 1 h | No: quota 1, no stock |
 | phoenixNAP `s3.c3.medium`, `--max 3 --slots 2`, `--idle-limit 3m` | 3 | 2.25 h work + up to 0.35 h boot + 3 min idle, rounded to 3 h; 9 h x $0.47 | **$4.23**; worst case one more hour each, $5.64 | **$4.23**; worst case $5.64 | About 2.6 h | No: quota 1, no stock |
@@ -157,7 +157,7 @@ Interruption rates and the cost of a loss are under [AWS spot](#aws-spot). Each 
 What this run should pick:
 
 - If it can wait a day, use `forge` (reference timing above was on retired `code`).
-- If it must finish in about 3 hours today and outputs must upload straight from the workers to Hugging Face without staging, use DigitalOcean `c-16` with 16 machines, about $14.24. Ask for `--spend-cap 18` and the Worker changes above. Direct AWS upload costs more here ($14.85 [11]). DigitalOcean's own stock was not checked.
+- For direct uploads on a short deadline, compare available AWS and phoenixNAP capacity. DigitalOcean is disabled.
 - If outputs can stage to `us-east-1` S3 (chunking any file >30 GB) and be pulled to `forge` over CloudFront Pay-As-You-Go (then pushed to Hugging Face from `forge`), the modeled 16 × `c8a.4xlarge` AWS spot run drops to **about $4.05** (+ pennies of S3 storage/requests) once the Worker's caps and disk layout allow it, matching phoenixNAP without waiting on bare-metal stock [13][14]. (Using 1–2 larger `aws-*-nvme*` machines under today's caps would draw from different CPU families and needs its own timed benchmark before estimating cost or 2-hour completion.)
 - Once phoenixNAP raises the quota to 3 or more and `s3.c3.medium` is in stock, use 3 of them with 2 slots each, about $4.23, with no S3/CloudFront staging needed. Do not use 16: every machine pays a full hour for 25 minutes of work.
 - For paid egress (direct external uploads past 100 GB/month, or total pulls past the 1.1 TB/month combined free tier), the 1 GB / 3 GB per `c-16`-hour rule applies; this run uploads about 4.4 GB per `c-16`-hour (120 GB over 27 hours), which puts direct uploads on the flat-bandwidth side.
@@ -178,7 +178,6 @@ Update this list, and the tables above, when a measurement lands.
 | Latitude.sh: boot to joined, and whether boot is billed, outside `deploys_instantly` (6.0 s on the instant path [10]) | A create on a plan, site or OS that does not deploy instantly |
 | Latitude.sh: free disk after boot, and whether jobs can use the extra NVMe drives | The first pool on it |
 | Latitude.sh: speed of `m4` and `f4` on our work | A timed scroll |
-| DigitalOcean: boot to joined for `c-16` (measured only on `s-1vcpu-1gb`) | The first `c-16` pool |
 | All: download speed from Hugging Face | The first timed scroll on each provider |
 | AWS: its own billing lines for Phase 4f; the $0.035 is computed from instance times [11] | Cost Explorer, usually within a day |
 | AWS: boot on `c7a.4xlarge`, the fall-through type (about 19 s on `c8a.4xlarge` [11]) | The first `c7a` machine |

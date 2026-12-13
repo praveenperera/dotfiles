@@ -68,17 +68,6 @@ pub enum MainCmd {
         subcommand: crate::cmd::aws::AwsCmd,
     },
 
-    /// DigitalOcean API operations
-    #[command(
-        name = "digitalocean",
-        visible_aliases = ["do", "digital-ocean"],
-        arg_required_else_help = true
-    )]
-    DigitalOcean {
-        #[command(subcommand)]
-        subcommand: crate::cmd::digitalocean::DigitalOceanCmd,
-    },
-
     /// Modal API operations
     #[command(visible_alias = "mo", arg_required_else_help = true)]
     Modal {
@@ -322,7 +311,6 @@ mod tests {
     use crate::cmd::aws::AwsCmd;
     use crate::cmd::billing::{BillingCmd, BillingOutput};
     use crate::cmd::cloudflare::{BillingProduct, CloudflareCmd, RedirectCmd};
-    use crate::cmd::digitalocean::DigitalOceanCmd;
     use crate::cmd::fleet::FleetCmd;
     use crate::cmd::mcp::McpCmd;
     use crate::cmd::modal::ModalCmd;
@@ -551,29 +539,6 @@ mod tests {
     }
 
     #[test]
-    fn parses_digitalocean_billing_alias_and_filters() {
-        let cmd = Cmd::from_args(&[
-            OsString::from("do"),
-            OsString::from("billing"),
-            OsString::from("--api-token"),
-            OsString::from("token"),
-            OsString::from("--products"),
-            OsString::from("Droplets,Spaces Subscription"),
-        ])
-        .unwrap();
-
-        let MainCmd::DigitalOcean { subcommand } = cmd.subcommand else {
-            panic!("expected DigitalOcean command");
-        };
-        let DigitalOceanCmd::Billing(args) = subcommand;
-
-        assert_eq!(args.api_token.as_deref(), Some("token"));
-        assert_eq!(args.products, ["Droplets", "Spaces Subscription"]);
-        assert!(!args.verbose);
-        assert_eq!(args.output, BillingOutput::Human);
-    }
-
-    #[test]
     fn parses_combined_billing_overview() {
         let cmd = Cmd::from_args(&[
             OsString::from("billing"),
@@ -629,29 +594,6 @@ mod tests {
         assert_eq!(args.api_token.as_deref(), Some("token"));
         assert_eq!(args.products, [BillingProduct::R2]);
         assert_eq!(args.output, BillingOutput::Json);
-    }
-
-    #[test]
-    fn parses_combined_billing_digitalocean_alias() {
-        let cmd = Cmd::from_args(&[
-            OsString::from("billing"),
-            OsString::from("do"),
-            OsString::from("--api-token"),
-            OsString::from("token"),
-            OsString::from("--product"),
-            OsString::from("Droplets"),
-        ])
-        .unwrap();
-
-        let MainCmd::Billing(args) = cmd.subcommand else {
-            panic!("expected combined billing command");
-        };
-        let Some(BillingCmd::DigitalOcean(args)) = args.subcommand else {
-            panic!("expected DigitalOcean billing command");
-        };
-
-        assert_eq!(args.api_token.as_deref(), Some("token"));
-        assert_eq!(args.products, ["Droplets"]);
     }
 
     #[test]

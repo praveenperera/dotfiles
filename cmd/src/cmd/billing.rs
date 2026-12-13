@@ -40,13 +40,6 @@ pub enum BillingCmd {
     #[command(visible_alias = "cf")]
     Cloudflare(#[command(flatten)] crate::cmd::cloudflare::BillingArgs),
 
-    /// Show the DigitalOcean billing report
-    #[command(
-        name = "digitalocean",
-        visible_aliases = ["do", "digital-ocean"]
-    )]
-    DigitalOcean(#[command(flatten)] crate::cmd::digitalocean::BillingArgs),
-
     /// Show personal Google Cloud billing and running Compute Engine VMs
     Gcp(#[command(flatten)] crate::cmd::gcp::BillingArgs),
 
@@ -184,7 +177,6 @@ pub(crate) struct JsonMoney {
 enum BillingProvider {
     Aws,
     Cloudflare,
-    DigitalOcean,
     Gcp,
     Modal,
 }
@@ -194,7 +186,6 @@ impl BillingProvider {
     fn cloudlease(self) -> Option<CloudleaseProvider> {
         match self {
             Self::Aws => Some(CloudleaseProvider::Aws),
-            Self::DigitalOcean => Some(CloudleaseProvider::DigitalOcean),
             Self::Gcp => Some(CloudleaseProvider::Gcp),
             Self::Cloudflare | Self::Modal => None,
         }
@@ -204,7 +195,6 @@ impl BillingProvider {
         match self {
             Self::Aws => "AWS",
             Self::Cloudflare => "Cloudflare",
-            Self::DigitalOcean => "DigitalOcean",
             Self::Gcp => "GCP",
             Self::Modal => "Modal",
         }
@@ -581,7 +571,6 @@ async fn run_async(flags: Billing) -> Result<()> {
     match flags.subcommand {
         Some(BillingCmd::Aws(args)) => crate::cmd::aws::run_billing(args).await,
         Some(BillingCmd::Cloudflare(args)) => crate::cmd::cloudflare::run_billing(args).await,
-        Some(BillingCmd::DigitalOcean(args)) => crate::cmd::digitalocean::run_billing(args).await,
         Some(BillingCmd::Gcp(args)) => crate::cmd::gcp::run_billing(args).await,
         Some(BillingCmd::Modal(args)) => crate::cmd::modal::run_billing(args).await,
         None => run_overview(flags.output).await,
@@ -589,10 +578,9 @@ async fn run_async(flags: Billing) -> Result<()> {
 }
 
 async fn run_overview(output: BillingOutput) -> Result<()> {
-    let (aws, cloudflare, digitalocean, gcp, modal, cloudlease) = tokio::join!(
+    let (aws, cloudflare, gcp, modal, cloudlease) = tokio::join!(
         crate::cmd::aws::billing_summary(),
         crate::cmd::cloudflare::billing_summary(),
-        crate::cmd::digitalocean::billing_summary(),
         crate::cmd::gcp::billing_summary(),
         crate::cmd::modal::billing_summary(),
         cloudlease::load(chrono::Utc::now()),
@@ -600,7 +588,6 @@ async fn run_overview(output: BillingOutput) -> Result<()> {
     let overview = BillingOverview::new(vec![
         (BillingProvider::Aws, aws.into()),
         (BillingProvider::Cloudflare, cloudflare.into()),
-        (BillingProvider::DigitalOcean, digitalocean.into()),
         (BillingProvider::Gcp, gcp),
         (BillingProvider::Modal, modal.into()),
     ])?
@@ -804,7 +791,6 @@ mod tests {
         let overview = overview([
             Ok(summary(Some(period), Some(money("1.10", "USD")))),
             Ok(summary(Some(period), Some(money("2.20", "USD")))),
-            Ok(summary(Some(period), None)),
             Ok(summary(Some(period), Some(money("7.45", "USD"))).with_net_cost(money("0", "USD"))),
             Ok(summary(Some(period), Some(money("0.40", "USD")))),
         ]);
@@ -825,14 +811,14 @@ mod tests {
         assert_eq!(json["grand_total"]["value"], serde_json::json!(3.7));
         assert_eq!(json["providers"][0]["provider"], "aws");
         assert_eq!(json["providers"][1]["provider"], "cloudflare");
-        assert_eq!(json["providers"][2]["provider"], "digitalocean");
-        assert_eq!(json["providers"][3]["provider"], "gcp");
+        assert_eq!(json["providers"].as_array().unwrap().len(), 4);
+        assert_eq!(json["providers"][2]["provider"], "gcp");
         assert_eq!(
-            json["providers"][3]["total_cost"]["value"],
+            json["providers"][2]["total_cost"]["value"],
             serde_json::json!(7.45)
         );
-        assert_eq!(json["providers"][3]["net_cost"]["value"], 0);
-        assert_eq!(json["providers"][4]["provider"], "modal");
+        assert_eq!(json["providers"][2]["net_cost"]["value"], 0);
+        assert_eq!(json["providers"][3]["provider"], "modal");
     }
 
     #[test]
@@ -840,20 +826,16 @@ mod tests {
         let overview = overview([
             Ok(summary(None, Some(money("1.10", "USD")))),
             Err(eyre!("set the Cloudflare billing token")),
-            Err(eyre!("DigitalOcean request failed")),
             Ok(summary(None, None)),
             Err(eyre!("install the Modal CLI")),
         ]);
 
-        assert_eq!(overview.failure_count(), 3);
+        assert_eq!(overview.failure_count(), 2);
         let rendered = render_overview(&overview).unwrap();
         assert!(rendered.contains("AWS\n  Period: unavailable\n  Total cost: $1.10 USD"));
         assert!(rendered.contains("Cloudflare\n  Error: set the Cloudflare billing token"));
-        assert!(rendered.contains("DigitalOcean\n  Error: DigitalOcean request failed"));
         assert!(rendered.contains("Modal\n  Error: install the Modal CLI"));
-        assert!(rendered.contains(
-            "Grand total: $1.10 USD (partial; excludes Cloudflare, DigitalOcean, Modal)"
-        ));
+        assert!(rendered.contains("Grand total: $1.10 USD (partial; excludes Cloudflare, Modal)"));
 
         let json: serde_json::Value =
             serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
@@ -863,8 +845,7 @@ mod tests {
             serde_json::json!({"value": 1.1, "currency": "USD"})
         );
         assert_eq!(json["providers"][1]["status"], "error");
-        assert_eq!(json["providers"][2]["status"], "error");
-        assert_eq!(json["providers"][4]["status"], "error");
+        assert_eq!(json["providers"][3]["status"], "error");
     }
 
     #[test]
@@ -873,12 +854,11 @@ mod tests {
             Ok(summary(None, Some(money("16.17", "USD")))),
             Ok(summary(None, Some(money("0.39", "USD")))),
             Err(eyre!("401 Unauthorized")),
-            Ok(summary(None, None)),
             Ok(summary(None, Some(money("31.70", "USD"))).with_net_cost(money("0", "USD"))),
         ]);
-        assert!(render_overview(&overview).unwrap().ends_with(
-            "Grand total: $16.56 USD (after credits; partial; excludes DigitalOcean)\n"
-        ));
+        assert!(render_overview(&overview)
+            .unwrap()
+            .ends_with("Grand total: $16.56 USD (after credits; partial; excludes GCP)\n"));
         let json: serde_json::Value =
             serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
         assert_eq!(json["grand_total"]["value"], serde_json::json!(16.56));
@@ -940,7 +920,6 @@ mod tests {
             Ok(summary(None, Some(money("2", "EUR")))),
             Ok(summary(None, None)),
             Ok(summary(None, None)),
-            Ok(summary(None, None)),
         ]);
 
         assert!(overview.is_complete());
@@ -953,7 +932,6 @@ mod tests {
     #[test]
     fn overview_reports_no_usage_when_all_totals_are_empty() {
         let overview = overview([
-            Ok(summary(None, None)),
             Ok(summary(None, None)),
             Ok(summary(None, None)),
             Ok(summary(None, None)),
@@ -975,7 +953,6 @@ mod tests {
             Ok(uncredited),
             Ok(summary(None, None)),
             Ok(summary(None, None)),
-            Ok(summary(None, None)),
             Ok(credited),
         ]);
 
@@ -994,7 +971,7 @@ mod tests {
 
         let json: serde_json::Value =
             serde_json::from_str(&render_json_overview(&overview).unwrap()).unwrap();
-        assert_eq!(json["providers"][4]["net_cost"]["value"], 0);
+        assert_eq!(json["providers"][3]["net_cost"]["value"], 0);
         assert!(json["providers"][0].get("net_cost").is_none());
     }
 
@@ -1011,7 +988,6 @@ mod tests {
             Ok(summary(None, Some(money("12.92", "USD"))).with_live(LiveOutcome::Ok(live))),
             Ok(summary(None, None)),
             Ok(summary(None, None).with_live(LiveOutcome::Error("aws not found".to_string()))),
-            Ok(summary(None, None)),
             Ok(summary(None, None)),
         ]);
 
@@ -1065,7 +1041,6 @@ mod tests {
         let overview = overview([
             Ok(summary(None, Some(money("12.92", "USD")))),
             Ok(summary(None, None)),
-            Err(eyre!("DigitalOcean request failed")),
             Err(eyre!("set CMD_GCP_BILLING_BQ_TABLE")),
             Ok(summary(None, None)),
         ])
@@ -1077,10 +1052,6 @@ mod tests {
             "  Cloudlease this month (live): $6.42 USD, $3.21 USD/hour now\n"
         )));
         // a failed billed report still shows cloudlease's figures
-        assert!(rendered.contains(concat!(
-            "DigitalOcean\n  Error: DigitalOcean request failed\n",
-            "  Cloudlease this month (live): $0.00 USD, $0.00 USD/hour now\n"
-        )));
         assert!(rendered.contains(concat!(
             "GCP\n  Error: set CMD_GCP_BILLING_BQ_TABLE\n",
             "  Cloudlease this month (live): $3.50 USD, $0.12 USD/hour now\n"
@@ -1111,7 +1082,6 @@ mod tests {
     fn a_failed_cloudlease_read_is_a_line_not_a_failed_report() {
         let overview = overview([
             Ok(summary(None, Some(money("1.10", "USD")))),
-            Ok(summary(None, None)),
             Ok(summary(None, None)),
             Ok(summary(None, None)),
             Ok(summary(None, None)),
@@ -1151,11 +1121,10 @@ mod tests {
         );
     }
 
-    fn overview(results: [Result<ProviderBillingSummary, eyre::Report>; 5]) -> BillingOverview {
+    fn overview(results: [Result<ProviderBillingSummary, eyre::Report>; 4]) -> BillingOverview {
         let providers = [
             BillingProvider::Aws,
             BillingProvider::Cloudflare,
-            BillingProvider::DigitalOcean,
             BillingProvider::Gcp,
             BillingProvider::Modal,
         ];

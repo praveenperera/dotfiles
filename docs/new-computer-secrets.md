@@ -2,7 +2,7 @@
 
 The shell loads private values from `~/.secrets.zsh`. The dotfiles `zshrc` sources this file when a new Zsh shell starts. Do not use `~/.secrets.sh`, and do not commit the secrets file to this repository.
 
-This is also the general shell secrets file. It currently contains API keys for CLIProxy, Cloudflare, DigitalOcean, Greptile, Groq, OpenAI, OpenAlex, and Semantic Scholar. Copy the complete file to preserve those services. If the file is not available, create replacement keys in each service dashboard.
+This is also the general shell secrets file. It currently contains API keys for CLIProxy, Cloudflare, Greptile, Groq, OpenAI, OpenAlex, and Semantic Scholar. Copy the complete file to preserve those services. If the file is not available, create replacement keys in each service dashboard.
 
 `cmd` also uses login data from AWS, GitHub CLI, Codex, Google Cloud CLI, and 1Password CLI. These credentials are not all in `~/.secrets.zsh`.
 
@@ -58,8 +58,6 @@ The GCP table example assumes a dataset named `billing`. See [Personal GCP billi
 
 Cost Explorer lags actual AWS usage by hours, so `cmd billing` also scans every enabled region for running EC2 instances and prices each one from the current Spot price or the on-demand list price. That scan needs `ec2:DescribeRegions`, `ec2:DescribeInstances`, `ec2:DescribeSpotPriceHistory` and `pricing:GetProducts` on top of `ce:GetCostAndUsage`. Its costs leave out instances it cannot price, such as Windows, and say so. `cmd billing aws --no-live` skips the scan.
 
-DigitalOcean billing has no entry in this file. It runs `doctl auth token`, which reads the OAuth login that `doctl auth login` saves and renews on its own. On a machine without a browser, run `doctl auth login --no-browser --callback-port 53682`, approve the printed link on another device, then open the `http://127.0.0.1:53682/callback?...` address it redirects to on this machine with `curl`. Setting `DIGITALOCEAN_BILLING_TOKEN` or `DIGITALOCEAN_TOKEN` overrides the doctl login. If DigitalOcean rejects that token, `cmd billing` prints a warning and uses the doctl login instead, so remove an expired token to silence the warning.
-
 Modal billing has no entry in this file. It runs the `modal` CLI, which reads its own credentials from `~/.modal.toml`. Set that file up with `modal token new`. `MODAL_PROFILE` selects the workspace when the file holds more than one.
 
 The AWS `default` and `local-automation` profiles use the two `AWS_LOCAL_AUTOMATION_*` values through `~/.local/bin/aws-secrets-credentials`. The `infraops-admin` profile uses an AWS CLI login session.
@@ -71,7 +69,6 @@ Do not put tokens on the command line because shell history can retain them. Do 
 ## If the old computer is not available
 
 - **Cloudflare:** In the Cloudflare dashboard, copy the account ID and create a new API token with **Account Billing Read** permission. Save them as `CLOUDFLARE_ACCOUNT_ID` and `CMD_CLOUDFLARE_BILLING_API_TOKEN`.
-- **DigitalOcean:** Run `doctl auth login`. A personal access token with the `billing:read` scope saved as `DIGITALOCEAN_BILLING_TOKEN` still works, but it takes precedence over the doctl login. Once it expires, each run warns and falls back to the doctl login until you replace or remove it.
 - **AWS local automation:** Create or recover the access key for the same IAM identity. Save the key ID and secret access key in the two `AWS_LOCAL_AUTOMATION_*` variables. Restore the helper and `~/.aws/config` from a trusted backup.
 - **AWS `infraops-admin`:** Recreate the AWS CLI login session in `~/.aws/config`, then run `aws login --profile infraops-admin`. This profile does not use `~/.aws/credentials` in the current setup.
 - **Cloudflare redirects:** Create a token with the access that the redirect commands need. Save it as `CMD_CLOUDFLARE_REDIRECT_API_TOKEN`.
