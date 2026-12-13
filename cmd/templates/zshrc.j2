@@ -399,8 +399,8 @@ if command -v kache >/dev/null 2>&1; then
   export RUSTC_WRAPPER=$(command -v kache)
 fi
 export KACHE_MAX_SIZE="50GiB"
-# keep the compiler cache off the internal ssd when the cache disk is mounted
-[[ -n $DEV_CACHE_ROOT ]] && export KACHE_CACHE_DIR="$DEV_CACHE_ROOT/kache"
+# drop the old shell override so kache uses its configured store
+[[ $KACHE_CACHE_DIR == /Volumes/CacheDisk/dev-cache/kache ]] && unset KACHE_CACHE_DIR
 export HOMEBREW_NO_AUTO_UPDATE=1
 {% endif %}
 
