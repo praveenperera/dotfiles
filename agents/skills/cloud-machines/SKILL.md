@@ -35,7 +35,7 @@ cloudlease report sizing --since 7d
 
 Choose the smallest class that fits each job or shard and its deadline. Use CPU demand and peak RAM together. Check disk and bandwidth separately. If either measurement is missing or the sample missed the busy phase, measure again before downsizing. Compare elapsed time and total job cost on the same input before you change size.
 
-Sampling is optional. Run `cloudlease report usage` on the Linux host during a busy phase of the actual pool job or in the same GitHub Actions step as the build. Use `--seconds 30` if the phase lasts that long. The example preserves the job exit status even if sampling fails.
+Sampling is optional. Run `cloudlease report usage` on the Linux host during a busy phase of the actual pool job or in the same GitHub Actions step as the build. For sizing advice, save at least two separate checks of 30 seconds or more on the same lease during busy phases. Use `--seconds 30` for each. Shorter checks are useful for history. The example preserves the job exit status even if sampling fails.
 
 ```sh
 cloudlease report usage --seconds 30 >&2 &
