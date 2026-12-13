@@ -18,6 +18,7 @@ use eyre::{bail, eyre, Result};
 /// Missing directories are skipped. Symlinks whose resolved target already sits under
 /// an excluded directory (such as `~/.claude -> ~/code/dotfiles/claude`) are treated
 /// as already covered
+#[cfg(target_os = "macos")]
 const EXCLUDED_HOME_DIRS: &[&str] = &[
     // repositories, worktrees, and build artifacts
     "code",
@@ -80,51 +81,49 @@ trait ExclusionStore {
 }
 
 /// Ensures `~/code` and agent directories are in the macOS Spotlight Search Privacy list
+#[cfg(target_os = "macos")]
 pub(super) fn ensure() -> Result<()> {
-    #[cfg(target_os = "macos")]
-    {
-        use colored::Colorize;
+    use colored::Colorize;
 
-        let home = crate::fsutil::home_dir()?;
-        let store = match macos::CoreServicesStore::open() {
-            Ok(store) => store,
-            Err(error) => {
-                println!(
+    let home = crate::fsutil::home_dir()?;
+    let store = match macos::CoreServicesStore::open() {
+        Ok(store) => store,
+        Err(error) => {
+            println!(
                     "{} {error}",
                     "could not open Spotlight Search Privacy store; configure exclusions in System Settings > Spotlight > Search Privacy:"
                         .yellow()
                 );
-                return Ok(());
-            }
-        };
+            return Ok(());
+        }
+    };
 
-        let mut current = match store.exclusions() {
-            Ok(list) => list,
+    let mut current = match store.exclusions() {
+        Ok(list) => list,
+        Err(error) => {
+            println!(
+                "{} {error}",
+                "could not read Spotlight Search Privacy list:".yellow()
+            );
+            return Ok(());
+        }
+    };
+
+    for relative in EXCLUDED_HOME_DIRS {
+        let path = home.join(relative);
+        match ensure_excluded_with_cache(&store, &mut current, &path) {
+            Ok(EnsureOutcome::Added) => {
+                println!(
+                    "{}",
+                    format!("excluded {} from Spotlight", path.display()).green()
+                );
+            }
+            Ok(EnsureOutcome::AlreadyExcluded | EnsureOutcome::SkippedMissing) => {}
             Err(error) => {
                 println!(
                     "{} {error}",
-                    "could not read Spotlight Search Privacy list:".yellow()
+                    format!("could not exclude {} from Spotlight:", path.display()).yellow()
                 );
-                return Ok(());
-            }
-        };
-
-        for relative in EXCLUDED_HOME_DIRS {
-            let path = home.join(relative);
-            match ensure_excluded_with_cache(&store, &mut current, &path) {
-                Ok(EnsureOutcome::Added) => {
-                    println!(
-                        "{}",
-                        format!("excluded {} from Spotlight", path.display()).green()
-                    );
-                }
-                Ok(EnsureOutcome::AlreadyExcluded | EnsureOutcome::SkippedMissing) => {}
-                Err(error) => {
-                    println!(
-                        "{} {error}",
-                        format!("could not exclude {} from Spotlight:", path.display()).yellow()
-                    );
-                }
             }
         }
     }

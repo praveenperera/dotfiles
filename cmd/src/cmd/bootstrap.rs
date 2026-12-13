@@ -3,6 +3,7 @@ mod install;
 mod link;
 mod listen_queue;
 mod release;
+#[cfg(any(target_os = "macos", test))]
 mod spotlight;
 
 use askama::Template;
@@ -255,6 +256,7 @@ pub fn config(sh: &Shell) -> Result<()> {
 
     if let Os::MacOS = Os::current() {
         listen_queue::ensure(sh)?;
+        #[cfg(target_os = "macos")]
         spotlight::ensure()?;
     }
 
