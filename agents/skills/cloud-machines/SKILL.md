@@ -26,14 +26,19 @@ The mechanics of pools are in the `homebased` skill's [pools.md](https://github.
 
 ## Size a pool or GitHub Actions runner
 
-Start with the smallest class that fits the work, RAM, disk, bandwidth and deadline. Size each job or shard separately. A serial step gets little benefit from 64 CPUs. For a larger class, give the reason, such as a faster timed run on the same input or a memory limit.
-
-For an optional CPU check during typical work, use [Cloudlease 0.3.1 or later](https://github.com/avencera/cloudlease/blob/master/crates/cloudlease-cli/README.md#check-cpu-use-during-a-job) on the Linux machine that runs the work. In a pool, put the check inside the job. A separate job can land on a different machine.
-
-In GitHub Actions, run the check alongside the build in the same step. On a Cloudlease runner that already permits passwordless sudo and has a verified, root-owned Cloudlease 0.3.1 or later installed, replace only the first line below with `sudo -n /usr/local/bin/cloudlease cpu --seconds 30 >&2 &`. This lets the sampler read the lease and save automatically. The CLI never invokes sudo. Never run the build or a binary from the checkout as root. Leave lease permissions unchanged.
+Before the next rental or Actions job, use [Cloudlease 0.4.0 or later](https://github.com/avencera/cloudlease/blob/master/crates/cloudlease-cli/README.md#check-cpu-use-during-a-job) on the configured host. Check saved measurements and possible sizes for comparable jobs.
 
 ```sh
-cloudlease cpu --seconds 30 >&2 &
+cloudlease report history --since 7d
+cloudlease report sizing --since 7d
+```
+
+Choose the smallest class that fits each job or shard and its deadline. Use CPU demand and peak RAM together. Check disk and bandwidth separately. If either measurement is missing or the sample missed the busy phase, measure again before downsizing. Compare elapsed time and total job cost on the same input before you change size.
+
+Sampling is optional. Run `cloudlease report usage` on the Linux host during a busy phase of the actual pool job or in the same GitHub Actions step as the build. Use `--seconds 30` if the phase lasts that long. The example preserves the job exit status even if sampling fails.
+
+```sh
+cloudlease report usage --seconds 30 >&2 &
 sampler=$!
 status=0
 ./run-batch.sh || status=$?
@@ -41,10 +46,9 @@ wait "$sampler" || true
 exit "$status"
 ```
 
-- The report covers the whole host. Check other jobs and thread limits. Repeat during the busiest phase if the window included setup or idle time.
-- If 90% of samples use 8 CPUs or fewer on a 64-CPU host, try a smaller class or fit more independent jobs with `--slots`. Allow for peak RAM and disk per job. If a smaller host stays busy, compare time and total cost on the same input before moving up.
-- If the sampler can read the Cloudlease lease file, it automatically tries to save the summary. Without a lease file, the check stays local. Use `--no-save` for local results only. With `--save`, an unconfirmed save makes the sampler exit with an error. The example returns the job exit status.
-- Look for `Saved for lease <id>` to confirm storage. After machine release, run `cloudlease machines runs --all --since 7d` on a configured host. Match the lease ID under `Saved host CPU checks`. Each run keeps its latest 200 checks.
+On an authorized Cloudlease Actions runner with existing passwordless sudo, use `sudo -n /usr/local/bin/cloudlease report usage --seconds 30 >&2 &` for the first line only. Verify that the installed sampler is trusted, root-owned and version 0.4.0 or later. Never elevate the build or run checkout code as root. Leave lease permissions unchanged.
+
+The sampler measures the whole host. Check for other jobs and thread limits. It automatically tries to save when it can read the lease. Without a lease file, results stay local. Use `--no-save` to skip lease access or `--save` to make the sampler fail if it cannot confirm the save. Each run keeps its latest 200 checks.
 
 ## Ask Praveen first
 

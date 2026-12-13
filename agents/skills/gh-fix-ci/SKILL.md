@@ -11,11 +11,9 @@ A request to fix CI authorizes diagnosis, scoped local repairs, and relevant loc
 
 ## Quick start
 
-For a slow job, find the slow step before increasing the runner size. In an authorized Linux run, consider running `cloudlease cpu --seconds 30` alongside the work in that step with Cloudlease 0.3.1 or later. Without a lease, the check stays local. Use `--no-save` to skip lease access.
+Find the slow step in each shard before increasing the runner size. Before the next Actions job, use Cloudlease 0.4.0 or later to run `cloudlease report history --since 7d` and `cloudlease report sizing --since 7d` on the configured host. Check CPU use, peak RAM and disk needs. Compare total job costs on the same input for sizes that meet the deadline.
 
-On a Cloudlease runner that already permits passwordless sudo and has a verified, root-owned Cloudlease 0.3.1 or later installed, use `sudo -n /usr/local/bin/cloudlease cpu --seconds 30` for the sampler only so it can save automatically. The CLI never invokes sudo. Never run the build or a binary from the checkout as root. Leave lease permissions unchanged.
-
-Read the report in the job log. Check each shard separately. Compare time, peak RAM and cost on the same input. See the [optional sizing check](../cloud-machines/SKILL.md#size-a-pool-or-github-actions-runner) for examples and saved results.
+For missing measurements, you can run `cloudlease report usage --seconds 30` alongside the busy phase in the same authorized Linux step. It tries to save automatically with a readable lease. Use `--no-save` for local results only. Follow the [runner example](../cloud-machines/SKILL.md#size-a-pool-or-github-actions-runner) to preserve the job exit status. Only the trusted, installed sampler may use existing passwordless sudo on an authorized Cloudlease runner. Never elevate the build or change lease permissions.
 
 - `cmd ship ci-failures <number-or-url>` (or resolve the current branch PR with `gh pr view --json number,url`)
 - Flags: `--json`, `--repo owner/name`, `--max-lines 200`, `--context 40`
