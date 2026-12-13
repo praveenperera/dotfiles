@@ -1,5 +1,5 @@
 //! User messages from the ClickHouse chat history that CLIProxyAPI records on
-//! `code`, which also holds imported Claude Code and Codex transcripts. They
+//! `forge`, which also holds imported Claude Code and Codex transcripts. They
 //! show T3 sessions no reachable machine still has, such as threads on an
 //! offline laptop or threads `cmd t3 purge` removed. The report lists them
 //! but no estimate counts them: the proxy cannot tell a typed prompt from a

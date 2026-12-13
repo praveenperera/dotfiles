@@ -34,7 +34,7 @@ The current setup does not use `~/.aws/credentials`.
 export RUN_AUTO_NTFY_TOPIC="..."
 ```
 
-Subscribe to the same topic in the ntfy app on the phone. Agents on `code` and `ai5090` need the value too. Run `just sync-agent-secrets` from the homelab repository to copy it there.
+Subscribe to the same topic in the ntfy app on the phone. Set the same topic on `forge` for its agents.
 
 ## Values in `~/.secrets.zsh` used by `cmd`
 

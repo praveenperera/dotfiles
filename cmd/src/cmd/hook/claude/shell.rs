@@ -85,7 +85,7 @@ impl<'a> Command<'a> {
 
     /// The script `ssh` runs on the remote host: the words after the
     /// destination, joined with spaces as ssh sends them to the remote shell,
-    /// so `ssh code pkill -f x` and `ssh code 'pkill -f x'` read the same, with
+    /// so `ssh worker-host pkill -f x` and `ssh worker-host 'pkill -f x'` read the same, with
     /// a heredoc on ssh's stdin passed on to the remote command, or run as the
     /// script when there is no command
     pub fn remote_command(&self) -> Option<Script> {
@@ -94,7 +94,7 @@ impl<'a> Command<'a> {
         }
 
         // OpenSSH reads options again after the destination, as in
-        // `ssh code -p 2222 uptime`, unless a `--` before it ended them
+        // `ssh worker-host -p 2222 uptime`, unless a `--` before it ended them
         let (rest, terminated) = skip_ssh_options(&self.0.words[1..]);
         let rest = rest.get(1..)?;
         let rest = match terminated {
@@ -289,7 +289,7 @@ fn skip_options<'a>(args: &'a [String], value_flags: &[&str]) -> &'a [String] {
 /// The `ssh` flags that take a value, from its synopsis in `man ssh`
 const SSH_VALUE_FLAGS: &str = "BbcDEeFIiJLlmOoPpQRSWw";
 
-/// Skips `ssh`'s options, as in `ssh -p 2222 -o X=Y code`, and says whether a
+/// Skips `ssh`'s options, as in `ssh -p 2222 -o X=Y worker-host`, and says whether a
 /// `--` ended them
 fn skip_ssh_options(args: &[String]) -> (&[String], bool) {
     let mut rest = args;
@@ -933,16 +933,22 @@ mod tests {
         };
 
         let cases: &[(&str, Option<&[&str]>)] = &[
-            ("ssh code pkill -f 'a b'", Some(&["pkill -f a b"])),
-            ("ssh code 'a; b'", Some(&["a", "b"])),
-            ("ssh -p 2222 -i key -o X=Y -J jump code a", Some(&["a"])),
-            ("ssh -p2222 -vp 2222 -4 code a", Some(&["a"])),
-            ("ssh code -l me -p 2222 a -p 1", Some(&["a -p 1"])),
-            ("ssh -- code -p 2222", Some(&["-p 2222"])),
-            ("ssh code \"sh -c 'a; b'\"", Some(&["a", "b", "sh -c a; b"])),
-            ("ssh code", None),
-            ("ssh -N -L 3000:localhost:3000 code", None),
-            ("ssh-keygen -R code", None),
+            ("ssh worker-host pkill -f 'a b'", Some(&["pkill -f a b"])),
+            ("ssh worker-host 'a; b'", Some(&["a", "b"])),
+            (
+                "ssh -p 2222 -i key -o X=Y -J jump worker-host a",
+                Some(&["a"]),
+            ),
+            ("ssh -p2222 -vp 2222 -4 worker-host a", Some(&["a"])),
+            ("ssh worker-host -l me -p 2222 a -p 1", Some(&["a -p 1"])),
+            ("ssh -- worker-host -p 2222", Some(&["-p 2222"])),
+            (
+                "ssh worker-host \"sh -c 'a; b'\"",
+                Some(&["a", "b", "sh -c a; b"]),
+            ),
+            ("ssh worker-host", None),
+            ("ssh -N -L 3000:localhost:3000 worker-host", None),
+            ("ssh-keygen -R worker-host", None),
         ];
 
         for (source, want) in cases {

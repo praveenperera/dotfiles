@@ -8,5 +8,5 @@ _fleet_tmux() {
   command cmd tmux remote "$machine" "$@"
 }
 
-# Connect to, import, or list tmux sessions on the coding container
-ttc() { _fleet_tmux code "$@"; }
+# Connect to, import, or list tmux sessions on forge
+ttc() { _fleet_tmux forge "$@"; }

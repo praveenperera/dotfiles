@@ -500,7 +500,7 @@ mod tests {
             "homebased wait --next abc",
             "homebased --json wait --next --final-only abc def",
             "homebased wait abc",
-            "homebased --machine code wait --next abc",
+            "homebased --machine worker-host wait --next abc",
             "bash -c 'homebased wait --next abc'",
         ];
         for command in denied {

@@ -1,6 +1,6 @@
 # Fleet tmux workspace
 
-The Mini owns one shared tmux workspace. The `code` machine keeps its normal
+The Mini owns one shared tmux workspace. The `forge` machine keeps its normal
 tmux server and sessions. A remote workspace tab is a view
 of an existing remote window. It does not start a second agent.
 
@@ -9,8 +9,8 @@ of an existing remote window. It does not start a second agent.
 Use the existing commands from any normal shell:
 
 ```sh
-ttc                    # list sessions on code
-ttc my-task            # create or attach on code
+ttc                    # list sessions on forge
+ttc my-task            # create or attach on forge
 ttc -a my-task         # attach only, with an exact session name
 ttc --attach my-task
 ```
@@ -58,7 +58,7 @@ Use these recovery commands on the Mini:
 ```sh
 cmd tmux workspace reconnect
 cmd tmux workspace restore
-cmd tmux unsubscribe code SESSION_ID
+cmd tmux unsubscribe forge SESSION_ID
 cmd tmux workspace shutdown
 ```
 
@@ -90,7 +90,7 @@ Install it on each Mac:
 
 1. Build and install `cmd` at `/Users/praveen/.local/bin/cmd`.
 2. Install `pngpaste`. The full dotfiles bootstrap installs it with Homebrew.
-3. Keep this repository at `/Users/praveen/code/dotfiles`.
+3. Keep this repository at `/Users/praveen/forge/dotfiles`.
 4. Open [Paste Image.shortcut](../macos/Paste%20Image.shortcut) and add it to
    Shortcuts.
 5. If Shortcuts uses Cmd+Shift+V for **Edit > Set Variable**, change that menu

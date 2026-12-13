@@ -5,7 +5,7 @@ description: Choose and use Praveen's Fleet machines (Mac mini, forge, homelab) 
 
 # Fleet
 
-Use the Mac mini (`main`) to coordinate work. Use `forge` for remote Linux development, Rust/image builds, training, and GPU workloads. (`ai5090` and `code` are permanently retired — removed in `praveenperera/homelab` commit `ced5036`; do not reference or target them.) Follow an explicit machine choice from the user, within the machine boundaries below.
+Use the Mac mini (`main`) to coordinate work. Use `forge` for remote Linux development, Rust/image builds, training, and GPU workloads. Follow an explicit machine choice from the user, within the machine boundaries below.
 
 ## Machines
 

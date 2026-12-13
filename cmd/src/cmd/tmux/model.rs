@@ -46,17 +46,24 @@ pub(super) struct ClientId(String);
 #[serde(rename_all = "lowercase")]
 pub(super) enum MachineId {
     Mini,
-    Code,
+    Forge,
 }
 
 impl MachineId {
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::Mini => "mini",
+            Self::Forge => "forge",
+        }
+    }
+
     /// Machines that host remote tmux sessions for the Mini workspace
-    pub(super) const REMOTE: [Self; 1] = [Self::Code];
+    pub(super) const REMOTE: [Self; 1] = [Self::Forge];
 
     pub(super) fn ssh_alias(self) -> Option<&'static str> {
         match self {
             Self::Mini => Some("praveen@main"),
-            Self::Code => Some("code"),
+            Self::Forge => Some(self.name()),
         }
     }
 }
@@ -212,7 +219,12 @@ mod tests {
     use super::*;
 
     fn server() -> ServerIdentity {
-        ServerIdentity::new(MachineId::Code, PathBuf::from("/tmp/tmux-1000/default"), 42).unwrap()
+        ServerIdentity::new(
+            MachineId::Forge,
+            PathBuf::from("/tmp/tmux-1000/default"),
+            42,
+        )
+        .unwrap()
     }
 
     #[test]
@@ -224,8 +236,8 @@ mod tests {
 
     #[test]
     fn rejects_relative_socket_and_zero_generation() {
-        assert!(ServerIdentity::new(MachineId::Code, PathBuf::from("default"), 1).is_err());
-        assert!(ServerIdentity::new(MachineId::Code, PathBuf::from("/tmp/socket"), 0).is_err());
+        assert!(ServerIdentity::new(MachineId::Forge, PathBuf::from("default"), 1).is_err());
+        assert!(ServerIdentity::new(MachineId::Forge, PathBuf::from("/tmp/socket"), 0).is_err());
     }
 
     #[test]
@@ -247,9 +259,14 @@ mod tests {
 
     #[test]
     fn permits_approved_fleet_destinations_only() {
+        assert_eq!(MachineId::REMOTE, [MachineId::Forge]);
         assert_eq!(
-            SshDestination::approved(MachineId::Code).unwrap().alias,
-            "code"
+            serde_json::to_string(&MachineId::Forge).unwrap(),
+            "\"forge\""
+        );
+        assert_eq!(
+            SshDestination::approved(MachineId::Forge).unwrap().alias,
+            "forge"
         );
         assert_eq!(
             SshDestination::approved(MachineId::Mini).unwrap().alias,

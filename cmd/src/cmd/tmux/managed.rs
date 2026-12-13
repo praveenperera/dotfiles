@@ -662,10 +662,11 @@ pub(super) fn remote_pane_picker(sh: &Shell) -> Result<()> {
 
 fn parse_view_key(key: &str) -> Result<(MachineId, u32, &str)> {
     let mut fields = key.split(':');
-    let machine = match fields.next() {
-        Some("code") => MachineId::Code,
-        _ => return Err(eyre!("selected window is not a managed remote view")),
-    };
+    let name = fields.next().unwrap_or_default();
+    let machine = MachineId::REMOTE
+        .into_iter()
+        .find(|machine| machine.name() == name)
+        .ok_or_else(|| eyre!("selected window is not a managed remote view"))?;
     let generation = fields
         .next()
         .ok_or_else(|| eyre!("managed view key has no generation"))?
@@ -736,22 +737,7 @@ fn local_display_labels(pane: &PaneRef) -> Result<(String, String)> {
 }
 
 fn resolve_remote_view(tty: &Path, source: PaneRef, key: &str) -> Result<ResolvedPasteTarget> {
-    let mut fields = key.split(':');
-    let machine = match fields.next() {
-        Some("code") => MachineId::Code,
-        _ => return Err(eyre!("managed view has an invalid machine")),
-    };
-    let expected_generation = fields
-        .next()
-        .ok_or_else(|| eyre!("managed view has no server generation"))?
-        .parse::<u32>()?;
-    let window = fields
-        .next()
-        .filter(|window| valid_tmux_id(window, '@'))
-        .ok_or_else(|| eyre!("managed view has an invalid window id"))?;
-    if fields.next().is_some() {
-        return Err(eyre!("managed view key has extra fields"));
-    }
+    let (machine, expected_generation, window) = parse_view_key(key)?;
     let ssh = SshDestination::approved(machine)?;
     let output = remote_tmux_output(
         &ssh.alias,
@@ -857,7 +843,7 @@ fn subscribe(machine: MachineId, session_name: &str) -> Result<()> {
 fn remote_session_identity(machine: MachineId, session: &str) -> Result<(u32, String)> {
     let destination = machine
         .ssh_alias()
-        .ok_or_else(|| eyre!("remote subscription requires code"))?;
+        .ok_or_else(|| eyre!("remote subscription requires forge"))?;
     let output = remote_tmux_output(
         destination,
         [
@@ -883,7 +869,7 @@ fn remote_windows(subscription: &Subscription) -> Result<Vec<RemoteWindow>> {
     let destination = subscription
         .machine
         .ssh_alias()
-        .ok_or_else(|| eyre!("remote subscription requires code"))?;
+        .ok_or_else(|| eyre!("remote subscription requires forge"))?;
     let identity = remote_session_identity(subscription.machine, &subscription.session_name)?;
     if identity
         != (
@@ -925,12 +911,12 @@ fn remote_windows(subscription: &Subscription) -> Result<Vec<RemoteWindow>> {
 
 pub(super) fn remote(args: RemoteArgs) -> Result<()> {
     if args.machine == MachineId::Mini {
-        return Err(eyre!("remote sessions require code"));
+        return Err(eyre!("remote sessions require forge"));
     }
     let destination = args
         .machine
         .ssh_alias()
-        .ok_or_else(|| eyre!("remote sessions require code"))?;
+        .ok_or_else(|| eyre!("remote sessions require forge"))?;
     if args.list || args.session.is_none() {
         return list_sessions(destination);
     }
@@ -1015,7 +1001,7 @@ fn attach_minimal(
     require_terminal()?;
     let view = format!(
         "{RESERVED_PREFIX}view_{}_{session}_{}",
-        machine_name(machine),
+        machine.name(),
         std::process::id()
     );
     let target = format!("={session}:");
@@ -1632,10 +1618,7 @@ fn sync_worker(workspace: &str) -> Result<()> {
                 backoff = Duration::from_secs(1);
             }
             Ok(ControlEvent::Disconnected(machine)) => {
-                eprintln!(
-                    "tmux sync connection to {} disconnected",
-                    machine_name(machine)
-                );
+                eprintln!("tmux sync connection to {} disconnected", machine.name());
                 thread::sleep(backoff);
                 backoff = (backoff * 2).min(Duration::from_secs(30));
                 let candidates = load_state()?
@@ -1807,7 +1790,7 @@ fn reconcile(workspace: &str) -> Result<()> {
             continue;
         };
         view.subscription_ids = desired_owners.get(&key).cloned().unwrap_or_default();
-        let generated = format!("{} · {}", machine_name(*machine), window.name);
+        let generated = format!("{} · {}", machine.name(), window.name);
         if !view.generated_label.is_empty() && local_window_exists(&view.outer_window_id)? {
             let current = local_tmux_output([
                 "display-message",
@@ -1867,7 +1850,7 @@ fn reconcile(workspace: &str) -> Result<()> {
                 outer_window_id: outer,
                 hidden: false,
                 subscription_ids: vec![subscription.session_id.clone()],
-                generated_label: format!("{} · {}", machine_name(*machine), window.name),
+                generated_label: format!("{} · {}", machine.name(), window.name),
             });
         }
     }
@@ -1897,7 +1880,7 @@ fn refresh_subscription(subscription: &mut Subscription) -> Result<()> {
     let destination = subscription
         .machine
         .ssh_alias()
-        .ok_or_else(|| eyre!("remote subscription requires code"))?;
+        .ok_or_else(|| eyre!("remote subscription requires forge"))?;
     let output = remote_tmux_output(
         destination,
         [
@@ -1934,7 +1917,7 @@ fn create_outer_view(
     window: &RemoteWindow,
 ) -> Result<String> {
     let executable = env::current_exe()?;
-    let machine = machine_name(subscription.machine);
+    let machine = subscription.machine.name();
     let command = [
         shell_word(executable.to_string_lossy().as_ref()),
         "tmux remote".to_owned(),
@@ -2006,7 +1989,7 @@ fn local_window_exists(window_id: &str) -> Result<bool> {
 }
 
 fn view_key(machine: MachineId, generation: u32, window_id: &str) -> String {
-    format!("{}:{generation}:{window_id}", machine_name(machine))
+    format!("{}:{generation}:{window_id}", machine.name())
 }
 
 fn shell_word(value: &str) -> String {
@@ -2260,13 +2243,6 @@ fn require_success(status: ExitStatus, operation: &str) -> Result<()> {
     Err(eyre!("{operation} failed with {status}"))
 }
 
-fn machine_name(machine: MachineId) -> &'static str {
-    match machine {
-        MachineId::Mini => "mini",
-        MachineId::Code => "code",
-    }
-}
-
 fn state_dir() -> Result<PathBuf> {
     let base = env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
@@ -2364,7 +2340,7 @@ mod tests {
     fn state_round_trip_preserves_typed_machine() {
         let state = WorkspaceState {
             subscriptions: vec![Subscription {
-                machine: MachineId::Code,
+                machine: MachineId::Forge,
                 session_id: "$1".to_owned(),
                 session_name: "work".to_owned(),
                 server_generation: 42,
@@ -2398,58 +2374,58 @@ mod tests {
             outer_window_id: "@99".to_owned(),
             hidden,
             subscription_ids: vec!["$1".to_owned()],
-            generated_label: "code · work".to_owned(),
+            generated_label: "forge · work".to_owned(),
         }
     }
 
     #[test]
     fn reconciliation_deduplicates_shared_and_out_of_order_windows() {
         let desired = vec![
-            "code:42:@2".to_owned(),
-            "code:42:@1".to_owned(),
-            "code:42:@2".to_owned(),
+            "forge:42:@2".to_owned(),
+            "forge:42:@1".to_owned(),
+            "forge:42:@2".to_owned(),
         ];
         assert_eq!(
             reconcile_decisions(desired, &[]),
             vec![
-                ReconcileDecision::Create("code:42:@1".to_owned()),
-                ReconcileDecision::Create("code:42:@2".to_owned()),
+                ReconcileDecision::Create("forge:42:@1".to_owned()),
+                ReconcileDecision::Create("forge:42:@2".to_owned()),
             ]
         );
     }
 
     #[test]
     fn reconciliation_preserves_hidden_windows_until_explicit_restore() {
-        let views = vec![view(MachineId::Code, 42, "@1", true)];
+        let views = vec![view(MachineId::Forge, 42, "@1", true)];
         assert_eq!(
-            reconcile_decisions(["code:42:@1".to_owned()], &views),
-            vec![ReconcileDecision::Hidden("code:42:@1".to_owned())]
+            reconcile_decisions(["forge:42:@1".to_owned()], &views),
+            vec![ReconcileDecision::Hidden("forge:42:@1".to_owned())]
         );
-        let restored = vec![view(MachineId::Code, 42, "@1", false)];
+        let restored = vec![view(MachineId::Forge, 42, "@1", false)];
         assert_eq!(
-            reconcile_decisions(["code:42:@1".to_owned()], &restored),
-            vec![ReconcileDecision::Keep("code:42:@1".to_owned())]
+            reconcile_decisions(["forge:42:@1".to_owned()], &restored),
+            vec![ReconcileDecision::Keep("forge:42:@1".to_owned())]
         );
     }
 
     #[test]
     fn late_generation_cannot_keep_or_remove_new_generation_view() {
-        let views = vec![view(MachineId::Code, 43, "@1", false)];
+        let views = vec![view(MachineId::Forge, 43, "@1", false)];
         assert_eq!(
-            reconcile_decisions(["code:42:@1".to_owned()], &views),
+            reconcile_decisions(["forge:42:@1".to_owned()], &views),
             vec![
-                ReconcileDecision::Create("code:42:@1".to_owned()),
-                ReconcileDecision::Remove("code:43:@1".to_owned()),
+                ReconcileDecision::Create("forge:42:@1".to_owned()),
+                ReconcileDecision::Remove("forge:43:@1".to_owned()),
             ]
         );
     }
 
     #[test]
     fn reconciliation_removes_disappeared_remote_windows() {
-        let views = vec![view(MachineId::Code, 7, "@8", false)];
+        let views = vec![view(MachineId::Forge, 7, "@8", false)];
         assert_eq!(
             reconcile_decisions([], &views),
-            vec![ReconcileDecision::Remove("code:7:@8".to_owned())]
+            vec![ReconcileDecision::Remove("forge:7:@8".to_owned())]
         );
     }
 
@@ -2464,7 +2440,7 @@ mod tests {
     #[test]
     fn watcher_fails_over_to_a_surviving_stable_subscription() {
         let removed = Subscription {
-            machine: MachineId::Code,
+            machine: MachineId::Forge,
             session_id: "$1".to_owned(),
             session_name: "removed".to_owned(),
             server_generation: 42,

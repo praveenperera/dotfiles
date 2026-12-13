@@ -1,7 +1,7 @@
 use super::managed::{
     list_paste_targets, resolve_route_for_tty, revalidate_paste_target, ResolvedPasteTarget,
 };
-use super::model::{MachineId, SshDestination};
+use super::model::SshDestination;
 use clap::Args;
 use eyre::{eyre, Result, WrapErr};
 use rand::RngExt;
@@ -182,7 +182,7 @@ end run"#
 fn target_label(target: &ResolvedPasteTarget) -> String {
     format!(
         "{}  {} / {}  {}  {}",
-        machine_name(target.machine),
+        target.machine.name(),
         target.display_session,
         target.display_window,
         target.pane,
@@ -531,13 +531,6 @@ fn command_path(variable: &str, default: &str) -> OsString {
     env::var_os(variable).unwrap_or_else(|| OsString::from(default))
 }
 
-fn machine_name(machine: MachineId) -> &'static str {
-    match machine {
-        MachineId::Mini => "mini",
-        MachineId::Code => "code",
-    }
-}
-
 struct OperationLock(PathBuf);
 
 impl OperationLock {
@@ -708,7 +701,7 @@ mod tests {
             stdout: Vec::new(),
             stderr: b"private error".to_vec(),
         };
-        assert!(parse_remote_upload_output(failed, "code").is_err());
+        assert!(parse_remote_upload_output(failed, "forge").is_err());
     }
 
     #[test]
@@ -727,7 +720,8 @@ mod tests {
         let tty = Path::new("/dev/ttys001");
         let digest = Sha256::digest(tty.as_os_str().as_encoded_bytes());
         let path = runtime.path().join(format!("{}.lock", hex::encode(digest)));
-        fs::write(&path, "4294967295\n").unwrap();
+        // an unsigned maximum wraps to process group -1 on Linux
+        fs::write(&path, format!("{}\n", i32::MAX)).unwrap();
         assert!(OperationLock::acquire_in(runtime.path(), tty).is_ok());
     }
 

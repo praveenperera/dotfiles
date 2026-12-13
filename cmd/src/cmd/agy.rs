@@ -1,7 +1,7 @@
 //! Antigravity (agy) operations
 //!
 //! `cmd agy import` loads agy's conversations into the chat history ClickHouse that
-//! homelab's ai5090/chat-history/schema.sql defines. agy talks to Google directly, so the CLI
+//! homelab's chat-history/schema.sql defines. agy talks to Google directly, so the CLI
 //! proxy that records Claude and Codex calls never sees these; agy keeps each conversation in a
 //! SQLite database of protobuf blobs instead, which this reads. See [`calls`] for how a
 //! conversation becomes model calls, and [`proto`] for where the field numbers come from.

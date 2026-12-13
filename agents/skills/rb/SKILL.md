@@ -28,9 +28,9 @@ docker buildx build -t example/app:latest --push .
 ```
 
 Do not send a single build to AWS only because the current shell is on the Mac.
-Move the work to `code` first. Keep public image publishing on Docker Hub.
+Move the work to `forge` first. Keep public image publishing on Docker Hub.
 
-On `code`, keep BuildKit garbage collection enabled with a 50 GB cache limit.
+On `forge`, keep BuildKit garbage collection enabled with a 50 GB cache limit.
 Inspect `docker system df` after an unusually large build batch. For immediate
 cleanup, remove only old unused build cache and dangling images:
 

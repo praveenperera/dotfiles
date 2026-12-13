@@ -287,7 +287,7 @@ mod tests {
     fn each_message_comes_from_the_best_source_that_has_it() {
         let code = Collection {
             schema: SCHEMA_VERSION,
-            machine: "code".to_owned(),
+            machine: "forge".to_owned(),
             projects: vec!["/home/praveen/code/app".to_owned()],
             sessions: vec![
                 KnownSession {
@@ -330,7 +330,7 @@ mod tests {
 
         let proxy = Collection {
             schema: SCHEMA_VERSION,
-            machine: "code".to_owned(),
+            machine: "forge".to_owned(),
             prompts: vec![
                 prompt(
                     Source::ClickHouse,

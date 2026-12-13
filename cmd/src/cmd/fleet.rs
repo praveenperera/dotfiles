@@ -624,7 +624,7 @@ mod tests {
             ["mba", "main"]
         );
         assert!(is_forge_host("forge\n"));
-        assert!(!is_forge_host("code"));
+        assert!(!is_forge_host("main"));
 
         let (program, args) = forge_full_update_argv();
         assert_eq!(program, "ssh");

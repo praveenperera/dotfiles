@@ -543,7 +543,7 @@ mod tests {
                 reply_done: None,
             },
             origin: Origin {
-                machine: "code".to_owned(),
+                machine: "forge".to_owned(),
                 source: Source::T3,
             },
             project: Project::Known("~/code/app".to_owned()),
