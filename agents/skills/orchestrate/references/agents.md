@@ -11,11 +11,15 @@ Honor the user's model and effort choices until changed. Explain any departure f
 
 ## Default routing
 
-Start implementation and fixes with **Astra 6.3 at `medium`**, including complex work. Honor explicit choices.
+Default to **Astra 6.3 at `medium`** for implementation and fixes. Honor explicit choices.
+
+Choose **Astra `low`** for a mechanical task when the brief can state the expected result and how to verify it in full. Examples include checking archives against a manifest, summarizing verified runs or moving code with checks for unchanged behavior and test coverage.
+
+Keep `medium` when the child must decide what behavior is correct, assess public claims or change shared state, evaluation order or compatibility. If a `low` task uncovers one of these decisions, reassess the effort before continuing.
 
 Choose the first independent review by actual implementer. Keep required repository reviews and named overrides.
 
-- **Astra at either effort** — [Opus 5.5](../../opus-review/SKILL.md) at `high`, or [Neon](../../neon-review/SKILL.md) at `high` when requested.
+- **Astra at any effort** — [Opus 5.5](../../opus-review/SKILL.md) at `high`, or [Neon](../../neon-review/SKILL.md) at `high` when requested.
 - **Opus, Neon or other implementers** — [Sol 6.1](../../sol-review/SKILL.md) at `xhigh`.
 
 For major correctness changes, consider an additional independent Astra `high` review. For security or money handling, use [one paired review](review.md#security-or-money-handling).

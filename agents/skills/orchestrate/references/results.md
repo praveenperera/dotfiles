@@ -9,6 +9,7 @@ For runs expected to last at least an hour, the root starts `model-results.tsv` 
 Keep the domain and task key across handoffs. Update the same task and child thread row on resume. A new owner gets a new row.
 
 - Record actual models and efforts, reviewers in order, substantive correction rounds and elapsed seconds from launch to first implementation and to the outcome, including checks, reviews and fixes.
+- Count a substantive correction against the original attempt even if the root applies the fix. Count each round once. A verified result can still have required corrections.
 - Use `verified` only after required checks and reviews pass. Other outcomes are `handoff`, `blocked`, `failed` or `cancelled`. Distinguish missing reviews from `none` required. Note external delays and link evidence. Omit secrets.
 
 ## Decide once

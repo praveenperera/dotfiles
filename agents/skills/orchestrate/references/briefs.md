@@ -12,7 +12,7 @@ homebased t3 launch --child --project <project> --message-file <brief> \
   --provider <claude-instance> --model claude-opus-5-5 --model-option effort=high
 ```
 
-For a remote child, pass `--machine <machine>` to both `t3 projects` and `t3 launch`. Homebased appends parent coordinates and wait/report commands. For Astra `high`, change `reasoningEffort` to `high`. Honor user overrides.
+For a remote child, pass `--machine <machine>` to both `t3 projects` and `t3 launch`. Homebased appends parent coordinates and wait/report commands. For Astra, set `reasoningEffort` to the [selected effort](agents.md#default-routing). If you select `low`, give the exact expected result and checks in the brief. Honor user overrides.
 
 ## Required for PR-producing briefs
 
