@@ -3,7 +3,7 @@
 mod publish;
 mod readings;
 mod subscriptions;
-use super::chat_history::ConnectionArgs;
+use super::{agy::watch::Collection, chat_history::ConnectionArgs};
 use clap::{Args, Subcommand};
 use eyre::{ensure, Result, WrapErr};
 use readings::{Reading, Snapshot};
@@ -29,9 +29,9 @@ pub enum Command {
         /// Process one scan and exit
         #[arg(long, conflicts_with = "agy")]
         once: bool,
-        /// Import local conversations and read Gemini limits when T3 has a login
-        #[arg(long)]
-        agy: bool,
+        /// Collect local conversations. Use --agy=import-only on secondary machines
+        #[arg(long,value_enum,num_args=0..=1,default_missing_value="full",require_equals=true)]
+        agy: Option<Collection>,
         #[command(flatten)]
         connection: ConnectionArgs,
     },
@@ -87,15 +87,20 @@ fn scan() -> Result<Snapshot> {
     crate::runtime::block_on(readings::fetch(base.trim_end_matches('/')))?
 }
 
-fn daemon(dir: &Path, agy: bool, connection: ConnectionArgs, once: bool) -> Result<()> {
+fn daemon(
+    dir: &Path,
+    agy: Option<Collection>,
+    connection: ConnectionArgs,
+    once: bool,
+) -> Result<()> {
     let owner = fs::File::create(dir.join("daemon.lock"))?;
     owner.try_lock().wrap_err("usage daemon already running")?;
-    if agy {
+    if let Some(collection) = agy {
         let home = crate::fsutil::home_dir()?;
         std::thread::spawn(move || loop {
             if let Err(e) = connection
                 .connect(&home)
-                .and_then(|db| super::agy::watch::run(&home, &db))
+                .and_then(|db| super::agy::watch::run(&home, &db, collection))
             {
                 eprintln!("Antigravity collector: {e:#}");
             }

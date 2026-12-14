@@ -11,7 +11,8 @@ command = ["~/.local/bin/cmd", "usage", "daemon", "--agy"]
 ```
 
 The optional agy collector imports local conversations. It also reads Gemini limits
-when the local T3 provider has a login. The service scans Lookout every minute.
+when the local T3 provider has a login. Use `--agy=import-only` on the Mac to keep
+Gemini polling on Forge. The service scans Lookout every minute.
 Set `CMD_USAGE_URL` to change the Lookout origin. Subscriptions and pending events
 share one atomic file in `$XDG_STATE_HOME/cmd/usage` or `~/.local/state/cmd/usage`.
 They stay on the submitting machine. No open connection to the submitting agent is required.

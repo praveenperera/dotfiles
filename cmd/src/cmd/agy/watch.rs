@@ -50,7 +50,16 @@ const POLL_HOLDS: &str = "WITH
 SELECT called IS NULL OR ifNull(polled > called, false)
 FORMAT TSV";
 
-pub fn run(home: &Path, clickhouse: &ClickHouse) -> Result<()> {
+#[derive(Clone, Copy, Debug, clap::ValueEnum)]
+pub enum Collection {
+    /// Import conversations without reading Gemini limits
+    ImportOnly,
+    /// Import conversations and collect quota for the local T3 login
+    Full,
+}
+
+/// Collect local conversations and the configured account data
+pub fn run(home: &Path, clickhouse: &ClickHouse, collection: Collection) -> Result<()> {
     let state_path = default_state_path(home);
     let mut state = State::load(&state_path)?;
     // the state says which calls were sent, across restarts; the recorder, kept for the whole
@@ -134,7 +143,10 @@ pub fn run(home: &Path, clickhouse: &ClickHouse) -> Result<()> {
             }
         }
 
-        let login = Login::find(home);
+        let login = match collection {
+            Collection::ImportOnly => None,
+            Collection::Full => Login::find(home),
+        };
         let current_account = login.as_ref().map(|login| login.account.clone());
         if current_account != active_account {
             active_account = current_account;
@@ -145,6 +157,9 @@ pub fn run(home: &Path, clickhouse: &ClickHouse) -> Result<()> {
             had_login = Some(login.is_some());
             match &login {
                 Some(login) => log(&format!("reading Gemini limits for {}", login.account)),
+                None if matches!(collection, Collection::ImportOnly) => {
+                    log("importing conversations only, Gemini polling disabled")
+                }
                 None => log("no Antigravity login in T3 Code here, so only importing"),
             }
         }
