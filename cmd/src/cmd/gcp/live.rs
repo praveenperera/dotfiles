@@ -13,6 +13,13 @@ use serde_json::{json, Value};
 use super::{Google, PROJECT};
 use crate::cmd::billing::{BillingPeriod, LiveUsage, Money};
 
+// requesting only scan fields keeps local status filtering inexpensive
+const SCAN_FIELDS: &str = concat!(
+    "nextPageToken,unreachables,items/*(warning/code,instances(",
+    "name,status,zone,machineType,lastStartTimestamp,creationTimestamp,",
+    "scheduling(provisioningModel,preemptible)))"
+);
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Page {
@@ -86,7 +93,7 @@ pub(super) struct LiveScan {
 impl LiveScan {
     pub(super) async fn load(google: &Google, period: BillingPeriod) -> Result<Self> {
         let url = format!(
-            "https://compute.googleapis.com/compute/v1/projects/{PROJECT}/aggregated/instances"
+            "https://www.googleapis.com/compute/v1/projects/{PROJECT}/aggregated/instances"
         );
         tokio::time::timeout(Duration::from_secs(60), Self::fetch(google, &url, period))
             .await
@@ -100,10 +107,7 @@ impl LiveScan {
         loop {
             let mut url = reqwest::Url::parse_with_params(
                 url,
-                [
-                    ("filter", "status = RUNNING"),
-                    ("returnPartialSuccess", "false"),
-                ],
+                [("returnPartialSuccess", "false"), ("fields", SCAN_FIELDS)],
             )?;
             if let Some(token) = &token {
                 url.query_pairs_mut().append_pair("pageToken", token);
@@ -293,7 +297,9 @@ mod tests {
         stopped["status"] = json!("TERMINATED");
         Mock::given(method("GET"))
             .and(header("authorization", "Bearer personal"))
-            .and(query_param("filter", "status = RUNNING"))
+            .and(query_param_is_missing("filter"))
+            .and(query_param("fields", SCAN_FIELDS))
+            .and(query_param("returnPartialSuccess", "false"))
             .and(query_param_is_missing("pageToken"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
                 "items": {"zones/us-east1-b": {"instances": [

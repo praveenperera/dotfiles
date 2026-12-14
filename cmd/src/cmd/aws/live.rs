@@ -164,53 +164,70 @@ enum PriceKey {
 impl LiveScan {
     /// Scans every enabled region, giving up after [`SCAN_TIMEOUT`]
     pub(super) async fn load(cli: &AwsCli, counts_from: DateTime<Utc>) -> Result<Self> {
-        tokio::time::timeout(SCAN_TIMEOUT, Self::load_unbounded(cli, counts_from))
-            .await
-            .map_err(|_| eyre!("live EC2 scan took over {}s", SCAN_TIMEOUT.as_secs()))?
+        tokio::time::timeout(
+            SCAN_TIMEOUT,
+            Self::load_unbounded(cli, counts_from, ec2::DEFAULT_REGIONS),
+        )
+        .await
+        .map_err(|_| eyre!("live EC2 scan took over {}s", SCAN_TIMEOUT.as_secs()))?
     }
 
-    async fn load_unbounded(cli: &AwsCli, counts_from: DateTime<Utc>) -> Result<Self> {
-        let (regions, ec2) = tokio::join!(
-            cli.json::<RegionsResponse>(&["ec2", "describe-regions", "--region", "us-east-1"]),
-            Ec2::new(cli),
-        );
-        let ec2 = ec2.as_ref().ok();
-        let regions = regions?
-            .regions
+    async fn load_unbounded(
+        cli: &AwsCli,
+        counts_from: DateTime<Utc>,
+        hints: &[&'static str],
+    ) -> Result<Self> {
+        let mut ec2 = Ec2::new(cli, hints).await.ok();
+        let discovered = match &mut ec2 {
+            Some(client) => client.regions().await.ok(),
+            None => None,
+        };
+        let regions = match discovered {
+            Some(regions) => regions,
+            None => {
+                cli.json::<RegionsResponse>(&["ec2", "describe-regions", "--region", "us-east-1"])
+                    .await?
+                    .regions
+            }
+        };
+        let regions = regions
             .into_iter()
-            .map(|region| region.region_name)
+            .map(|r| r.region_name)
             .collect::<Vec<_>>();
         if regions.is_empty() {
             return Err(eyre!("AWS listed no enabled regions"));
         }
 
-        let scans = join_all(regions.iter().map(|region| async move {
-            // retain CLI retries and diagnostics if the direct request fails
-            if let Some(client) = ec2 {
-                match client.instances(region).await {
-                    Ok(instances) => return (region.clone(), Ok(instances)),
-                    Err(error) => {
-                        log::debug!("EC2 scan in {region} failed: {error:#}; retrying via CLI")
+        let scans = join_all(regions.iter().map(|region| {
+            let pending = ec2.as_mut().map(|client| client.instances(region));
+            async move {
+                // retain CLI retries and diagnostics if the direct request fails
+                if let Some(request) = pending {
+                    match request.await {
+                        Ok(instances) => return (region.clone(), Ok(instances)),
+                        Err(error) => {
+                            log::debug!("EC2 scan in {region} failed: {error:#}; retrying via CLI")
+                        }
                     }
                 }
+                let response = cli
+                    .json::<InstancesResponse>(&[
+                        "ec2",
+                        "describe-instances",
+                        "--region",
+                        region,
+                        "--filters",
+                        "Name=instance-state-name,Values=pending,running",
+                    ])
+                    .await
+                    .map(|page| {
+                        page.reservations
+                            .into_iter()
+                            .flat_map(|r| r.instances)
+                            .collect::<Vec<_>>()
+                    });
+                (region.clone(), response)
             }
-            let response = cli
-                .json::<InstancesResponse>(&[
-                    "ec2",
-                    "describe-instances",
-                    "--region",
-                    region,
-                    "--filters",
-                    "Name=instance-state-name,Values=pending,running",
-                ])
-                .await
-                .map(|page| {
-                    page.reservations
-                        .into_iter()
-                        .flat_map(|r| r.instances)
-                        .collect::<Vec<_>>()
-                });
-            (region.clone(), response)
         }))
         .await;
 
@@ -588,6 +605,7 @@ struct RegionsResponse {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct WireRegion {
+    #[serde(alias = "regionName")]
     region_name: String,
 }
 
@@ -857,7 +875,9 @@ mod tests {
             }}}}}).to_string()]}),
         );
 
-        let scan = LiveScan::load(&fake.cli(), month_start).await.unwrap();
+        let scan = LiveScan::load_unbounded(&fake.cli(), month_start, &[])
+            .await
+            .unwrap();
         let usage = scan.usage().unwrap();
 
         assert_eq!(usage.instances, 3);
@@ -907,7 +927,9 @@ mod tests {
             json!({"Reservations": []}),
         );
 
-        let scan = LiveScan::load(&fake.cli(), Utc::now()).await.unwrap();
+        let scan = LiveScan::load_unbounded(&fake.cli(), Utc::now(), &[])
+            .await
+            .unwrap();
         let usage = scan.usage().unwrap();
 
         assert_eq!(usage.instances, 0);

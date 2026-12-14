@@ -61,7 +61,7 @@ async fn load_report(no_live: bool) -> Result<BillingReport> {
     let period = BillingPeriod::current_month(Utc::now().date_naive())?;
     let config = Config::load()?;
     let google = config.authenticate().await?;
-    let url = format!("https://bigquery.googleapis.com/bigquery/v2/projects/{PROJECT}/queries");
+    let url = format!("https://www.googleapis.com/bigquery/v2/projects/{PROJECT}/queries");
     let costs = query(&google, &url, &config, period);
     let live = async {
         if no_live {
@@ -103,7 +103,8 @@ async fn query(
         period.start, period.end_exclusive()?
     );
     let request = google.http.post(url).json(&json!({
-        "query": sql, "useLegacySql": false, "timeoutMs": 30000
+        "query": sql, "useLegacySql": false, "timeoutMs": 30000,
+        "jobCreationMode": "JOB_CREATION_OPTIONAL"
     }));
     let response: QueryResponse = google
         .send(request)
@@ -282,6 +283,7 @@ mod tests {
         let requests = server.received_requests().await.unwrap();
         let body: Value = requests[0].body_json().unwrap();
         assert_eq!(body["useLegacySql"], false);
+        assert_eq!(body["jobCreationMode"], "JOB_CREATION_OPTIONAL");
         let sql = body["query"].as_str().unwrap();
         assert!(sql.contains(&format!("FROM `{table}`")));
         assert!(sql.contains("billing_account_id = '01F7A9-33C44E-F1CDD1'"));

@@ -67,16 +67,28 @@ impl Config {
             .env_remove("CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE")
             .env_remove("CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT")
             .kill_on_drop(true);
-        let output = timeout(Duration::from_secs(30), command.output())
-            .await
-            .wrap_err("gcloud authentication timed out")?
-            .wrap_err("run gcloud; install the Google Cloud CLI")?;
+        let http = Client::builder()
+            .timeout(Duration::from_secs(45))
+            .redirect(reqwest::redirect::Policy::none())
+            .build()?;
+        // reuse the public TLS connection without delaying login or sending credentials
+        let login = command.output();
+        tokio::pin!(login);
+        let output = timeout(Duration::from_secs(30), async {
+            tokio::select! {
+                output = &mut login => output,
+                _ = http.head("https://www.googleapis.com/oauth2/v3/certs").send() => login.await,
+            }
+        })
+        .await
+        .wrap_err("gcloud authentication timed out")?
+        .wrap_err("run gcloud; install the Google Cloud CLI")?;
         let token = String::from_utf8(output.stdout).wrap_err("invalid gcloud token output")?;
         ensure!(
             output.status.success() && !token.trim().is_empty(),
             "cannot authenticate {ACCOUNT}; run `gcloud auth login {ACCOUNT} --no-activate`"
         );
-        Google::verify(token.trim(), USERINFO).await
+        Google::verify(http, token.trim(), USERINFO).await
     }
 }
 
@@ -86,17 +98,14 @@ struct Google {
 }
 
 impl Google {
-    async fn verify(token: &str, url: &str) -> Result<Self> {
+    async fn verify(http: Client, token: &str, url: &str) -> Result<Self> {
         #[derive(Deserialize)]
         struct Identity {
             email: String,
             verified_email: bool,
         }
         let google = Self {
-            http: Client::builder()
-                .timeout(Duration::from_secs(45))
-                .redirect(reqwest::redirect::Policy::none())
-                .build()?,
+            http,
             token: token.to_owned(),
         };
         // even a credential override in the active gcloud config must not select a work identity
@@ -174,7 +183,12 @@ mod tests {
                 .expect(1)
                 .mount(&server)
                 .await;
-            assert_eq!(Google::verify(token, &server.uri()).await.is_ok(), allowed);
+            assert_eq!(
+                Google::verify(reqwest::Client::new(), token, &server.uri())
+                    .await
+                    .is_ok(),
+                allowed
+            );
         }
     }
 }

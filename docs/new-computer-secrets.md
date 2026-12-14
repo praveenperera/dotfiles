@@ -58,7 +58,7 @@ The GCP table example assumes a dataset named `billing`. See [Personal GCP billi
 
 Cost Explorer lags actual AWS usage by hours, so `cmd billing` also scans every enabled region for running EC2 instances and prices each one from the current Spot price or the on-demand list price. That scan needs `ec2:DescribeRegions`, `ec2:DescribeInstances`, `ec2:DescribeSpotPriceHistory` and `pricing:GetProducts` on top of `ce:GetCostAndUsage`. Its costs leave out instances it cannot price, such as Windows, and say so. `cmd billing aws --no-live` skips the scan.
 
-The scan uses the selected AWS CLI profile to sign parallel EC2 requests. It reads credentials once per scan with `aws configure export-credentials` and keeps them in memory only. If the CLI cannot export credentials, the scan uses the CLI for each region instead. If a direct request fails, it retries that region with the CLI. It does not cache instance data.
+The scan opens connections to default regions while the AWS CLI loads the selected profile. It queries only the regions that AWS reports as enabled, including opt-in regions. It uses that profile to sign parallel EC2 requests. It reads credentials once per scan with `aws configure export-credentials` and keeps them in memory only. If the CLI cannot export credentials, the scan uses the CLI for each region instead. If a direct request fails, it retries that region with the CLI. It does not cache instance data.
 
 Modal billing has no entry in this file. It runs the `modal` CLI, which reads its own credentials from `~/.modal.toml`. Set that file up with `modal token new`. `MODAL_PROFILE` selects the workspace when the file holds more than one.
 
@@ -143,7 +143,9 @@ For month-to-date costs, set up the export once:
 
 `cmd b gcp --output json` reports gross `total_cost`, signed `credits` and `net_cost` for this project's usage in the current UTC month. The overview sums only the net cost. Without the table, the report still shows running VMs and the overview still shows Cloudlease spend, but the grand total excludes GCP.
 
-The live scan needs `compute.instances.list`. It shows running Cloudlease and standalone VMs across all zones. Hourly USD estimates use December 2026 regional Spot compute rates for `g4-standard-48` and conservative Cloudlease class ceilings for other known configurations. Unsupported configurations are marked unpriced. The month estimate counts only the current run since the later of the last start and UTC month start. It overlaps both the export and Cloudlease spend; neither live figure enters the grand total. `cmd b gcp --no-live` skips this scan.
+While `gcloud` starts, `cmd` opens a connection to Google with an unauthenticated request for public certificate headers. It verifies the account before it requests billing or VM data. BigQuery can skip job creation for short queries.
+
+The live scan needs `compute.instances.list`. It requests only the fields it needs and selects running Cloudlease and standalone VMs across all zones locally. Hourly USD estimates use December 2026 regional Spot compute rates for `g4-standard-48` and conservative Cloudlease class ceilings for other known configurations. Unsupported configurations are marked unpriced. The month estimate counts only the current run since the later of the last start and UTC month start. It overlaps both the export and Cloudlease spend; neither live figure enters the grand total. `cmd b gcp --no-live` skips this scan.
 
 ## 1Password-backed `cmd` secrets
 
