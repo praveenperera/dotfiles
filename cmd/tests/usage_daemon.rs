@@ -25,7 +25,13 @@ fn invoke(dir: &Path, server: &MockServer, args: &[&str]) -> Value {
         .current_dir(dir)
         .env("XDG_STATE_HOME", dir)
         .env("CMD_USAGE_URL", server.uri())
-        .env("PATH", format!("{}:/usr/bin:/bin", dir.display()))
+        .env(
+            "PATH",
+            format!(
+                "{}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",
+                dir.display()
+            ),
+        )
         .env_remove("HOMEBASED_TASK_ID")
         .env(
             "T3CODE_THREAD_ID",
@@ -78,8 +84,8 @@ async fn retry_reuses_the_event_and_a_repeat_waits_for_clear() {
         "subscribe",
         "--account",
         "codex-abcd",
-        "--when",
-        "weekly.pace < -5",
+        "--jq",
+        ".current.weekly.pace < -5",
         "--callback",
         "./check",
         "--repeat",
@@ -123,8 +129,8 @@ async fn crossing_ignores_gaps_and_resets_and_schedules_one_self_message() {
         "subscribe",
         "--account",
         "codex-abcd",
-        "--when",
-        "weekly.pace crosses_below 0",
+        "--jq",
+        ".previous.weekly.pace > 0 and .current.weekly.pace <= 0",
         "--notify-self",
         "--message",
         "Resume work",
@@ -152,4 +158,63 @@ async fn crossing_ignores_gaps_and_resets_and_schedules_one_self_message() {
     assert!(sent.starts_with("example message send --self --at "));
     assert!(sent.contains("--message-id") && sent.contains("Resume work"));
     assert_eq!(run(&["subscriptions"]), json!({}));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn invalid_filters_cannot_wake_the_agent_or_block_other_alerts() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    let server = MockServer::start().await;
+    let run = |args: &[&str]| invoke(dir, &server, args);
+    executable(dir, "homebased", "echo \"$*\" >> sent");
+    let reset = Utc::now().timestamp() + 302400;
+    source(&server, 60., reset, 0).await;
+    for filter in [
+        "empty",
+        "true,false",
+        ".current.weekly.pace",
+        "error(\"oops\")",
+    ] {
+        run(&[
+            "subscribe",
+            "--account",
+            "codex-abcd",
+            "--jq",
+            filter,
+            "--notify-self",
+        ]);
+    }
+    run(&["subscribe","--provider","codex","--jq",
+        ".current.accounts | length == 1 and all(.[]; .weekly.status == \"live\" and .weekly.pace < -5)",
+        "--notify-self","--message","Team alert"]);
+    run(&["daemon", "--once"]);
+    let sent = fs::read_to_string(dir.join("sent")).unwrap();
+    assert_eq!(sent.lines().count(), 1);
+    assert!(sent.contains("Team alert"));
+    let subs = run(&["subscriptions"]);
+    let remaining = subs.as_object().unwrap();
+    assert_eq!(remaining.len(), 4);
+    assert!(remaining
+        .values()
+        .all(|sub| sub["error"].as_str().unwrap().contains("jq")));
+}
+
+#[test]
+fn reject_invalid_jq_before_registration() {
+    let temp = tempfile::tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_cmd"))
+        .env("XDG_STATE_HOME", temp.path())
+        .args([
+            "usage",
+            "subscribe",
+            "--jq",
+            ".current <",
+            "--callback",
+            "/bin/sh",
+        ])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("syntax error"));
+    assert!(!temp.path().join("cmd/usage/subscriptions.json").exists());
 }

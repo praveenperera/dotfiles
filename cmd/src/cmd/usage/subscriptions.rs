@@ -2,7 +2,7 @@
 
 use chrono::{DateTime, Utc};
 use clap::Args;
-use eyre::{bail, ensure, eyre, Result, WrapErr};
+use eyre::{ensure, eyre, Result, WrapErr};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -10,7 +10,6 @@ use std::{
     io::ErrorKind,
     path::{Path, PathBuf},
     process::Stdio,
-    str::FromStr,
     time::Duration,
 };
 use tempfile::NamedTempFile;
@@ -23,13 +22,13 @@ use super::{Command, Filter, Reading, Snapshot};
 pub struct Subscribe {
     #[command(flatten)]
     filter: Filter,
-    /// For example 'weekly.pace < -5' or 'five_hour.pace crosses_below 0'
+    /// jq filter returning one boolean, e.g. .current.weekly.pace < -5 with --account
     #[arg(long)]
-    when: Option<Condition>,
+    jq: Option<Predicate>,
     /// Wake the calling agent through homebased
     #[arg(
         long,
-        requires = "when",
+        requires = "jq",
         conflicts_with = "callback",
         required_unless_present = "callback"
     )]
@@ -53,85 +52,73 @@ pub struct Subscribe {
     #[arg(long,value_parser=clap::value_parser!(u32).range(1..))]
     ttl: Option<u32>,
 }
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct Predicate(String);
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum Window {
-    Weekly,
-    FiveHour,
-}
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum Op {
-    Below,
-    Above,
-    AtMost,
-    AtLeast,
-    CrossDown,
-    CrossUp,
-}
-#[derive(Clone, Debug, Serialize, Deserialize)]
-struct Condition {
-    window: Window,
-    op: Op,
-    threshold: f64,
-}
-impl FromStr for Condition {
+impl std::str::FromStr for Predicate {
     type Err = eyre::Report;
-    fn from_str(s: &str) -> Result<Self> {
-        let words: Vec<_> = s.split_whitespace().collect();
-        let [field, op, value] = words.as_slice() else {
-            bail!("expected 'weekly.pace < -5' or 'five_hour.pace crosses_below 0'")
-        };
-        let window = match *field {
-            "weekly.pace" => Window::Weekly,
-            "five_hour.pace" => Window::FiveHour,
-            _ => bail!("unknown pace field"),
-        };
-        let op = match *op {
-            "<" => Op::Below,
-            ">" => Op::Above,
-            "<=" => Op::AtMost,
-            ">=" => Op::AtLeast,
-            "crosses_below" => Op::CrossDown,
-            "crosses_above" => Op::CrossUp,
-            _ => bail!("unknown comparison"),
-        };
-        let threshold = value.parse()?;
-        ensure!(
-            (-100.0..=100.0).contains(&threshold),
-            "pace must be between -100 and 100"
-        );
-        Ok(Self {
-            window,
-            op,
-            threshold,
-        })
+
+    fn from_str(source: &str) -> Result<Self> {
+        ensure!(!source.trim().is_empty(), "empty jq predicate");
+        // compile without running the filter against invented account data
+        let predicate = Self(source.into());
+        crate::runtime::block_on(predicate.execute(&[]))??;
+        Ok(predicate)
     }
 }
 
-impl Condition {
-    fn value(&self, s: &Snapshot) -> Option<(f64, i64)> {
-        let [a] = s.accounts.as_slice() else {
-            return None;
-        };
-        let reading = match self.window {
-            Window::Weekly => &a.weekly,
-            Window::FiveHour => &a.five_hour,
-        };
-        match reading {
-            Some(Reading::Live { pace, reset_at, .. }) => Some((*pace, *reset_at)),
-            _ => None,
-        }
+impl Predicate {
+    async fn matches(&self, input: &serde_json::Value) -> Result<bool> {
+        let output = self.execute(&serde_json::to_vec(input)?).await?;
+        let [matched]: [bool; 1] =
+            serde_json::from_slice(&output).wrap_err("jq must return exactly one boolean")?;
+        Ok(matched)
     }
-    fn matches(&self, v: f64) -> bool {
-        match self.op {
-            Op::Below => v < self.threshold,
-            Op::Above => v > self.threshold,
-            Op::AtMost | Op::CrossDown => v <= self.threshold,
-            Op::AtLeast | Op::CrossUp => v >= self.threshold,
-        }
+
+    async fn execute(&self, input: &[u8]) -> Result<Vec<u8>> {
+        // stop at the second result, even for a generator with unbounded output
+        let program = format!(
+            "[limit(2; ({}\n)) | if type == \"boolean\" then . else error(\"expected a boolean\") end]",
+            self.0
+        );
+        tokio::time::timeout(Duration::from_secs(2), async {
+            let mut child = Process::new("jq")
+                .args(["-Mc", &program])
+                .kill_on_drop(true)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .wrap_err("cannot start jq")?;
+            let mut stdin = child.stdin.take().unwrap();
+            let (write, output) = tokio::join!(
+                async move { stdin.write_all(input).await },
+                child.wait_with_output()
+            );
+            let output = output?;
+            ensure!(
+                output.status.success(),
+                "jq failed: {}",
+                String::from_utf8_lossy(&output.stderr).trim()
+            );
+            write?;
+            Ok(output.stdout)
+        })
+        .await
+        .wrap_err("jq timeout")?
     }
+}
+fn live_reset(reading: &Option<Reading>) -> Option<i64> {
+    match reading {
+        Some(Reading::Live { reset_at, .. }) => Some(*reset_at),
+        _ => None,
+    }
+}
+
+fn same_window(old: &Option<Reading>, new: &Option<Reading>) -> bool {
+    live_reset(old)
+        .zip(live_reset(new))
+        .is_some_and(|(a, b)| a.abs_diff(b) <= 3600)
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -157,7 +144,7 @@ struct Event {
 #[derive(Clone, Serialize, Deserialize)]
 struct Subscription {
     filter: Filter,
-    condition: Option<Condition>,
+    condition: Option<Predicate>,
     action: Action,
     repeat: bool,
     expires: Option<i64>,
@@ -171,10 +158,6 @@ struct Subscription {
 
 impl Subscription {
     fn new(args: Subscribe, now: i64) -> Result<Self> {
-        ensure!(
-            args.when.is_none() || args.filter.account.is_some(),
-            "a pace condition needs --account"
-        );
         let origin: BTreeMap<_, _> = SESSION
             .into_iter()
             .filter_map(|k| {
@@ -205,8 +188,8 @@ impl Subscription {
         };
         Ok(Self {
             filter: args.filter,
-            repeat: args.repeat || (!args.once && args.when.is_none()),
-            condition: args.when,
+            repeat: args.repeat || (!args.once && args.jq.is_none()),
+            condition: args.jq,
             action,
             expires: args.ttl.map(|t| now + i64::from(t)),
             cooldown: args.cooldown,
@@ -217,7 +200,7 @@ impl Subscription {
             error: None,
         })
     }
-    fn observe(&mut self, id: &str, all: &Snapshot) {
+    async fn observe(&mut self, id: &str, all: &Snapshot) {
         if self.pending.is_some() {
             return;
         }
@@ -230,34 +213,58 @@ impl Subscription {
         let ready = self
             .last_fired
             .is_none_or(|at| current.at - at >= i64::from(self.cooldown));
-        if let Some(c) = &self.condition {
-            let Some((value, reset)) = c.value(&current) else {
-                return;
+        if let Some(predicate) = &self.condition {
+            let prior = previous
+                .as_ref()
+                .filter(|s| (1..=150).contains(&(current.at - s.at)));
+
+            let input = if self.filter.account.is_some() {
+                let [account] = current.accounts.as_slice() else {
+                    return;
+                };
+                if live_reset(&account.weekly).is_none() {
+                    return;
+                }
+                if previous
+                    .as_ref()
+                    .and_then(|s| s.accounts.first())
+                    .is_some_and(|a| {
+                        live_reset(&a.weekly).is_some() && !same_window(&a.weekly, &account.weekly)
+                    })
+                {
+                    self.latched = false;
+                }
+                let mut old = prior.and_then(|s| s.accounts.first()).cloned();
+                if let Some(a) = &mut old {
+                    if !same_window(&a.weekly, &account.weekly) {
+                        a.weekly = None;
+                    }
+                    if !same_window(&a.five_hour, &account.five_hour) {
+                        a.five_hour = None;
+                    }
+                }
+                serde_json::json!({"current":account, "previous":old})
+            } else {
+                serde_json::json!({"current":current, "previous":prior})
             };
-            let prior = previous.as_ref().and_then(|s| Some((s.at, c.value(s)?)));
-            if prior.is_some_and(|(_, (_, old))| old.abs_diff(reset) > 3600) {
-                self.latched = false
-            }
-            if !c.matches(value) {
+            let matched = match predicate.matches(&input).await {
+                Ok(value) => {
+                    self.error = None;
+                    value
+                }
+                Err(error) => {
+                    self.error = Some(format!("{error:#}"));
+                    return;
+                }
+            };
+            if !matched {
                 self.latched = false;
                 return;
             }
-            if self.latched {
-                return;
-            }
-            if !ready && !matches!(c.op, Op::CrossDown | Op::CrossUp) {
+            if self.latched || !ready {
                 return;
             }
             self.latched = true;
-            if matches!(c.op, Op::CrossDown | Op::CrossUp)
-                && !prior.is_some_and(|(at, (v, r))| {
-                    (1..=150).contains(&(current.at - at))
-                        && r.abs_diff(reset) <= 3600
-                        && !c.matches(v)
-                })
-            {
-                return;
-            }
         }
         if !ready {
             return;
@@ -280,7 +287,7 @@ const SESSION: [&str; 5] = [
     "ANTIGRAVITY_CONVERSATION_ID",
 ];
 
-async fn deliver(action: &Action, event: &Event, condition: Option<&Condition>) -> Result<()> {
+async fn deliver(action: &Action, event: &Event, condition: Option<&Predicate>) -> Result<()> {
     let mut process = match action {
         Action::Script { path, cwd, .. } => {
             let mut p = Process::new(path);
@@ -289,16 +296,18 @@ async fn deliver(action: &Action, event: &Event, condition: Option<&Condition>) 
         }
         Action::Notify { message, .. } => {
             let condition = condition.ok_or_else(|| eyre!("missing notification condition"))?;
-            let (pace, _) = condition
-                .value(&event.current)
-                .ok_or_else(|| eyre!("missing trigger reading"))?;
-            let account = &event.current.accounts[0].id;
-            let window = match condition.window {
-                Window::Weekly => "weekly",
-                Window::FiveHour => "5-hour",
+            let subject = match event.current.accounts.as_slice() {
+                [account] => match &account.weekly {
+                    Some(Reading::Live { pace, .. }) => {
+                        format!("{} weekly pace {pace:+.3} points", account.id)
+                    }
+                    _ => account.id.clone(),
+                },
+                accounts => format!("{} accounts", accounts.len()),
             };
             let text = format!(
-                "{account} {window} pace is {pace:+.3} points. {}",
+                "Usage alert ({subject}): {}. {}",
+                condition.0,
                 message.as_deref().unwrap_or("")
             );
             let at = DateTime::<Utc>::from_timestamp(event.current.at + 1, 0)
@@ -409,14 +418,29 @@ impl Registry {
         Ok(())
     }
     pub(super) fn tick(dir: &Path, snapshot: &Snapshot) -> Result<()> {
-        let pending = Self::update(dir, |r| {
+        let subscriptions = Self::update(dir, |r| {
             r.latest = Some(snapshot.clone());
             let now = Utc::now().timestamp();
             r.last_scan = Some(now);
             r.subscriptions
                 .retain(|_, s| s.expires.is_none_or(|t| t > now));
-            for (id, sub) in &mut r.subscriptions {
-                sub.observe(id, snapshot);
+            Ok(r.subscriptions.clone())
+        })?;
+        if subscriptions.is_empty() {
+            return Ok(());
+        }
+        // run jq outside the registry lock so agents can still register or cancel
+        let observed = crate::runtime::block_on(futures::future::join_all(
+            subscriptions.into_iter().map(|(id, mut sub)| async move {
+                sub.observe(&id, snapshot).await;
+                (id, sub)
+            }),
+        ))?;
+        let pending = Self::update(dir, |r| {
+            for (id, sub) in observed {
+                if let Some(saved) = r.subscriptions.get_mut(&id) {
+                    *saved = sub;
+                }
             }
             Ok(r.subscriptions.clone())
         })?;
@@ -472,14 +496,14 @@ mod tests {
         }))
         .unwrap()
     }
-    fn watch(when: &str) -> Subscription {
+    fn watch(filter: &str) -> Subscription {
         Subscription::new(
             Subscribe {
                 filter: Filter {
                     account: Some("codex-abcd".into()),
                     provider: None,
                 },
-                when: Some(when.parse().unwrap()),
+                jq: Some(Predicate(filter.into())),
                 notify_self: false,
                 message: None,
                 callback: Some("/bin/sh".into()),
@@ -492,10 +516,10 @@ mod tests {
         )
         .unwrap()
     }
-    #[test]
-    fn short_outage_needs_two_live_readings_for_a_crossing() {
-        let mut sub = watch("weekly.pace crosses_below 0");
-        sub.observe("alert", &sample(60, 0.01));
+    #[tokio::test]
+    async fn short_outage_needs_two_live_readings_for_a_crossing() {
+        let mut sub = watch(".previous.weekly.pace > 0 and .current.weekly.pace <= 0");
+        sub.observe("alert", &sample(60, 0.01)).await;
         sub.observe(
             "alert",
             &Snapshot {
@@ -503,22 +527,23 @@ mod tests {
                 errors: [("lookout".into(), "offline".into())].into(),
                 ..Default::default()
             },
-        );
+        )
+        .await;
         assert!(sub.pending.is_none());
-        sub.observe("alert", &sample(180, 0.));
+        sub.observe("alert", &sample(180, 0.)).await;
         let event = sub.pending.unwrap();
         assert_eq!(event.previous.unwrap().at, 60);
         assert_eq!(event.current.at, 180);
     }
-    #[test]
-    fn persistent_level_fires_when_cooldown_ends() {
-        let mut sub = watch("weekly.pace < -5");
-        sub.observe("alert", &sample(60, -6.));
+    #[tokio::test]
+    async fn persistent_level_fires_when_cooldown_ends() {
+        let mut sub = watch(".current.weekly.pace < -5");
+        sub.observe("alert", &sample(60, -6.)).await;
         assert_eq!(sub.pending.take().unwrap().current.at, 60);
-        sub.observe("alert", &sample(120, -4.));
-        sub.observe("alert", &sample(180, -7.));
+        sub.observe("alert", &sample(120, -4.)).await;
+        sub.observe("alert", &sample(180, -7.)).await;
         assert!(sub.pending.is_none());
-        sub.observe("alert", &sample(240, -7.));
+        sub.observe("alert", &sample(240, -7.)).await;
         assert_eq!(sub.pending.unwrap().current.at, 240);
     }
 }

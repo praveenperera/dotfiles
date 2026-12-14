@@ -2,6 +2,10 @@
 
 See the [agent guide](../agents/skills/usage-pace/SKILL.md) for queries, conditions and callbacks.
 
+Install jq on each agent machine and put it on the service PATH. Use `--jq`
+with a single boolean filter for notifications or conditional callbacks.
+Callbacks without a filter and the Lookout publisher do not need jq.
+
 Run one local service per machine that needs alerts. Homebased starts it from
 `~/.config/homebased/config.toml`.
 
