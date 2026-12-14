@@ -34,6 +34,7 @@ pub mod t3;
 pub mod terraform;
 pub mod tmux;
 pub mod update;
+pub mod usage;
 pub mod vault;
 
 use clap::Parser;
@@ -156,8 +157,18 @@ pub fn run(sh: &Shell, args: &[OsString]) -> Result<()> {
             pack::run_with_flags(sh, pack_flags)
         }
         MainCmd::Codex { .. } => codex::run_with_args(sh, &args[1..]),
-        MainCmd::Usage { json: false } => codex::combined_usage(),
-        MainCmd::Usage { json: true } => codex::combined_usage_json(),
+        MainCmd::Usage {
+            json: false,
+            command: None,
+        } => codex::combined_usage(),
+        MainCmd::Usage {
+            json: true,
+            command: None,
+        } => codex::combined_usage_json(),
+        MainCmd::Usage {
+            json,
+            command: Some(command),
+        } => usage::run(command, json),
         MainCmd::UsageHistory { days, verbose } => codex::combined_usage_history(days, verbose),
         MainCmd::Sync { subcommand } => {
             let sync_flags = sync::Sync { subcommand };

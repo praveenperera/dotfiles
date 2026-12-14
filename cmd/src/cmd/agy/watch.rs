@@ -1,4 +1,4 @@
-//! `cmd agy watch`: import conversations and read the Gemini limits while agy is busy
+//! `cmd usage daemon --agy`: import conversations and read the Gemini limits while agy is busy
 //!
 //! T3 keeps Antigravity's ACP server running for hours between turns, so a running process says
 //! little; a write to a conversation database is what marks agy busy. While it is busy, changed
@@ -278,7 +278,7 @@ fn sync_tier(home: &Path, login: &Login, clickhouse: &ClickHouse) {
 
 fn log(message: &str) {
     eprintln!(
-        "{} agy watch: {message}",
+        "{} usage daemon (agy): {message}",
         Local::now().format("%Y-%m-%d %I:%M:%S %p")
     );
 }

@@ -5,7 +5,7 @@
 //! proxy that records Claude and Codex calls never sees these; agy keeps each conversation in a
 //! SQLite database of protobuf blobs instead, which this reads. See [`calls`] for how a
 //! conversation becomes model calls, and [`proto`] for where the field numbers come from.
-//! `cmd agy quota` reads the account's Gemini limits into chat.quota, and `cmd agy watch` does
+//! `cmd agy quota` reads the account's Gemini limits into chat.quota, and `cmd usage daemon --agy` does
 //! both on its own while agy is busy, and nothing that reaches Google while it is idle
 
 mod calls;
@@ -16,7 +16,7 @@ mod state;
 #[cfg(test)]
 mod tests;
 mod tier;
-mod watch;
+pub(super) mod watch;
 
 use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
@@ -59,17 +59,6 @@ pub enum AgyCmd {
     /// provider gemini, as the CLI proxy stores Claude's and Codex's
     #[command(visible_alias = "q")]
     Quota(QuotaArgs),
-
-    /// Import conversations and read the Gemini limits while agy is busy
-    ///
-    /// Checks every 15 seconds whether agy wrote to a conversation database. From the first write
-    /// until 10 minutes after the last one, it uploads changed conversations and reads the limits
-    /// every 2 minutes; while agy is idle it calls nothing at Google, and every 15 minutes records
-    /// that the last reading still holds. Without T3's Antigravity login, as on a machine that
-    /// only runs the agy CLI, it only imports. It runs until stopped; homebased keeps it running
-    /// as a standing service
-    #[command(visible_alias = "w")]
-    Watch(WatchArgs),
 }
 
 #[derive(Debug, Clone, Args)]
@@ -109,12 +98,6 @@ pub struct QuotaArgs {
     connection: ConnectionArgs,
 }
 
-#[derive(Debug, Clone, Args)]
-pub struct WatchArgs {
-    #[command(flatten)]
-    connection: ConnectionArgs,
-}
-
 pub fn run(subcommand: AgyCmd) -> Result<()> {
     let home = crate::fsutil::home_dir()?;
     match subcommand {
@@ -147,7 +130,6 @@ pub fn run(subcommand: AgyCmd) -> Result<()> {
             }
             Ok(())
         }
-        AgyCmd::Watch(args) => watch::run(&home, &args.connection.connect(&home)?),
     }
 }
 

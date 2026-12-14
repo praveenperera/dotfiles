@@ -155,12 +155,14 @@ pub enum MainCmd {
         subcommand: crate::cmd::codex::CodexCmd,
     },
 
-    /// Show Codex and Claude Code usage together
+    /// Show local usage, read account limits or manage pace alerts
     #[command(visible_alias = "u")]
     Usage {
         /// Print the same view as JSON, without saving a history sample
-        #[arg(long)]
+        #[arg(long, global = true)]
         json: bool,
+        #[command(subcommand)]
+        command: Option<crate::cmd::usage::Command>,
     },
 
     /// Show saved Codex and Claude Code usage samples
