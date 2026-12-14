@@ -81,4 +81,5 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 uuid = { version = "1.28", features = ["v4"] }
 
 [dev-dependencies]
+tokio = { version = "1.0", features = ["test-util"] }
 wiremock = "0.6"

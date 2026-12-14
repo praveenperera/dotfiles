@@ -11,12 +11,14 @@ use super::{one_line, pr_target, short, Repo, Report, Retry};
 use crate::github::ci::{Check, CheckState, GreptileReview, WorkflowRun};
 use crate::github::Github;
 
+const GREPTILE_MINUTES: u64 = 10;
+
 #[derive(Debug, Clone, Args)]
 pub struct WatchPrArgs {
     /// Pull request number or URL
     pr: String,
 
-    /// Also wait for Greptile's review of the head commit, and pass only on 5/5
+    /// Wait up to 10 minutes after CI settles for a Greptile score of 5/5 on the head
     #[arg(long)]
     greptile: bool,
 
@@ -73,18 +75,15 @@ struct Timing {
     /// without an Actions run before a repo with workflows counts as running none
     /// on this commit, since runs can take minutes to register after a push
     empty_polls: u32,
-    /// Answered polls to wait for Greptile's review once CI has ended
-    greptile_polls: u32,
 }
 
 impl Timing {
     /// 30-second polls: about a minute to settle, 10 minutes to decide there is
-    /// no CI, and 1 hour for Greptile
+    /// no CI
     const GITHUB: Self = Self {
         poll: Duration::from_secs(30),
         settle_polls: 3,
         empty_polls: 20,
-        greptile_polls: 120,
     };
 }
 
@@ -381,7 +380,7 @@ enum Grace {
 }
 
 struct GreptileWait {
-    score: Option<u8>,
+    score: u8,
     /// Whether the wait slept, so CI may have changed since it was read
     waited: bool,
 }
@@ -392,6 +391,7 @@ enum Stop {
     HeadMoved(String),
     /// GitHub refused the request in a way retrying cannot fix
     Refused(eyre::Report),
+    GreptileTimeout,
 }
 
 struct PrWatch<S> {
@@ -415,9 +415,11 @@ impl<S: PrSource> PrWatch<S> {
             return self.report(&ci, None);
         }
 
-        let review = match self.wait_for_greptile().await {
-            Ok(review) => review,
-            Err(stop) => return self.stopped(stop),
+        let limit = Duration::from_secs(GREPTILE_MINUTES * 60);
+        let review = match tokio::time::timeout(limit, self.wait_for_greptile()).await {
+            Ok(Ok(review)) => review,
+            Ok(Err(stop)) => return self.stopped(stop),
+            Err(_) => return self.stopped(Stop::GreptileTimeout),
         };
 
         // a job rerun while Greptile was reviewing changes the CI result, so a
@@ -434,23 +436,16 @@ impl<S: PrSource> PrWatch<S> {
         self.report(&ci, Some(review.score))
     }
 
-    fn report(&self, ci: &CiResult, greptile: Option<Option<u8>>) -> Report {
+    fn report(&self, ci: &CiResult, greptile: Option<u8>) -> Report {
         let prefix = format!("PR #{} ({})", self.number, short(&self.sha));
         let url = &self.url;
         let ci_line = ci.describe();
 
         match greptile {
             None => Report::new(format!("{prefix}: {ci_line} {url}"), ci.passed()),
-            Some(Some(score)) => Report::new(
+            Some(score) => Report::new(
                 format!("{prefix}: {ci_line}; Greptile {score}/5 {url}"),
                 ci.passed() && score == 5,
-            ),
-            Some(None) => Report::new(
-                format!(
-                    "{prefix}: {ci_line}; no Greptile review of {} after 1 hour {url}",
-                    short(&self.sha)
-                ),
-                false,
             ),
         }
     }
@@ -547,29 +542,24 @@ impl<S: PrSource> PrWatch<S> {
         }
     }
 
-    /// Poll for Greptile's score; failed polls do not count toward its hour,
-    /// so an outage cannot end the wait early
+    /// The caller bounds the whole wait, including slow requests and retries
     async fn wait_for_greptile(&self) -> Result<GreptileWait, Stop> {
         let mut errors = Retry::new();
-        let mut answered = 0;
         let mut waited = false;
 
-        while answered < self.timing.greptile_polls {
+        loop {
             match self.source.greptile(&self.sha).await {
                 Ok(review) if review.head_sha != self.sha => {
                     return Err(Stop::HeadMoved(review.head_sha));
                 }
                 Ok(GreptileReview {
                     score: Some(score), ..
-                }) => {
-                    return Ok(GreptileWait {
-                        score: Some(score),
-                        waited,
-                    })
-                }
+                }) => return Ok(GreptileWait { score, waited }),
                 Ok(_) => {
                     errors.succeeded();
-                    answered += 1;
+                    if !waited {
+                        eprintln!("waiting up to {GREPTILE_MINUTES} minutes for Greptile");
+                    }
                 }
                 Err(error) => errors.absorb(error).map_err(Stop::Refused)?,
             }
@@ -577,11 +567,6 @@ impl<S: PrSource> PrWatch<S> {
             self.sleep().await;
             waited = true;
         }
-
-        Ok(GreptileWait {
-            score: None,
-            waited,
-        })
     }
 
     fn stopped(&self, stop: Stop) -> Report {
@@ -592,6 +577,10 @@ impl<S: PrSource> PrWatch<S> {
                 "PR #{number}: head moved from {} to {} while waiting; resubmit for the new head {url}",
                 short(&self.sha),
                 short(&now)
+            ),
+            Stop::GreptileTimeout => format!(
+                "PR #{number} ({}): timed out waiting for Greptile after {GREPTILE_MINUTES} minutes {url}",
+                short(&self.sha)
             ),
             Stop::Refused(error) => format!(
                 "PR #{number} ({}): gave up, {} {url}",
@@ -638,7 +627,6 @@ mod tests {
         poll: Duration::ZERO,
         settle_polls: 3,
         empty_polls: 4,
-        greptile_polls: 3,
     };
 
     /// Replays scripted polls in order and repeats the last one once they run out
@@ -648,6 +636,7 @@ mod tests {
         polls: RefCell<VecDeque<Result<Observation>>>,
         last: RefCell<Option<Observation>>,
         greptile: RefCell<VecDeque<GreptileReview>>,
+        review_delay: Duration,
     }
 
     impl Script {
@@ -657,6 +646,7 @@ mod tests {
                 polls: RefCell::new(polls.into()),
                 last: RefCell::new(None),
                 greptile: RefCell::new(VecDeque::new()),
+                review_delay: Duration::ZERO,
             }
         }
 
@@ -685,6 +675,9 @@ mod tests {
         }
 
         async fn greptile(&self, _sha: &str) -> Result<GreptileReview> {
+            if !self.review_delay.is_zero() {
+                tokio::time::sleep(self.review_delay).await;
+            }
             Ok(self
                 .greptile
                 .borrow_mut()
@@ -1413,7 +1406,6 @@ mod tests {
             score,
         };
         let four = Script::new(vec![passed()]).with_greptile(vec![review(Some(4))]);
-        let silent = Script::new(vec![passed()]);
 
         assert_eq!(
             watch(four, true).await,
@@ -1422,13 +1414,38 @@ mod tests {
                 false
             )
         );
-        assert_eq!(
-            watch(silent, true).await,
-            Report::new(
-                format!("PR #978 (1f975f0): CI passed; no Greptile review of 1f975f0 after 1 hour {URL}"),
-                false
-            )
-        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn missing_and_stalled_reviews_have_the_same_deadline_after_ci_settles() {
+        for delay in [Duration::ZERO, Duration::from_secs(3600)] {
+            let mut source = Script::new(vec![poll(
+                vec![check("clippy", CheckState::Passed, 1)],
+                vec![done(1, "CI")],
+            )]);
+            source.review_delay = delay;
+            let watch = PrWatch {
+                source,
+                number: 978,
+                url: URL.into(),
+                sha: SHA.into(),
+                expects_actions: true,
+                timing: Timing::GITHUB,
+            };
+            let start = tokio::time::Instant::now();
+            assert_eq!(
+                watch.run(true).await,
+                Report::new(
+                    format!(
+                        "PR #978 (1f975f0): timed out waiting for Greptile after 10 minutes {URL}"
+                    ),
+                    false
+                )
+            );
+            // one minute to settle CI plus ten minutes for the review
+            assert_eq!(start.elapsed(), Duration::from_secs(660));
+            assert_eq!(watch.source.observed.get(), 3);
+        }
     }
 
     #[tokio::test]

@@ -8,7 +8,7 @@
 //! submitted one wakes once, when there is a result to act on. Waiting on CI or
 //! a run has no time limit of its own; the task's `--timeout` decides how long
 //! that may take. Only things that may never happen are bounded: Greptile gets
-//! 1 hour after CI ends, and a workflow run gets 10 minutes to appear
+//! 10 minutes after CI settles, and a workflow run gets 10 minutes to appear
 //!
 //! `ci-failures` is a one-shot report of a PR's failing checks with a snippet of
 //! each failed job's log
