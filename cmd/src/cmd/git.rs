@@ -22,9 +22,9 @@ pub enum GitCmd {
     /// Delete local branches whose upstream is gone, first removing the
     /// worktrees that have them checked out
     ///
-    /// A worktree with modified or untracked files is kept along with its
-    /// branch, as are the main checkout and the worktree this runs from, and
-    /// every kept worktree is listed at the end
+    /// Clean worktrees with submodules can be removed. Modified or untracked
+    /// files in the worktree or its submodules keep the worktree and branch.
+    /// The main, current and locked worktrees are also kept and listed
     #[command(visible_alias = "c")]
     Clean,
 
@@ -106,15 +106,7 @@ fn clean_branch(sh: &Shell, worktrees: &Worktrees, branch: String) -> Result<Opt
             }));
         }
         Cleanup::RemoveWorktree(path) => {
-            let output = cmd!(sh, "git worktree remove {path}")
-                .quiet()
-                .ignore_status()
-                .output()?;
-
-            // git's refusal ends with a hint to --force, so only its reason is shown
-            if !output.status.success() {
-                let reason = KeepReason::from_git_error(&String::from_utf8_lossy(&output.stderr));
-
+            if let Some(reason) = remove_worktree(sh, path)? {
                 return Ok(Some(Kept {
                     branch,
                     path: path.to_owned(),
@@ -129,6 +121,39 @@ fn clean_branch(sh: &Shell, worktrees: &Worktrees, branch: String) -> Result<Opt
 
     cmd!(sh, "git branch -D {branch}").quiet().run()?;
     Ok(None)
+}
+
+/// Returns the reason for keeping a worktree if Git could not remove it
+fn remove_worktree(sh: &Shell, path: &Path) -> Result<Option<KeepReason>> {
+    let remove = || {
+        cmd!(sh, "git worktree remove")
+            .env("LC_ALL", "C")
+            .quiet()
+            .ignore_status()
+    };
+    let mut output = remove().arg(path).output()?;
+
+    // git refuses populated submodules before checking for local changes
+    if !output.status.success()
+        && output
+            .stderr
+            .starts_with(b"fatal: working trees containing submodules cannot be moved or removed")
+    {
+        let status = cmd!(
+            sh,
+            "git -C {path} status --porcelain -z --untracked-files=normal --ignore-submodules=none"
+        )
+        .quiet()
+        .output()?;
+        if !status.stdout.is_empty() {
+            return Ok(Some(KeepReason::Unsaved));
+        }
+
+        output = remove().arg("--force").arg(path).output()?;
+    }
+
+    Ok((!output.status.success())
+        .then(|| KeepReason::from_git_error(&String::from_utf8_lossy(&output.stderr))))
 }
 
 /// Lists the kept worktrees last, so they are not lost among the deletions

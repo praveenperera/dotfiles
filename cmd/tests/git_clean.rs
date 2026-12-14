@@ -179,3 +179,85 @@ fn removes_merged_worktrees_but_keeps_unsaved_work() {
         ["here", "master", "modified", "open", "untracked"]
     );
 }
+
+#[test]
+fn removes_only_clean_worktrees_with_initialized_submodules() {
+    let root = tempdir().unwrap();
+    let root = root.path();
+    let main = root.join("main");
+    git(
+        root,
+        &["init", "-q", "--bare", "-b", "master", "origin.git"],
+    );
+    git(root, &["clone", "-q", "origin.git", "main"]);
+    git(&main, &["config", "user.name", "t"]);
+    git(&main, &["config", "user.email", "t@t"]);
+    fs::write(main.join("file"), "original").unwrap();
+    git(&main, &["add", "file"]);
+    git(&main, &["commit", "-qm", "init"]);
+    git(&main, &["push", "-q", "origin", "master"]);
+    git(
+        &main,
+        &[
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "../origin.git",
+            "dep",
+        ],
+    );
+    git(&main, &["commit", "-qm", "add dependency"]);
+
+    for branch in ["clean", "edited", "new-file", "parent", "locked"] {
+        let path = root.join(branch);
+        git(
+            &main,
+            &["worktree", "add", "-qb", branch, path.to_str().unwrap()],
+        );
+        git(
+            &path,
+            &[
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "update",
+                "--init",
+            ],
+        );
+        git(&main, &["push", "-qu", "origin", branch]);
+        git(&main, &["push", "-q", "origin", "--delete", branch]);
+    }
+
+    // cleanup must still see files hidden by the user's status settings
+    git(&main, &["config", "submodule.dep.ignore", "all"]);
+    git(&main, &["config", "status.showUntrackedFiles", "no"]);
+    fs::write(root.join("edited/dep/file"), "edit").unwrap();
+    fs::write(root.join("new-file/dep/new"), "new").unwrap();
+    fs::write(root.join("parent/new"), "parent").unwrap();
+    git(&main, &["worktree", "lock", "../locked"]);
+
+    let output = cmd_git_clean(&main);
+    assert!(output.status.success(), "{output:?}");
+    assert!(!root.join("clean").exists(), "{output:?}");
+    assert_eq!(
+        fs::read_to_string(root.join("edited/dep/file")).unwrap(),
+        "edit"
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("new-file/dep/new")).unwrap(),
+        "new"
+    );
+    assert_eq!(
+        fs::read_to_string(root.join("parent/new")).unwrap(),
+        "parent"
+    );
+    assert!(root.join("locked/dep/file").exists());
+    assert_eq!(
+        git_lines(
+            &main,
+            &["for-each-ref", "--format=%(refname:short)", "refs/heads"]
+        ),
+        ["edited", "locked", "master", "new-file", "parent"]
+    );
+}
