@@ -28,7 +28,7 @@ cmd usage unsubscribe "$id"
 Use weekly.pace or five_hour.pace with <, <=, >, >=, crosses_below or crosses_above.
 Separate the three parts with spaces. A level can fire on the first scan. A downward
 crossing needs a positive difference followed by zero or a negative difference in
-the same window. A gap breaks the sequence. Conditions fire once unless you specify
+the same window. One failed fetch can bridge two live readings up to 150 seconds apart. A stale reading or reset breaks the sequence. Conditions fire once unless you specify
 `--repeat`. A repeat needs the condition to clear first. `--ttl` and `--cooldown`
 take seconds. Crossings during a cooldown are skipped.
 

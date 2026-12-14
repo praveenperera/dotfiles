@@ -95,9 +95,9 @@ fn daemon(
 ) -> Result<()> {
     let owner = fs::File::create(dir.join("daemon.lock"))?;
     owner.try_lock().wrap_err("usage daemon already running")?;
-    if let Some(collection) = agy {
+    let collector = if let Some(collection) = agy {
         let home = crate::fsutil::home_dir()?;
-        std::thread::spawn(move || loop {
+        Some(std::thread::spawn(move || loop {
             if let Err(e) = connection
                 .connect(&home)
                 .and_then(|db| super::agy::watch::run(&home, &db, collection))
@@ -105,10 +105,18 @@ fn daemon(
                 eprintln!("Antigravity collector: {e:#}");
             }
             std::thread::sleep(Duration::from_secs(60));
-        });
-    }
+        }))
+    } else {
+        None
+    };
     loop {
         let start = std::time::Instant::now();
+        ensure!(
+            !collector
+                .as_ref()
+                .is_some_and(|handle| handle.is_finished()),
+            "Antigravity collector stopped"
+        );
         let snapshot = scan().unwrap_or_else(|e| Snapshot {
             at: chrono::Utc::now().timestamp(),
             errors: [("lookout".into(), format!("{e:#}"))].into(),

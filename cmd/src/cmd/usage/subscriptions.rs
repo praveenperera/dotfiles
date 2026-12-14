@@ -222,6 +222,10 @@ impl Subscription {
             return;
         }
         let current = self.filter.select(all);
+        // a failed fetch is not a sample. Keep the last known reading for one missed scan
+        if self.condition.is_some() && current.accounts.is_empty() && !current.errors.is_empty() {
+            return;
+        }
         let previous = self.previous.replace(current.clone());
         let ready = self
             .last_fired
@@ -239,6 +243,9 @@ impl Subscription {
                 return;
             }
             if self.latched {
+                return;
+            }
+            if !ready && !matches!(c.op, Op::CrossDown | Op::CrossUp) {
                 return;
             }
             self.latched = true;
@@ -275,12 +282,12 @@ const SESSION: [&str; 5] = [
 
 async fn deliver(action: &Action, event: &Event, condition: Option<&Condition>) -> Result<()> {
     let mut process = match action {
-        Action::Script { path, cwd, origin } => {
+        Action::Script { path, cwd, .. } => {
             let mut p = Process::new(path);
-            p.envs(origin).current_dir(cwd).stdin(Stdio::piped());
+            p.current_dir(cwd).stdin(Stdio::piped());
             p
         }
-        Action::Notify { origin, message } => {
+        Action::Notify { message, .. } => {
             let condition = condition.ok_or_else(|| eyre!("missing notification condition"))?;
             let (pace, _) = condition
                 .value(&event.current)
@@ -298,7 +305,7 @@ async fn deliver(action: &Action, event: &Event, condition: Option<&Condition>) 
                 .ok_or_else(|| eyre!("invalid event time"))?
                 .to_rfc3339();
             let mut p = Process::new("homebased");
-            p.envs(origin).args([
+            p.args([
                 "message",
                 "send",
                 "--self",
@@ -313,6 +320,11 @@ async fn deliver(action: &Action, event: &Event, condition: Option<&Condition>) 
         }
     };
     process.env_remove("HOMEBASED_TASK_ID");
+    for key in SESSION {
+        process.env_remove(key);
+    }
+    let (Action::Script { origin, .. } | Action::Notify { origin, .. }) = action;
+    process.envs(origin);
     let mut child = process.kill_on_drop(true).stdout(Stdio::null()).spawn()?;
     if let Some(mut input) = child.stdin.take() {
         input.write_all(&serde_json::to_vec(event)?).await?;
@@ -356,7 +368,15 @@ impl Registry {
                     let mut sub = Subscription::new(args, now)?;
                     let id = Uuid::new_v4().to_string();
                     if let Some(s) = r.latest.as_ref().filter(|s| now - s.at <= 90) {
-                        sub.previous = Some(sub.filter.select(s));
+                        let selected = sub.filter.select(s);
+                        if sub.filter.account.is_some() || sub.filter.provider.is_some() {
+                            ensure!(
+                                !selected.accounts.is_empty()
+                                    || s.errors.keys().any(|k| k != "speed"),
+                                "unknown account or provider, see cmd usage accounts"
+                            );
+                        }
+                        sub.previous = Some(selected);
                     }
                     r.subscriptions.insert(id.clone(), sub);
                     serde_json::json!({"id":id})
@@ -371,7 +391,12 @@ impl Registry {
                 Command::Subscriptions => serde_json::to_value(&r.subscriptions)?,
                 Command::Status => {
                     let last = r.latest.as_ref();
-                    serde_json::json!({"last_scan":r.last_scan,"running":r.last_scan.is_some_and(|at|now-at<=150),"errors":last.map(|s|&s.errors),"subscriptions":r.subscriptions.len()})
+                    let failures: BTreeMap<_, _> = r
+                        .subscriptions
+                        .iter()
+                        .filter_map(|(id, s)| Some((id, s.error.as_ref()?)))
+                        .collect();
+                    serde_json::json!({"last_scan":r.last_scan,"running":r.last_scan.is_some_and(|at|now-at<=150),"errors":last.map(|s|&s.errors),"subscriptions":r.subscriptions.len(),"delivery_errors":failures})
                 }
                 _ => unreachable!(),
             })
@@ -432,5 +457,68 @@ impl Registry {
             .await
         })??;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample(at: i64, pace: f64) -> Snapshot {
+        serde_json::from_value(serde_json::json!({
+            "at":at,"providers":{},"errors":{},
+            "accounts":[{"id":"codex-abcd","provider":"codex","weight":1.,
+            "weekly":{"status":"live","observed_at":at,"reset_at":604800,"used":25.,"pace":pace}}]
+        }))
+        .unwrap()
+    }
+    fn watch(when: &str) -> Subscription {
+        Subscription::new(
+            Subscribe {
+                filter: Filter {
+                    account: Some("codex-abcd".into()),
+                    provider: None,
+                },
+                when: Some(when.parse().unwrap()),
+                notify_self: false,
+                message: None,
+                callback: Some("/bin/sh".into()),
+                repeat: true,
+                once: false,
+                cooldown: 180,
+                ttl: None,
+            },
+            0,
+        )
+        .unwrap()
+    }
+    #[test]
+    fn short_outage_needs_two_live_readings_for_a_crossing() {
+        let mut sub = watch("weekly.pace crosses_below 0");
+        sub.observe("alert", &sample(60, 0.01));
+        sub.observe(
+            "alert",
+            &Snapshot {
+                at: 120,
+                errors: [("lookout".into(), "offline".into())].into(),
+                ..Default::default()
+            },
+        );
+        assert!(sub.pending.is_none());
+        sub.observe("alert", &sample(180, 0.));
+        let event = sub.pending.unwrap();
+        assert_eq!(event.previous.unwrap().at, 60);
+        assert_eq!(event.current.at, 180);
+    }
+    #[test]
+    fn persistent_level_fires_when_cooldown_ends() {
+        let mut sub = watch("weekly.pace < -5");
+        sub.observe("alert", &sample(60, -6.));
+        assert_eq!(sub.pending.take().unwrap().current.at, 60);
+        sub.observe("alert", &sample(120, -4.));
+        sub.observe("alert", &sample(180, -7.));
+        assert!(sub.pending.is_none());
+        sub.observe("alert", &sample(240, -7.));
+        assert_eq!(sub.pending.unwrap().current.at, 240);
     }
 }

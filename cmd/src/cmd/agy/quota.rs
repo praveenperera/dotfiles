@@ -237,7 +237,7 @@ fn newest(paths: impl Iterator<Item = (SystemTime, PathBuf)>) -> Option<PathBuf>
 }
 
 /// Records that the watcher saw no agy call since the account's last poll, so that poll's reply
-/// still holds; usage-pull carries the poll forward to it so the page doesn't call it stale
+/// still holds; the usage publisher carries the poll forward to it so the page doesn't call it stale
 pub fn heartbeat(login: &Login, clickhouse: &ClickHouse) -> Result<()> {
     let row = QuotaRow::new(login, "idle", 0, String::new());
     clickhouse.insert("quota", &row.ndjson()?)

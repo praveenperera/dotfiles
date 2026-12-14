@@ -126,101 +126,126 @@ impl History {
     pub(super) fn available(&self) -> bool {
         self.enabled != Some(false) && !self.credentials.is_empty()
     }
-    fn accounts(self, now: i64, recent: Option<&Recent>) -> Result<Vec<Account>> {
+    fn accounts(
+        self,
+        now: i64,
+        recent: Option<&Recent>,
+        errors: &mut BTreeMap<String, String>,
+    ) -> Result<Vec<Account>> {
         ensure!(self.available(), "no quota history");
-        let mut accounts = Vec::new();
-        for c in self.credentials {
-            let provider = c.provider.to_ascii_lowercase();
-            let mut parts = c.auth_id.split('-');
-            let prefix = parts.next().unwrap_or_default();
-            let key = parts.next().unwrap_or_default();
-            ensure!(
-                prefix == provider && !key.is_empty() && key.bytes().all(|b| b.is_ascii_hexdigit()),
-                "invalid account key"
-            );
-            let id = format!("{provider}-{key}");
-            ensure!(
-                !accounts.iter().any(|a: &Account| a.id == id),
-                "ambiguous account {id}"
-            );
-            let weight = c.quota_weight.unwrap_or(1.);
-            ensure!(weight > 0., "invalid account weight");
-            let mut account = Account {
-                id,
-                provider,
-                weight,
-                weekly: None,
-                five_hour: None,
-            };
-            // history keeps windows retired by a plan change
-            let latest = c
-                .windows
-                .iter()
-                .filter(|w| w.period_seconds > 0)
-                .flat_map(|w| &w.points)
-                .map(|p| p.t)
-                .max()
-                .unwrap_or_default();
-            for window in c.windows {
-                if window.model.is_some_and(|m| !m.is_empty()) {
-                    continue;
-                }
-                let period = window.period_seconds;
-                let slot = match period {
-                    WEEK => &mut account.weekly,
-                    FIVE_HOURS => &mut account.five_hour,
-                    _ => continue,
-                };
-                let Some(p) = window.points.iter().max_by_key(|p| p.t) else {
-                    continue;
-                };
-                let observed_at = p.t;
-                if latest.saturating_sub(observed_at) > STALE {
-                    continue;
-                }
-                ensure!(
-                    (0.0..=100.).contains(&p.remaining)
-                        && (1..=now + 60).contains(&p.t)
-                        && p.reset_at >= 0,
-                    "invalid reading for {}",
-                    account.id
-                );
-                let used = ((100. - p.remaining) * 100.).round() / 100.;
-                let reset_at = p.reset_at;
-                let reading = if now - p.t > STALE {
-                    Reading::Stale { observed_at }
-                } else if reset_at == 0 {
-                    Reading::NoReset { observed_at, used }
-                } else if reset_at <= now {
-                    Reading::Reset { observed_at }
-                } else {
-                    let ideal =
-                        100. * (period - (reset_at - now)).clamp(0, period) as f64 / period as f64;
-                    let speed = |span| {
-                        recent
-                            .filter(|_| period == WEEK)
-                            .and_then(|data| data.speed(&c.auth_id, now, span))
-                    };
-                    let speed_2h = speed(7200);
-                    Reading::Live {
-                        observed_at,
-                        reset_at,
-                        used,
-                        pace: used - ideal,
-                        speed_15m: speed(900),
-                        speed_2h,
-                        projected_used: speed_2h.map(|s| used + s * (100. - ideal)),
+        let mut accounts = BTreeMap::new();
+        for credential in self.credentials {
+            let provider = credential.provider.to_ascii_lowercase();
+            match credential.account(now, recent) {
+                Ok(account) => {
+                    let id = account.id.clone();
+                    let entry = accounts.entry(id.clone()).or_insert_with(Vec::new);
+                    entry.push(account);
+                    if entry.len() > 1 {
+                        errors.insert(provider, format!("ambiguous account {id}"));
                     }
-                };
-                ensure!(
-                    slot.replace(reading).is_none(),
-                    "duplicate limit for {}",
-                    account.id
-                );
+                }
+                Err(e) => {
+                    errors.insert(provider, format!("{e:#}"));
+                }
             }
-            accounts.push(account);
         }
-        Ok(accounts)
+        Ok(accounts
+            .into_values()
+            .filter_map(|mut group| if group.len() == 1 { group.pop() } else { None })
+            .collect())
+    }
+}
+
+impl Credential {
+    fn account(self, now: i64, recent: Option<&Recent>) -> Result<Account> {
+        let c = self;
+        let provider = c.provider.to_ascii_lowercase();
+        let mut parts = c.auth_id.split('-');
+        let prefix = parts.next().unwrap_or_default();
+        let key = parts.next().unwrap_or_default();
+        ensure!(
+            prefix == provider && !key.is_empty() && key.bytes().all(|b| b.is_ascii_hexdigit()),
+            "invalid account key"
+        );
+        let id = format!("{provider}-{key}");
+
+        let weight = c.quota_weight.unwrap_or(1.);
+        ensure!(weight > 0., "invalid account weight");
+        let mut account = Account {
+            id,
+            provider,
+            weight,
+            weekly: None,
+            five_hour: None,
+        };
+        // history keeps windows retired by a plan change
+        let latest = c
+            .windows
+            .iter()
+            .filter(|w| w.period_seconds > 0)
+            .flat_map(|w| &w.points)
+            .map(|p| p.t)
+            .max()
+            .unwrap_or_default();
+        for window in c.windows {
+            if window.model.is_some_and(|m| !m.is_empty()) {
+                continue;
+            }
+            let period = window.period_seconds;
+            let slot = match period {
+                WEEK => &mut account.weekly,
+                FIVE_HOURS => &mut account.five_hour,
+                _ => continue,
+            };
+            let Some(p) = window.points.iter().max_by_key(|p| p.t) else {
+                continue;
+            };
+            let observed_at = p.t;
+            if latest.saturating_sub(observed_at) > STALE {
+                continue;
+            }
+            ensure!(
+                (0.0..=100.).contains(&p.remaining)
+                    && (1..=now + 60).contains(&p.t)
+                    && p.reset_at >= 0,
+                "invalid reading for {}",
+                account.id
+            );
+            let used = ((100. - p.remaining) * 100.).round() / 100.;
+            let reset_at = p.reset_at;
+            let reading = if now - p.t > STALE {
+                Reading::Stale { observed_at }
+            } else if reset_at == 0 {
+                Reading::NoReset { observed_at, used }
+            } else if reset_at <= now {
+                Reading::Reset { observed_at }
+            } else {
+                let ideal =
+                    100. * (period - (reset_at - now)).clamp(0, period) as f64 / period as f64;
+                let speed = |span| {
+                    recent
+                        .filter(|_| period == WEEK)
+                        .and_then(|data| data.speed(&c.auth_id, now, span))
+                };
+                let speed_2h = speed(7200);
+                Reading::Live {
+                    observed_at,
+                    reset_at,
+                    used,
+                    pace: used - ideal,
+                    speed_15m: speed(900),
+                    speed_2h,
+                    projected_used: speed_2h.map(|s| used + s * (100. - ideal)),
+                }
+            };
+            ensure!(
+                slot.replace(reading).is_none(),
+                "duplicate limit for {}",
+                account.id
+            );
+        }
+        Ok(account)
     }
 }
 
@@ -237,7 +262,9 @@ pub(super) fn snapshot(
         snapshot.errors.insert("speed".into(), e.to_string());
     }
     for (source, result) in [("proxy", proxy), ("gemini", gemini)] {
-        match result.and_then(|h| h.accounts(snapshot.at, recent.as_ref().ok())) {
+        match result
+            .and_then(|h| h.accounts(snapshot.at, recent.as_ref().ok(), &mut snapshot.errors))
+        {
             Ok(accounts) => snapshot.accounts.extend(accounts),
             Err(e) => {
                 snapshot.errors.insert(source.into(), format!("{e:#}"));
@@ -274,6 +301,9 @@ impl Snapshot {
                 .accounts += 1;
         }
         for (name, provider) in &mut self.providers {
+            if self.errors.contains_key(name) {
+                continue;
+            }
             // each account accrues its own allowance until its own reset
             let weighted = self
                 .accounts
@@ -372,7 +402,7 @@ mod tests {
             {"auth_id":"codex-bbbb-example","provider":"codex","windows":[window(now,80,now+3*WEEK/4)]}
         ]})).unwrap();
         let mut s = Snapshot {
-            accounts: history.accounts(now, None).unwrap(),
+            accounts: history.accounts(now, None, &mut BTreeMap::new()).unwrap(),
             at: now,
             ..Default::default()
         };

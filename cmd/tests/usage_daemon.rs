@@ -27,7 +27,22 @@ fn invoke(dir: &Path, server: &MockServer, args: &[&str]) -> Value {
         .env("CMD_USAGE_URL", server.uri())
         .env("PATH", format!("{}:/usr/bin:/bin", dir.display()))
         .env_remove("HOMEBASED_TASK_ID")
-        .env("T3CODE_THREAD_ID", "example")
+        .env(
+            "T3CODE_THREAD_ID",
+            if args[0] == "subscribe" {
+                "example"
+            } else {
+                "daemon"
+            },
+        )
+        .env(
+            "CLAUDE_CODE_SESSION_ID",
+            if args[0] == "subscribe" {
+                ""
+            } else {
+                "daemon-only"
+            },
+        )
         .args(["usage", "--json"])
         .args(args)
         .output()
@@ -98,7 +113,11 @@ async fn crossing_ignores_gaps_and_resets_and_schedules_one_self_message() {
     let dir = temp.path();
     let server = MockServer::start().await;
     let run = |args: &[&str]| invoke(dir, &server, args);
-    executable(dir, "homebased", r#"echo "$T3CODE_THREAD_ID $*" >> sent"#);
+    executable(
+        dir,
+        "homebased",
+        r#"test -z "${CLAUDE_CODE_SESSION_ID:-}" && echo "$T3CODE_THREAD_ID $*" >> sent"#,
+    );
     let reset = Utc::now().timestamp() + 302400;
     let id = run(&[
         "subscribe",
