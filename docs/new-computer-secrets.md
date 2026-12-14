@@ -58,6 +58,8 @@ The GCP table example assumes a dataset named `billing`. See [Personal GCP billi
 
 Cost Explorer lags actual AWS usage by hours, so `cmd billing` also scans every enabled region for running EC2 instances and prices each one from the current Spot price or the on-demand list price. That scan needs `ec2:DescribeRegions`, `ec2:DescribeInstances`, `ec2:DescribeSpotPriceHistory` and `pricing:GetProducts` on top of `ce:GetCostAndUsage`. Its costs leave out instances it cannot price, such as Windows, and say so. `cmd billing aws --no-live` skips the scan.
 
+The scan uses the selected AWS CLI profile to sign parallel EC2 requests. It reads credentials once per scan with `aws configure export-credentials` and keeps them in memory only. If the CLI cannot export credentials, the scan uses the CLI for each region instead. If a direct request fails, it retries that region with the CLI. It does not cache instance data.
+
 Modal billing has no entry in this file. It runs the `modal` CLI, which reads its own credentials from `~/.modal.toml`. Set that file up with `modal token new`. `MODAL_PROFILE` selects the workspace when the file holds more than one.
 
 The AWS `default` and `local-automation` profiles use the two `AWS_LOCAL_AUTOMATION_*` values through `~/.local/bin/aws-secrets-credentials`. The `infraops-admin` profile uses an AWS CLI login session.

@@ -4,6 +4,9 @@
 //! the billed total long after it ran. This scan reads every enabled region directly and
 //! prices each running instance, so the report can say what is burning now.
 
+mod ec2;
+
+use ec2::Ec2;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -167,10 +170,12 @@ impl LiveScan {
     }
 
     async fn load_unbounded(cli: &AwsCli, counts_from: DateTime<Utc>) -> Result<Self> {
-        let regions: RegionsResponse = cli
-            .json(&["ec2", "describe-regions", "--region", "us-east-1"])
-            .await?;
-        let regions = regions
+        let (regions, ec2) = tokio::join!(
+            cli.json::<RegionsResponse>(&["ec2", "describe-regions", "--region", "us-east-1"]),
+            Ec2::new(cli),
+        );
+        let ec2 = ec2.as_ref().ok();
+        let regions = regions?
             .regions
             .into_iter()
             .map(|region| region.region_name)
@@ -180,6 +185,15 @@ impl LiveScan {
         }
 
         let scans = join_all(regions.iter().map(|region| async move {
+            // retain CLI retries and diagnostics if the direct request fails
+            if let Some(client) = ec2 {
+                match client.instances(region).await {
+                    Ok(instances) => return (region.clone(), Ok(instances)),
+                    Err(error) => {
+                        log::debug!("EC2 scan in {region} failed: {error:#}; retrying via CLI")
+                    }
+                }
+            }
             let response = cli
                 .json::<InstancesResponse>(&[
                     "ec2",
@@ -189,7 +203,13 @@ impl LiveScan {
                     "--filters",
                     "Name=instance-state-name,Values=pending,running",
                 ])
-                .await;
+                .await
+                .map(|page| {
+                    page.reservations
+                        .into_iter()
+                        .flat_map(|r| r.instances)
+                        .collect::<Vec<_>>()
+                });
             (region.clone(), response)
         }))
         .await;
@@ -200,9 +220,7 @@ impl LiveScan {
             match response {
                 Ok(response) => found.extend(
                     response
-                        .reservations
                         .into_iter()
-                        .flat_map(|reservation| reservation.instances)
                         .map(|instance| (region.clone(), instance)),
                 ),
                 Err(error) => failed_regions.push(RegionFailure {
@@ -394,6 +412,35 @@ impl LiveScan {
     }
 }
 
+fn deserialize_tags<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<WireTag>, D::Error> {
+    use serde::de::{value::MapAccessDeserializer, MapAccess, SeqAccess, Visitor};
+    use std::fmt;
+
+    struct Tags;
+    impl<'de> Visitor<'de> for Tags {
+        type Value = Vec<WireTag>;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+            formatter.write_str("an AWS CLI tag list or EC2 tag set")
+        }
+
+        fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+            let mut tags = Vec::new();
+            while let Some(tag) = seq.next_element()? {
+                tags.push(tag);
+            }
+            Ok(tags)
+        }
+
+        fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+            Ok(ec2::Items::deserialize(MapAccessDeserializer::new(map))?.items)
+        }
+    }
+    deserializer.deserialize_any(Tags)
+}
+
 impl LiveInstance {
     fn new(region: String, instance: WireInstance, rate: Rate) -> Self {
         let name = instance
@@ -561,26 +608,35 @@ struct WireReservation {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct WireInstance {
+    #[serde(alias = "instanceId")]
     instance_id: String,
+    #[serde(alias = "instanceType")]
     instance_type: String,
+    #[serde(alias = "launchTime")]
     launch_time: DateTime<Utc>,
+    #[serde(alias = "instanceLifecycle")]
     instance_lifecycle: Option<String>,
+    #[serde(alias = "placement")]
     placement: WirePlacement,
+    #[serde(alias = "platformDetails")]
     platform_details: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "tagSet", deserialize_with = "deserialize_tags")]
     tags: Vec<WireTag>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct WirePlacement {
+    #[serde(alias = "availabilityZone")]
     availability_zone: String,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct WireTag {
+    #[serde(alias = "key")]
     key: String,
+    #[serde(alias = "value")]
     value: String,
 }
 
