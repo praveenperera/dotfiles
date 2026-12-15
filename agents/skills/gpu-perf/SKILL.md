@@ -1,9 +1,9 @@
 ---
-name: gpu-work
+name: gpu-perf
 description: "Workflow and benchmarks for CUDA/Metal kernels, GPU pipeline speed climbs, native runtimes, nsys/ncu profiling, and LLM server tuning (not plain training jobs)."
 ---
 
-# GPU work
+# GPU performance
 
 Shorthand: `PW` = `~/code/private-workbench/`, which holds the hill-climb playbook, the worker brief template, and one sheet per repo with its build, bench, gate, scripts and rejected ideas.
 

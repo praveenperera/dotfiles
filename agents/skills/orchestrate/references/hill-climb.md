@@ -11,7 +11,7 @@ Never run two timing-sensitive benchmarks on the same GPU or CPU at once.
 
 ## Check the gap before climbing
 
-Hill climbing only finishes a design; it can't replace one. Compare the floor/speed-of-light, current result, and target before running experiments; if the gap requires a redesign rather than tuning (for GPU work, follow [gpu-work](../../gpu-work/SKILL.md)), plan the rewrite and judge it by its ablation ceiling. Skip experiments whose expected gain is below the noise floor.
+Use [cpu-perf](../../cpu-perf/SKILL.md) for CPU optimization and [gpu-perf](../../gpu-perf/SKILL.md) for GPU optimization. Compare the measured limit, current result, and target. If tuning cannot close the gap, test a redesign. Estimate its best possible gain by timing the workload with the relevant work removed. Skip experiments whose expected gain is below the noise floor.
 
 ## Climb
 

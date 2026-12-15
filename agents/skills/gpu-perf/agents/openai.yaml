@@ -1,0 +1,6 @@
+interface:
+  display_name: "GPU Performance"
+  short_description: "Profile and optimize GPU kernels, runtimes, and serving"
+  default_prompt: "Use $gpu-perf to run this GPU kernel task."
+policy:
+  allow_implicit_invocation: false

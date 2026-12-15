@@ -1,0 +1,4 @@
+interface:
+  display_name: "CPU Performance"
+  short_description: "Profile CPU workloads and verify end-to-end speedups"
+  default_prompt: "Use $cpu-perf to find what limits this workload and measure the speedup."
