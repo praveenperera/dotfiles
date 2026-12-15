@@ -1,6 +1,6 @@
 ---
 name: correct
-description: Find mistakes agents keep repeating in a repository or workflow and enforce durable fixes—preferring architecture, types, lints/checks, and behavior tests over prose rules. Use when the user invokes $correct or /correct, or asks to reflect on repeated loops and prevent recurrences.
+description: Find and prevent repeated agent mistakes in a repo or workflow. Use on $correct, /correct, or requests to investigate recurring loops. Prefer design, types, checks, and tests to prose rules.
 disable-model-invocation: true
 ---
 

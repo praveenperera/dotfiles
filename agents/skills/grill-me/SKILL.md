@@ -1,6 +1,6 @@
 ---
 name: grill-me
-description: Stress-test a plan, design, or idea by interviewing the user in depth, asking only questions that evidence cannot answer and whose answers change the outcome, until every material decision is settled.
+description: Stress-test a plan, design, or idea through an interview. Ask only questions that evidence cannot answer and that affect the outcome. Resolve all key decisions.
 disable-model-invocation: true
 ---
 

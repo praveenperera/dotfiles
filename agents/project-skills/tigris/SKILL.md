@@ -1,6 +1,6 @@
 ---
 name: tigris
-description: 'Tigris object storage CLI reference. Use when working with object storage, file uploads, S3-compatible buckets, or blob storage. Provides commands, conventions, and environment setup for using Tigris via the tigris (t3) CLI.'
+description: Use the Tigris CLI (tigris or t3) for object storage, file uploads, S3-compatible buckets, blob storage, and environment setup.
 user-invocable: false
 ---
 

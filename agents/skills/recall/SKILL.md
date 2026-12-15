@@ -1,6 +1,6 @@
 ---
 name: recall
-description: Reconstruct recent work on a named topic from local agent history (Claude, Codex, T3/Antigravity), repo state, and linked records. Use for catch-up or resuming across chats.
+description: Catch up or resume a topic across chats using local Claude, Codex, T3/Antigravity history, repo state, and linked records.
 disable-model-invocation: true
 ---
 

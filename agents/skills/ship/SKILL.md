@@ -1,6 +1,6 @@
 ---
 name: ship
-description: "Run the repository's configured ship sequence (commit, push, PR, review, merge, deploy, clean) via cmd ship plan. Use on /ship, $ship, or direct requests to ship current work."
+description: "On /ship, $ship, or a direct request to ship current work, use cmd ship plan to run the repo's configured steps."
 argument-hint: "[? | confirm | +step | -step | only step... | high | minor | major]"
 ---
 

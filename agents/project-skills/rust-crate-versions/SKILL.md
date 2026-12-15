@@ -1,6 +1,6 @@
 ---
 name: rust-crate-versions
-description: Fetch latest crate versions from crates.io. Use when creating Rust projects, adding dependencies to Cargo.toml, or when the user asks about current crate versions.
+description: Look up current crate versions on crates.io for new Rust projects, Cargo.toml dependencies, or version questions.
 aliases:
   - rcv
   - crate-versions

@@ -1,6 +1,6 @@
 ---
 name: refactor-typescript
-description: Refactor TypeScript code for clarity, structure, and maintainability. Splits large modules, reduces nesting, improves domain models, then applies style conventions. Use when asked to "refactor this TypeScript", "clean up this TS module", "split this file", "simplify this TypeScript code", or `/refactor-typescript`.
+description: Refactor, clean up, or simplify TypeScript (TS) code with /refactor-typescript or on request. Covers splitting files and modules, reducing nesting, and improving domain models.
 ---
 
 # Refactor TypeScript

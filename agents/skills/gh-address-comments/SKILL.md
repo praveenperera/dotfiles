@@ -1,6 +1,6 @@
 ---
 name: gh-address-comments
-description: Inspect unresolved GitHub PR review threads via prc and implement selected fixes. Use when checking PR comments, requested changes, or addressing review feedback.
+description: Use prc to inspect unresolved GitHub PR review comments and requested changes, then apply selected fixes.
 ---
 
 # GitHub PR Comment Handler

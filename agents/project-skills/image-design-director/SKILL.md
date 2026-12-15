@@ -1,6 +1,6 @@
 ---
 name: image-design-director
-description: Use only when the user explicitly invokes $image-design-director or explicitly asks to use Image Gen/image-gen for beautiful UI design, UI concepts, visual directions, interface mockups, app or website redesign concepts, dashboard concepts, mobile/desktop/native UI concepts, game screen concepts, or design-system extraction from generated UI concepts. Do not use for routine frontend implementation, normal UI edits, or broad app-building requests unless Image Gen or this skill is explicitly requested.
+description: Use only when the user invokes $image-design-director or explicitly requests Image Gen (image-gen) for UI concepts, mockups, visual direction, redesigns, or design system extraction from generated UI. Covers websites, dashboards, mobile, desktop, native apps, and game screens. Exclude routine UI edits and app builds without that request.
 ---
 
 # Image Design Director

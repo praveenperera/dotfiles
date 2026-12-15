@@ -1,6 +1,6 @@
 ---
 name: ai-cli
-description: LLM-friendly CLI design guide - 15 rules for building CLIs that AI agents can use effectively. Use when designing or reviewing CLI interfaces for agent consumption.
+description: Design or review LLM-friendly CLIs for AI agents.
 ---
 
 # LLM-Friendly CLI Design Guide

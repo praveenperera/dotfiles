@@ -1,6 +1,6 @@
 ---
 name: smrze-youtube-transcripts
-description: Get transcripts from YouTube videos using `smrze t` / `smrze transcript`. Use when the user asks to fetch, create, save, inspect, or summarize a transcript from a YouTube video URL with smrze.
+description: Fetch, create, save, inspect, or summarize YouTube transcripts from video URLs with `smrze t` or `smrze transcript`.
 ---
 
 # SMRZE YouTube Transcripts

@@ -1,6 +1,6 @@
 ---
 name: refactor-rust
-description: Refactor Rust code for clarity, structure, and maintainability. Splits large modules, reduces nesting, extracts functions, then applies style conventions. Use when asked to "refactor this Rust", "clean up this module", "split this file", "simplify this Rust code", or `/refactor-rust`.
+description: Refactor, clean up, or simplify Rust code with /refactor-rust or on request. Covers splitting files and modules, reducing nesting, and extracting functions.
 ---
 
 # Refactor Rust

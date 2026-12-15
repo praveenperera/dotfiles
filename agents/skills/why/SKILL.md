@@ -1,6 +1,6 @@
 ---
 name: why
-description: Find evidence for why code, an architecture, a threshold, or a product decision has its current shape. Use when the user invokes $why or /why for design rationale, regressions, postmortems, or historical decisions.
+description: On $why or /why, investigate design rationale, regressions, and postmortems using evidence of past decisions about code, architecture, thresholds, or products.
 disable-model-invocation: true
 ---
 

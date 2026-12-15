@@ -1,6 +1,6 @@
 ---
 name: torchkit
-description: Build or migrate ML training, inference hosting, tokenization, packing, and evaluation projects in Rust using avencera/torchkit with PyTorch embedded behind a checked minimal Python boundary. Use when starting a new ML/training/eval project, writing or reviewing a PyTorch training/scoring loop, or replacing Python ML glue with Rust.
+description: Build or migrate ML projects with avencera/torchkit in Rust, keeping PyTorch behind a checked Python boundary. Use for training, inference hosting, tokenization, packing, evaluation, writing or reviewing PyTorch training or scoring loops, and replacing Python glue with Rust.
 ---
 
 # torchkit

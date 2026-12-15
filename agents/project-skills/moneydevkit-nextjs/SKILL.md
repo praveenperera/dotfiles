@@ -1,6 +1,6 @@
 ---
 name: moneydevkit-nextjs
-description: Integrate MoneyDevKit Lightning checkout, server operations, and payment verification in Next.js App Router apps. Use for MDK or Lightning payment work in Next.js, not generic wallet code.
+description: Integrate MoneyDevKit (MDK) Lightning payments in Next.js App Router, including checkout, server operations, and verification. Excludes generic wallet code.
 ---
 
 # MoneyDevKit for Next.js

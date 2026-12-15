@@ -1,4 +1,4 @@
 interface:
   display_name: "Tigris"
-  short_description: "Handle object storage tasks with Tigris tooling"
+  short_description: "Manage object storage with the Tigris CLI"
   default_prompt: "Use $tigris to work with Tigris object storage."

@@ -1,6 +1,6 @@
 ---
 name: ask-grok
-description: Use Grok through the installed Grok CLI only to search and read X.com / Twitter posts, accounts, threads, and replies. Use when the user asks to read an X post or asks Grok to look something up on X. Grok only fetches and summarizes; the caller does any analysis.
+description: Use the Grok CLI only to search, read, and summarize X.com (Twitter) posts, accounts, threads, and replies. The caller does all analysis.
 ---
 
 # Ask Grok

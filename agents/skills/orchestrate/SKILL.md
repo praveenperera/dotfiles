@@ -1,6 +1,6 @@
 ---
 name: orchestrate
-description: "Coordinate 3+ agents, PRs, stacks or queued jobs in T3 Code. Also use for explicit away mode requests such as I’m away for 8 hours, and for I’m back during an active run."
+description: "Coordinate 3+ agents, PRs, stacks, or queued jobs in T3 Code. Also use for explicit away mode requests (“I’m away”) and “I’m back” during a run."
 ---
 
 # Orchestrate

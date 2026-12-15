@@ -1,6 +1,6 @@
 ---
 name: teach
-description: Explain a change, subsystem, or body of work so the user understands what it is, how it works, and why it is built that way. Use when the user invokes $teach or /teach.
+description: On $teach or /teach, explain what a change, subsystem, or body of work does, how it works, and why.
 disable-model-invocation: true
 ---
 

@@ -1,9 +1,6 @@
 ---
 name: tailwindplus
-description: >
-  TailwindPlus UI component catalog and selection guide. Use when building frontend interfaces
-  with Tailwind CSS, selecting UI blocks for pages, recommending component layouts, or any task
-  involving Tailwind Plus components (marketing sites, dashboards, ecommerce stores).
+description: Use Tailwind Plus (TailwindPlus) to build Tailwind CSS interfaces, select UI blocks, or recommend layouts for marketing sites, dashboards, and ecommerce stores.
 ---
 
 # TailwindPlus Component Catalog

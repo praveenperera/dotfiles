@@ -1,6 +1,6 @@
 ---
 name: social-preview-tags
-description: Audit, debug, and implement social link preview metadata for websites. Use when Open Graph images, Twitter/X cards, Signal/iMessage/Slack/Discord previews, `og:image`, `twitter:image`, crawler access, robots.txt, canonical URLs, or social preview caching are involved.
+description: Add, audit, or debug social link previews for Open Graph, Twitter/X cards, Signal, iMessage, Slack, and Discord. Covers og:image, twitter:image, crawler access, robots.txt, canonical URLs, and caching.
 ---
 
 # Social Preview Tags

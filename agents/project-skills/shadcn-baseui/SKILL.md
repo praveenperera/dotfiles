@@ -1,9 +1,6 @@
 ---
 name: shadcn-baseui
-description: >
-  shadcn/ui component catalog, CLI commands, patterns. Use this skill when working with shadcn/ui,
-  adding shadcn components, initializing new shadcn projects, or building UI. 
-  Triggers on: UIs in react, shadcn, shadcn/ui, Base UI, @base-ui/react, or shadcn component names (Dialog, Select, Popover, etc.) in React/Next.js.
+description: Use for React and Next.js UI, shadcn/ui, Base UI (@base-ui/react), shadcn CLI setup, and components such as Dialog, Select, and Popover.
 ---
 
 # shadcn/ui with Base UI

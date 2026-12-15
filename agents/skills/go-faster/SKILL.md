@@ -1,6 +1,6 @@
 ---
 name: go-faster
-description: "Prune agent-added rules from instruction files, run state files, and scheduled prompts—keeping only user-requested rules, incident-backed rules, and pointers to code checks. Use on $go-faster, /go-faster, or scheduled prune passes."
+description: "On $go-faster, /go-faster, or scheduled passes, prune agent-added rules from instructions, run state, and scheduled prompts. Keep user-requested rules, incident-backed rules, and links to code checks."
 disable-model-invocation: true
 ---
 

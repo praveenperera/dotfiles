@@ -1,11 +1,6 @@
 ---
 name: svelte
-description: |
-  Svelte 5 and SvelteKit development with runes, runed utilities, and component patterns.
-  Use when: (1) Writing or editing .svelte or .svelte.ts files, (2) Working with Svelte 5 runes ($state, $derived, $effect, $props, $bindable),
-  (3) Using the runed package (Debounced, PersistedState, onClickOutside, watch, resource, etc.),
-  (4) Building SvelteKit pages or layouts, (5) Creating reactive stores or component libraries,
-  (6) User mentions Svelte, SvelteKit, runes, runed, or asks about Svelte 5 patterns.
+description: Build or review Svelte 5 and SvelteKit pages, layouts, reactive stores, and component libraries. Use for .svelte or .svelte.ts files, runes ($state, $derived, $effect, $props, $bindable), or runed utilities (Debounced, PersistedState, onClickOutside, watch, resource).
 ---
 
 # Svelte 5 + SvelteKit

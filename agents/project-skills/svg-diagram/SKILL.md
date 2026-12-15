@@ -1,6 +1,6 @@
 ---
 name: svg-diagram
-description: Generate themed SVG diagrams, OG images, and post figures in ~/code/diagrams. Use when creating or changing programmatic diagrams, social cards, or blog SVGs.
+description: Create or edit themed SVG diagrams, Open Graph (OG) images, social cards, and blog figures in ~/code/diagrams.
 ---
 
 # SVG diagrams

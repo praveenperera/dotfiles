@@ -1,6 +1,6 @@
 ---
 name: show-me-your-work
-description: Keep an evidence-linked, append-only decision log for long-running, multi-phase, experimental, or unattended work. Use when the user wants a reviewable trail, asks the agent to work while away, or needs to understand why a run changed direction. Do not use for short tasks with no meaningful decisions.
+description: Keep an append-only decision log with evidence for long, multi-phase, experimental, or unattended work. Use when the user wants a review trail, is away during work, or asks why a run changed direction. Skip short tasks without meaningful decisions.
 disable-model-invocation: true
 ---
 

@@ -1,4 +1,4 @@
 interface:
   display_name: "BTX"
-  short_description: "Explore external repositories and inspect implementation"
+  short_description: "Inspect external code and GitHub metadata"
   default_prompt: "Use $btx to explore this external repository."

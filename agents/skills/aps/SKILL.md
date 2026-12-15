@@ -1,6 +1,6 @@
 ---
 name: aps
-description: Search academic papers, citation graphs, authors, and local paper collections with the aps CLI. Use when a task needs academic papers, citations, authors, or a literature scan, or when the user invokes $aps or /aps. Not for general web search.
+description: Search academic papers, citation graphs, authors, and local paper collections with the aps CLI. Use for literature scans, $aps, or /aps. Excludes general web search.
 ---
 
 # aps - Academic Paper Search

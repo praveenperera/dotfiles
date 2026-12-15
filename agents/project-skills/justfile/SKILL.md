@@ -1,10 +1,6 @@
 ---
 name: justfile
-description: |
-  Guide for creating, editing, and understanding justfiles - the command runner inspired by make.
-  Use when: (1) Creating a new justfile for a project, (2) Adding or modifying recipes in an existing justfile,
-  (3) Understanding justfile syntax including recipes, variables, settings, attributes, and modules,
-  (4) Debugging justfile issues, (5) User mentions "just", "justfile", or asks about running project commands.
+description: Create, edit, explain, or debug justfiles, recipes, variables, settings, attributes, and modules. Use when the user mentions just or justfile, or asks how to run project commands.
 ---
 
 # Justfile

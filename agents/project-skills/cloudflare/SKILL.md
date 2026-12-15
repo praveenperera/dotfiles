@@ -1,6 +1,6 @@
 ---
 name: cloudflare
-description: Comprehensive Cloudflare platform skill covering development, deployment, hosting, publishing, setup, and troubleshooting for compute (Workers, Containers, Sandbox SDK, Pages), storage (KV, D1, R2), AI (Workers AI, Vectorize, Agents SDK), feature flags (Flagship), networking (Tunnel, Spectrum, canonical redirects), security (WAF, DDoS), and infrastructure-as-code (Terraform, Pulumi). Use for any Cloudflare development or deployment task. Biases towards retrieval from Cloudflare docs over pre-trained knowledge.
+description: Build, deploy, host, publish, configure, or troubleshoot Cloudflare projects. Covers Workers, Containers, Sandbox SDK, Pages, KV, D1, R2, Workers AI, Vectorize, Agents SDK, Flagship feature flags, Tunnel, Spectrum, canonical redirects, WAF, DDoS, Terraform, and Pulumi. Prefer current Cloudflare docs.
 ---
 
 # Cloudflare Platform Skill

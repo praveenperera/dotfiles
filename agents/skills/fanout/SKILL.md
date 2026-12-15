@@ -1,6 +1,6 @@
 ---
 name: fanout
-description: Launch one new T3 thread per item, each in its own new worktree, with a prompt written as if the user sent it. Use when the user invokes $fanout or /fanout.
+description: On $fanout or /fanout, start a new T3 thread and worktree per item with a prompt in the user's voice.
 disable-model-invocation: true
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: benchmark-checklist
-description: Vet a performance or evaluation number before reporting or acting on it by checking the limiter, tuning, physical limits, errors, repeatability, end-to-end relevance, comparability, and whether the work happened. Use when the user invokes $benchmark-checklist or /benchmark-checklist.
+description: On $benchmark-checklist or /benchmark-checklist, verify performance or evaluation results before reporting or using them.
 disable-model-invocation: true
 ---
 
