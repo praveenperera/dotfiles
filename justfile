@@ -15,3 +15,7 @@ update:
 
 nvim-check:
     ./nvim/scripts/check
+
+# Check client settings and run Codex skill validation on the shared fields
+skills-check:
+    cd cmd && cargo run --quiet --example check_skills
