@@ -20,7 +20,7 @@ Read only the guide that fits the evidence.
 | One worker is slow, or cost grows with input size | [Algorithms and limits](references/algorithms.md) covers work per item, representation, measured limits and overlapping stages |
 | Allocation, copying, cache misses or rising memory use | [Memory](references/memory.md) covers layout, locality, bandwidth, page faults and NUMA |
 | A compute loop dominates | [Rust and SIMD](references/compute.md) covers assembly, branches, vectorization, build settings, LTO and PGO |
-| More workers give little gain | [Parallelism](references/parallelism.md) covers scaling, pools, locks, false sharing and async tasks |
+| Workers contend for state or scale poorly | [Parallelism](references/parallelism.md) covers actors, lock-free structures, worker pools, false sharing and async tasks |
 | System CPU or blocked time is high | [I/O](references/io.md) covers system calls, storage, networking and serialization |
 | A service stalls, drops requests or hits a capacity limit | [Services](references/services.md) covers queue delay, load generation and tail latency |
 | A GPU stage limits completion | Use [gpu-perf](../gpu-perf/SKILL.md) and the homebased GPU queue for all GPU work |
