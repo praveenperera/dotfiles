@@ -7,7 +7,7 @@ Only an explicit restriction limits every role and round to one provider. “Use
 - **Claude only** — Opus implements at `high`. A fresh Opus at `high` reviews.
 - **OpenAI only** — Astra implements at `medium`. Sol reviews at `xhigh`.
 
-Honor the user's model and effort choices until changed. Explain any departure from a preference. Skip optional rounds outside the allowed providers. Report unavailable models, effort levels or conflicting requirements without substitution.
+Apply explicit restrictions before choosing a default reviewer. If a restriction excludes the default, select the first permitted model from Neon, Opus and Sol that differs from the implementer. For example, with Astra and no Gemini, start with Opus. Keep the single-provider routes above. Honor named reviewers, required pairs and effort choices. If a requirement conflicts or a selected model is unavailable, report it and stop without substitution.
 
 ## Default routing
 
@@ -19,16 +19,16 @@ Keep `medium` when the child must decide what behavior is correct, assess public
 
 Choose the first independent review by actual implementer. Keep required repository reviews and named overrides.
 
-- **Astra at any effort** — [Opus 5.5](../../opus-review/SKILL.md) at `high`, or [Neon](../../neon-review/SKILL.md) at `high` when requested.
+- **Astra at any effort** — [Neon](../../neon-review/SKILL.md) at `high` first. If the user requests [Opus 5.5](../../opus-review/SKILL.md) first, start with Opus at `high`.
 - **Opus, Neon or other implementers** — [Sol 6.1](../../sol-review/SKILL.md) at `xhigh`.
 
-For major correctness changes, consider an additional independent Astra `high` review. For security or money handling, use [one paired review](review.md#security-or-money-handling).
+Use the [review order and limits](review.md#review-order) for the selected skill. For security or money handling, use [one paired review](review.md#security-or-money-handling).
 
 ## When progress stalls
 
 The root decides whether to continue, try Astra `high` or switch to Opus `high`. Use the current failure and evidence of progress. Do not wait for the one-hour check to address a blocker. Repeated regressions or a disproved approach can justify a change. No correction count forces a switch. Fix missing inputs or infrastructure problems directly.
 
-Record the reason in the state file. For a change, transfer ownership once using the [replacement procedure](ops.md#replacing-an-agent). Carry forward the revision, verified failures, checks and remaining review rounds. Choose the next reviewer by the new implementer. A change never resets the review limit.
+Record the reason in the state file. Transfer ownership once using the [replacement procedure](ops.md#replacing-an-agent). Carry forward the revision, verified failures, checks, next reviewer and remaining rounds. Keep the review order when only the session or effort changes. If the implementation model changes, select its first reviewer for the next available round. Never reset the total limit.
 
 ## Launch
 

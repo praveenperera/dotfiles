@@ -19,7 +19,7 @@ For a remote child, pass `--machine <machine>` to both `t3 projects` and `t3 lau
 Do not send a PR-producing brief missing any of these:
 
 - **Rules and progress:** Rules line pointing to `<run-dir>/TASKS.md` ("Rules"), and Progress line with this agent's progress file path.
-- **Review loop.** Name the [selected review skill](agents.md#default-routing) and allowed rounds. For security or money handling, specify the [review pair](review.md#security-or-money-handling) instead. Keep required repository reviews.
+- **Review loop.** Name the [first review skill](agents.md#default-routing), [review order and limit](review.md#review-order). Say which fixes trigger the next round. For security or money handling, specify the [review pair](review.md#security-or-money-handling) instead. Keep required repository reviews.
 - **PR.** Open every orchestrated PR as a draft (`draft: true`) unless the user asked for ready, regardless of size or repo ship-plan settings. Only the root marks it ready when the user asks or authorizes merge.
 - **Not yours:** every parallel branch touching adjacent files (by branch name), plus other excluded paths or work.
 
@@ -43,8 +43,8 @@ Progress (child thread only): update <abs progress file path> with completed wor
 Long work (child thread): follow ~/.agents/skills/homebased/references/t3.md. Submit long work and sleep with `homebased wait --long`. Send one `homebased thread report` only when done, failed, or blocked (never for a progress update).
 Long work (T3 subagent): read-only leaf work finishing this turn. Start no waits or agents; report blocked if either is needed.
 
-Review loop: after verification and before opening the PR, follow <review skill or paired review path> with <models, efforts and rounds>. Use fresh read-only sessions and verify the reviewed content stayed unchanged. Report blocked if a concern survives two fixes. Include reviewer models, efforts and round counts in the final report. Keep findings out of reviewer prompts.
-If stuck, record the revision, failed checks, attempts and remaining review rounds in the progress file. Report the blocker to the root for a decision.
+Review loop: after verification and before opening the PR, follow <first skill, reviewer order, efforts, trigger and total limit, or paired review path>. Use fresh read-only sessions and verify the reviewed content stayed unchanged. Report blocked if a concern survives two fixes. Include reviewer models, efforts and round counts in the final report. Keep findings out of reviewer prompts.
+If stuck, record the revision, failed checks, attempts, last reviewer, next reviewer and remaining review rounds in the progress file. Report the blocker to the root for a decision.
 PR: open a draft (`draft: true`) unless asked for ready. List known limits in its body. <No PR: omit this line and skip or name the review.>
 
 Shared resources: do not delete files, reorder queues, rebase/merge other PRs, or take unowned locks; request them in your report.

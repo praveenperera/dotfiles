@@ -1,10 +1,31 @@
 # Independent code review
 
-Use this procedure for [Opus](../../opus-review/SKILL.md), [Neon](../../neon-review/SKILL.md) and [Sol](../../sol-review/SKILL.md). The selected skill sets the models, efforts and exceptions. For security or money handling, replace the default loop with [one paired review](#security-or-money-handling). Honor the user's model, provider, round and read-only limits. Keep required repository checks. Report any conflict that prevents a required review.
+Use this procedure for [Neon](../../neon-review/SKILL.md), [Opus](../../opus-review/SKILL.md) and [Sol](../../sol-review/SKILL.md). Honor the user's model, provider, round and read-only limits. Keep required repository checks and reviews. Report any conflict that prevents a required review.
+
+## Review order
+
+For security or money handling, use [one paired review](#security-or-money-handling) in place of every sequence below, including standalone reviews.
+
+For other changes, run one reviewer at a time. Start with the [selected reviewer](agents.md#default-routing). Use at most three rounds in total by default. Each later round needs a corrected head that passed checks. Launch the reviewer directly so a model change never starts a new loop.
+
+For all three skills, a substantive fix changes behavior, a rule or what a test proves. Wording, formatting and recorded limits alone do not qualify.
+
+For Sol, use the [Sol sequence and limits](../../sol-review/SKILL.md#rounds). For Neon and Opus, use this order at `high` effort.
+
+| First skill | Full review | After substantive fixes | After further substantive fixes |
+| --- | --- | --- | --- |
+| Neon | Neon `high` | Opus `high` | Neon `high` |
+| Opus | Opus `high` | Neon `high` | Opus `high` |
+
+For Neon and Opus, advance only after substantive fixes. Each reviewer independently checks the full corrected change against the original base. If the user allows more rounds, keep alternating after substantive fixes.
+
+Apply [provider limits](agents.md#provider-limits) to every round. For the Neon and Opus sequence, exclude the implementation model unless the user explicitly selects it for review or requires a single-provider route that uses it. If only one reviewer remains eligible, use a fresh session with that reviewer for each follow-up. Skip the default final review after Sol if the restriction excludes its reviewer. Report a conflict and stop if no permitted route exists or a required reviewer is excluded.
+
+For a final release check, if sequential reviews would miss the deadline and at least two rounds remain in the Neon and Opus sequence, the two models may review the same head in parallel at `high` if both are eligible. Count both against the limit. This pair replaces the remaining rounds.
 
 ## Security or money handling
 
-For authentication, permissions, cryptography, secrets, keys, signing, funds, payments, wallets or backup and recovery of keys or funds, run one parallel round. Pair the [primary reviewer](agents.md#default-routing) with a fresh Astra (`gpt-6.3-astra`) at `high`. Give both the same [independent request](#reviewer-request). Verify findings, fix confirmed defects and rerun checks.
+For authentication, permissions, cryptography, secrets, keys, signing, funds, payments, wallets or backup and recovery of keys or funds, run one parallel round. Pair the selected skill's primary reviewer with a fresh Astra (`gpt-6.3-astra`) at `high`. If either is excluded, report the conflict and stop. Give both the same [independent request](#reviewer-request). Verify findings, fix confirmed defects and rerun checks.
 
 ## Caller only
 
@@ -20,11 +41,11 @@ Record the current PR base and head SHAs, or the branch base and head without a 
 
 Start a fresh session for every reviewer and round. Give only the repository, exact diff, any required source or specification, necessary execution constraints and the applicable request below. Omit the author, prior findings, guesses, proposed fixes and focus lists. Never forward the implementation brief or this procedure.
 
-**General review**, including the final cross-model review
+**General review** for the full change, including every Neon and Opus round
 
 > Independently review the change from `<base>` to `<head>`. For each finding, give severity, `path:line`, a concrete failure scenario and supporting evidence. If there are no findings, say so. Do not edit files, post externally or start agents.
 
-**Delta review**
+**Delta review** for Sol follow-ups
 
 > Review `<previous head>..<new head>` independently. Are these changes correct, and did they break anything? Check affected behavior in context. Give severity, `path:line`, a concrete failure scenario and evidence for each finding, or say there are none. Do not edit files, post externally or start agents.
 
@@ -44,12 +65,12 @@ If a required reviewer is unavailable, report the missing review and stop. Never
 
 ## Decide and stop
 
-If the root [changes implementer](agents.md#when-progress-stalls) during review, use the new implementer’s primary reviewer for the next available round. At the final round this replaces the usual cross-model review. Keep all stop conditions.
+On [implementer replacement](agents.md#when-progress-stalls), preserve the review position unless the implementation model changes. For example, after Neon reviews Astra's work, raising Astra's effort still leaves Opus next.
 
 1. Check each finding against the code. Merge duplicates. Judge impact, reachability, likelihood and cost. Fix confirmed, realistic failures with a proportionate change. Write a failing test first where practical and check the nearest case that must still work. For a read-only request, report and stop.
 2. Record rare or disproportionate cases as known limits, including in the PR body when authorized. Ask before accepting a limit that risks keys, funds or user data. Drop false positives and speculation with a reason. Keep unresolved claims explicit.
 3. Stop when there is nothing to fix. After each fix, run formatting, lint, tests and required repository checks on the new head. If the same issue survives two fixes, stop and report a design problem.
-4. For the paired security or money review, stop after checks unless the user or repository requires further review. For other reviews below the cap (two primary rounds by default), start a fresh delta review with the same primary model. Fix confirmed failures in the fixes or behavior they affect. Record unrelated issues separately.
-5. At the cap, only substantive fixes trigger the selected skill's final general review on the corrected head. Skip this round for minor notes or known limits alone. Run the reviewer directly. Check the findings, fix confirmed defects and rerun checks. **Stop after this review.** Never start another review loop. Report any recurring design flaw.
+4. After a parallel review, stop after checks unless the user or repository requires further review. Otherwise use the [review order](#review-order) to decide whether another round is due. For a delta, check fixes and affected behavior. Record unrelated issues separately.
+5. At the limit, fix confirmed defects, rerun checks and stop. Report any recurring design flaw and all changes since the last review.
 
 Lead with decisions needed, then list reviewed and final heads, models, efforts and finding counts by round, fixes and tests, known limits, dropped and unresolved findings, check results and scratch path. Identify changes made after the last review. These skills authorize local fixes and checks only. Commits, pushes and PR edits require separate authorization.

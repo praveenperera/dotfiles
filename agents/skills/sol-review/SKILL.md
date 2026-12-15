@@ -9,14 +9,16 @@ Use the [shared review procedure](../orchestrate/references/review.md) with GPT-
 
 ## Rounds
 
+For security or money handling, run [one paired review](../orchestrate/references/review.md#security-or-money-handling) with Sol at `xhigh` and Astra at `high` in place of the sequence below.
+
 For standalone reviews outside T3, launch the [Codex CLI](../../references/codex-cli.md) through homebased. Keep the same review procedure and report any unavailable round.
 
-- **Round limit.** Default to two Sol rounds unless the user specifies another limit. For [security or money handling](../orchestrate/references/review.md#security-or-money-handling), follow the paired review procedure instead of this loop.
-- **Effort.** Use Sol `xhigh` for the general review and Sol `high` for the fresh delta after fixes. An explicit `xhigh` request keeps Sol at `xhigh` through round three if those rounds run.
+- **Round limit.** Default to two Sol rounds and at most one final review. An explicit Sol count replaces the two-round default and leaves room for one final review unless the user limits the total or requires Sol only. For example, four Sol rounds allow up to five reviews. Four total rounds allow three Sol rounds and one final review. A lower total limit truncates the sequence.
+- **Order and effort.** Start with a full Sol review at `xhigh`. After fixes and checks, use a fresh Sol delta at `high` for each remaining Sol round. An explicit Sol effort applies to all Sol rounds unless the user specifies otherwise. Stop when there is nothing to fix.
 
 ## Final review after fixes at the cap
 
-If the last Sol round requires substantive fixes, apply them and run checks. Use one fresh general review at `high` on that head, then finish as specified in the shared procedure.
+Only after substantive fixes to the last Sol round and passing checks, use one fresh general review at `high` if a round remains and the reviewer is permitted. With OpenAI only, skip this default cross-model review. Stop after triage, fixes and checks.
 
 - For a Gemini 4 Neon implementer, use Opus 5.5 (`claude-opus-5-5`).
 - For an Opus 5.5 implementer, use Gemini 4 Neon (`gemini-4-neon`).

@@ -1,11 +1,11 @@
 ---
 name: opus-review
-description: Review one change with Claude Opus 5.5 and verify the findings. Use when the user asks for an Opus review or the review plan selects opus-review. Default for Astra work under orchestrate.
+description: Review one change with Claude Opus 5.5 and verify the findings. Use when requested or selected by the review plan.
 ---
 
 # Opus review
 
-Follow the [shared review procedure](../orchestrate/references/review.md). Use a fresh **Opus 5.5** (`claude-opus-5-5`) at `high` for the general review and, after fixes, for the delta. After substantive delta fixes, run one final **Gemini 4 Neon** (`gemini-4-neon`) general review at `high` on the corrected head unless the shared procedure selects a new reviewer after a change of implementer.
+Use **Opus 5.5** (`claude-opus-5-5`) at `high`. For security or money handling, run [one paired review](../orchestrate/references/review.md#security-or-money-handling) with Astra. Otherwise follow the [shared review order](../orchestrate/references/review.md#review-order). After substantive fixes, the default next reviewer is **Gemini 4 Neon** at `high`.
 
 ## Caller only
 

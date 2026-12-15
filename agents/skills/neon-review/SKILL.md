@@ -1,11 +1,11 @@
 ---
 name: neon-review
-description: Review one change with Gemini 4 Neon and verify the findings. Use when the user asks for a Neon review or the review plan selects neon-review.
+description: Review one change with Gemini 4 Neon and verify the findings. Use when requested or selected by the review plan. Default for Astra work under orchestrate.
 ---
 
 # Neon review
 
-Follow the [shared review procedure](../orchestrate/references/review.md). Use a fresh **Gemini 4 Neon** (`gemini-4-neon`) at `high` for the general review and, after fixes, for the delta. If the delta requires substantive fixes, run one final **Opus 5.5** (`claude-opus-5-5`) general review at `high` on the corrected head.
+Use **Gemini 4 Neon** (`gemini-4-neon`) at `high`. For security or money handling, run [one paired review](../orchestrate/references/review.md#security-or-money-handling) with Astra. Otherwise follow the [shared review order](../orchestrate/references/review.md#review-order). After substantive fixes, the default next reviewer is **Opus 5.5** at `high`.
 
 ## Caller only
 
