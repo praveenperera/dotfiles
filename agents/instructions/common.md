@@ -15,7 +15,7 @@
 - Mark anything you couldn't confirm, and say where you looked.
 - Update docs and READMEs in the same change whenever behavior changes.
 - My instructions take precedence over a skill's guidelines. When a skill rule blocks progress, cite the exact `SKILL.md` file and rule instead of stopping.
-- For CPU optimization, use `cpu-perf`. For GPU optimization and kernel development, use `gpu-perf`. For performance work, profile and measure end-to-end payoff first (same output within limits plus measured speedup on a fixed input); add extra harness or proof machinery only for risks that check can't catch, and time-box it.
+- For performance requests, select `cpu-perf` for CPU work, `gpu-perf` for GPU work, or both for mixed workloads. If the request only says “make it faster”, identify the workload first. Also use `gpu-perf` for GPU kernel development. For performance work, profile and measure end-to-end payoff first (same output within limits plus measured speedup on a fixed input); add extra harness or proof machinery only for risks that check can't catch, and time-box it.
 - Before adding complexity for a speculative or vanishingly unlikely race or security edge case, explain the concrete failure mode, likelihood, and cost and get my buy-in.
 - Always give times in US Central time, 12-hour format with AM/PM (`4:30 PM CT`), never 24-hour.
 - Never give local-only `127.0.0.1` links; use host mode so links work on LAN and Tailscale.
