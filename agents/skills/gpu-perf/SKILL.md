@@ -31,6 +31,8 @@ Small, safe tuning (parameter sweeps, launch configs, small fusions) is the seco
 
 ## Every project
 
+If the trace shows that host work delays completion, use [cpu-perf](../cpu-perf/SKILL.md) for that stage. Check the full pipeline again through the GPU queue. Use the [benchmark checklist](../benchmark-checklist/SKILL.md) when auditing a performance claim.
+
 - **Cut work first.** Remove, precompute, reuse or combine work within the accuracy gate, then speed up what remains.
 - **Measure the end-to-end payoff before building.** Profile the whole pipeline on the target GPU, do the Amdahl arithmetic, and confirm with a rough prototype. Baseline against the best existing deployment (MPS workers, open upstream patches), not defaults.
 - **Diagnose before you pick a design.** nsys says where the time goes; ncu `--set full` says why. Cite pipe-active %, top stalls, occupancy and where loads hit before writing a hypothesis. Time competing designs in one harness.

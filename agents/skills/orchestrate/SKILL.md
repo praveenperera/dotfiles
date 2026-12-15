@@ -16,6 +16,7 @@ Keep root context small and recovery state on disk. Choose [models and reviewers
 | [results.md](references/results.md) | only for runs expected to last an hour or more, or when a run reaches one hour |
 | [status.md](references/status.md) | before any status update, milestone ping, or report page |
 | [ops.md](references/ops.md) | on a block or stall, before replacing an agent, changing a context limit, or compacting the root |
+| [hill-climb.md](references/hill-climb.md) | when running repeated experiments to improve a measured result |
 | [stacks.md](references/stacks.md) | when coordinating stacked PRs |
 
 ## Start

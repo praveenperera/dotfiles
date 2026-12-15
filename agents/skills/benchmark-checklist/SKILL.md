@@ -10,6 +10,8 @@ A measured number is a claim about a system. A run that went wrong still prints 
 
 Answer each question with evidence from a run, not a guess from reading the code. For a quick ballpark the user asked for, one run is enough; still check questions 4 and 7 and say it is one run. A choice between options is never a ballpark.
 
+For optimization after the audit, follow [cpu-perf](../cpu-perf/SKILL.md) or [gpu-perf](../gpu-perf/SKILL.md) for the stage that limits performance.
+
 ## Before running
 
 - Write the claim you expect to make in the words you would ship, such as "diarization is 30% faster at p50 on the 60-file VoxConverse test set". The questions test that sentence.
