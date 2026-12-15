@@ -42,6 +42,7 @@ claude/plans/
 claude/stats-cache.json
 /claude/paste-cache
 /claude/cache
+/claude/rm-guard/
 /claude/chrome
 /claude/telemetry
 /claude/tasks
