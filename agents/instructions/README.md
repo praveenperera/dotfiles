@@ -19,3 +19,5 @@ cmd rules check    # fail if any generated file differs from a fresh render
 ## Antigravity
 
 `cmd config` links `agents/GEMINI.md` as `GEMINI.md` and `antigravity/hooks.json` as `hooks.json`, and writes a `skills.json` that exposes `~/.agents/skills` by absolute path, into `~/.gemini/config/` for the standalone Antigravity CLI. It does the same in `config/` under every instance dir in `~/.t3/userdata/providers/antigravity/`. T3 starts Antigravity with `--gemini-dir` set to that instance dir, which replaces `~/.gemini`, so rerun `cmd config` after T3 creates a new Antigravity provider instance.
+
+The Gemini workflow groups independent tool calls in one turn and stops retries when the account quota runs out. Keep shell commands simple. [Antigravity issue 1886](https://github.com/google-antigravity/antigravity-cli/issues/1886) reports more safety checks for chained commands. These instructions can reduce repeated work. They cannot control how Google runs or bills safety checks.

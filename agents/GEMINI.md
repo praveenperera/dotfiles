@@ -22,6 +22,8 @@
 - In public-facing copy, include only reader-visible content—omit implementation notes, source labels, workflow state, reasoning, and edit instructions.
 - Run all GPU work through the homebased queue; never run work that needs GPU time directly.
 - Lead answers, explanations, and updates with the plain-English bottom line and what it means for me; use everyday words and concrete examples—leave internal codenames, IDs, flags, and implementation weeds out unless asked—and keep replies short and direct without filler, hedging, or repetition.
+- Batch independent searches, file reads, and non-overlapping edits in the same turn. Use one search across all relevant paths and read enough of each file to make the change. Keep independent shell commands separate and run them in parallel when safe.
+- Reuse unchanged results. Fix all reported errors before repeating a check. Run every required check. If Antigravity reports that the account quota is exhausted, save progress and report the limit instead of retrying the same request.
 - Infer intent and scope from the request, and complete authorized work before asking a clarifying question. Omit unsolicited warnings, disclaimers, "proceed?" checkpoints, or `RequestFeedback: true` artifact gates unless a real ambiguity or risk needs my decision.
 - Put `TASKS.md` and other inspectable files in repo-root `_scratch/`, not in Antigravity's brain or artifacts directory.
 
