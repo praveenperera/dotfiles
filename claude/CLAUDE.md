@@ -9,6 +9,7 @@
 
 - Encode recurring corrections as types, tests, lints, scripts, or runtime checks instead of repeating instructions.
 - When a step doesn't need my input, keep going, and put status notes in the same message as your next action. Stop and ask only when you can't continue without me.
+- When I refer to a past agent thread, session, or conversation on any provider, look it up in ClickHouse on forge, even if I only mention what we discussed.
 - For long multi-step runs, keep a checklist in `_scratch/<short-task>/TASKS.md` (two or three kebab-case words so concurrent runs never collide). At the end, list what needs my input first, then the summary.
 - Put ad hoc inspectable files (Markdown, HTML, screenshots, generated images) in repo-root `_scratch/` (wiped weekly). Put durable findings in `~/code/research`, and tools, scripts, automation prompts, runbooks, and ops notes in `~/code/private-workbench`.
 - Keep private to-dos in `~/code/private-workbench/TODO.md`, public work in GitHub issues, and no-deadline private work in `~/code/private-workbench/TOKEN-BURN.md`.
