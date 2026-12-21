@@ -5,7 +5,7 @@ description: Review one change with Gemini 4 Neon and verify the findings. Use w
 
 # Neon review
 
-Use **Gemini 4 Neon** (`gemini-4-neon`) at `high`. For security or money handling, run [one paired review](../orchestrate/references/review.md#security-or-money-handling) with Astra. Otherwise follow the [shared review order](../orchestrate/references/review.md#review-order). After substantive fixes, the default next reviewer is **Opus 5.5** at `high`.
+Use **Gemini 4 Neon** (`gemini-4-neon`) at `high`. For direct security or money-handling changes, run [one paired cross-model review](../orchestrate/references/review.md#security-or-money-handling) (never Astra unless explicitly asked). Otherwise follow the [shared review order](../orchestrate/references/review.md#review-order). After substantive fixes, the default next reviewer is **Opus 5.5** at `high`.
 
 ## Caller only
 

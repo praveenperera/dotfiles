@@ -9,7 +9,7 @@ Use the [shared review procedure](../orchestrate/references/review.md) with GPT-
 
 ## Rounds
 
-For security or money handling, run [one paired review](../orchestrate/references/review.md#security-or-money-handling) with Sol at `xhigh` and Astra at `high` in place of the sequence below.
+For direct security or money-handling changes, run [one paired cross-model review](../orchestrate/references/review.md#security-or-money-handling) with Sol at `xhigh` and a second eligible cross-model reviewer (or Sol `xhigh` alone when provider limits allow only OpenAI; never Astra unless explicitly asked) in place of the sequence below.
 
 For standalone reviews outside T3, launch the [Codex CLI](../../references/codex-cli.md) through homebased. Keep the same review procedure and report any unavailable round.
 

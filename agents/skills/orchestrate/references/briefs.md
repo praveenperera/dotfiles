@@ -19,7 +19,7 @@ For a remote child, pass `--machine <machine>` to both `t3 projects` and `t3 lau
 Do not send a PR-producing brief missing any of these:
 
 - **Rules and progress:** Rules line pointing to `<run-dir>/TASKS.md` ("Rules"), and Progress line with this agent's progress file path.
-- **Review loop.** Name the [first review skill](agents.md#default-routing), [review order and limit](review.md#review-order). Say which fixes trigger the next round. For security or money handling, specify the [review pair](review.md#security-or-money-handling) instead. Keep required repository reviews.
+- **Review loop.** Name the [first review skill](agents.md#default-routing), [review order and limit](review.md#review-order). Say which fixes trigger the next round. For direct security or money-handling changes, specify the [cross-model review pair](review.md#security-or-money-handling) instead (never Astra unless explicitly asked). Keep required repository reviews.
 - **PR.** Open every orchestrated PR as a draft (`draft: true`) unless the user asked for ready, regardless of size or repo ship-plan settings. Only the root marks it ready when the user asks or authorizes merge.
 - **Not yours:** every parallel branch touching adjacent files (by branch name), plus other excluded paths or work.
 

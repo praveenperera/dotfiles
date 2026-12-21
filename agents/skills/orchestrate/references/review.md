@@ -4,7 +4,7 @@ Use this procedure for [Neon](../../neon-review/SKILL.md), [Opus](../../opus-rev
 
 ## Review order
 
-For security or money handling, use [one paired review](#security-or-money-handling) in place of every sequence below, including standalone reviews.
+For direct security or money-handling changes, use [one paired cross-model review](#security-or-money-handling) in place of every sequence below, including standalone reviews.
 
 For other changes, run one reviewer at a time. Start with the [selected reviewer](agents.md#default-routing). Use at most three rounds in total by default. Each later round needs a corrected head that passed checks. Launch the reviewer directly so a model change never starts a new loop.
 
@@ -25,7 +25,7 @@ For a final release check, if sequential reviews would miss the deadline and at 
 
 ## Security or money handling
 
-For authentication, permissions, cryptography, secrets, keys, signing, funds, payments, wallets or backup and recovery of keys or funds, run one parallel round. Pair the selected skill's primary reviewer with a fresh Astra (`gpt-6.3-astra`) at `high`. If either is excluded, report the conflict and stop. Give both the same [independent request](#reviewer-request). Verify findings, fix confirmed defects and rerun checks.
+For direct changes to authentication or authorization boundaries, cryptography, secrets, keys, signing, fund movement, or key/fund backup and recovery (not general UI, read-only projection, performance, or docs work in the same repo), run one parallel round. Pair the selected skill's primary reviewer with a second eligible reviewer from Neon (`high`), Opus (`high`), and Sol (`xhigh`) that differs from both the primary reviewer and the implementer. Do not use Astra (`gpt-6.3-astra`) for code review unless the user explicitly asks. If provider or pace limits leave only one eligible reviewer, run that single reviewer instead of substituting Astra or stopping. Give each reviewer the same [independent request](#reviewer-request). Verify findings, fix confirmed defects and rerun checks.
 
 ## Caller only
 
@@ -59,7 +59,7 @@ Use one `delegate_task` with `role: "review"` per session. Use the provider inst
 | --- | --- | --- |
 | `claude-opus-5-5` | Claude | `effort` |
 | `gemini-4-neon` | Antigravity | `thought_level` |
-| Sol or Astra | Codex | `reasoningEffort` |
+| Sol (or Astra only if explicitly requested) | Codex | `reasoningEffort` |
 
 If a required reviewer is unavailable, report the missing review and stop. Never substitute a model or count a missing review as clean.
 

@@ -22,7 +22,7 @@ Choose the first independent review by actual implementer. Keep required reposit
 - **Astra at any effort** — [Neon](../../neon-review/SKILL.md) at `high` first. If the user requests [Opus 5.5](../../opus-review/SKILL.md) first, start with Opus at `high`.
 - **Opus, Neon or other implementers** — [Sol 6.1](../../sol-review/SKILL.md) at `xhigh`.
 
-Use the [review order and limits](review.md#review-order) for the selected skill. For security or money handling, use [one paired review](review.md#security-or-money-handling).
+Use the [review order and limits](review.md#review-order) for the selected skill. For direct security or money-handling changes, use [one paired cross-model review](review.md#security-or-money-handling) (do not use Astra for code reviews unless explicitly asked).
 
 ## When progress stalls
 
