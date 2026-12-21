@@ -20,6 +20,6 @@ For standalone reviews outside T3, launch the [Codex CLI](../../references/codex
 
 Only after substantive fixes to the last Sol round and passing checks, use one fresh general review at `high` if a round remains and the reviewer is permitted. With OpenAI only, skip this default cross-model review. Stop after triage, fixes and checks.
 
-- For a Gemini 4 Neon implementer, use Opus 5.5 (`claude-opus-5-5`).
-- For an Opus 5.5 implementer, use Gemini 4 Neon (`gemini-4-neon`).
-- For Astra or another implementer, use Opus 5.5 unless the user specified another reviewer.
+- For a Gemini 4 Neon implementer, use Opus 5.6 (`claude-opus-5-6`).
+- For an Opus 5.6 implementer, use Gemini 4 Neon (`gemini-4-neon`).
+- For Astra or another implementer, use Opus 5.6 unless the user specified another reviewer.

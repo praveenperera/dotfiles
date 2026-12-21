@@ -1,11 +1,11 @@
 ---
 name: opus-review
-description: Review one change with Claude Opus 5.5 and verify the findings. Use when requested or selected by the review plan.
+description: Review one change with Claude Opus 5.6 and verify the findings. Use when requested or selected by the review plan.
 ---
 
 # Opus review
 
-Use **Opus 5.5** (`claude-opus-5-5`) at `high`. For direct security or money-handling changes, run [one paired cross-model review](../orchestrate/references/review.md#security-or-money-handling) (never Astra unless explicitly asked). Otherwise follow the [shared review order](../orchestrate/references/review.md#review-order). After substantive fixes, the default next reviewer is **Gemini 4 Neon** at `high`.
+Use **Opus 5.6** (`claude-opus-5-6`) at `high`. For direct security or money-handling changes, run [one paired cross-model review](../orchestrate/references/review.md#security-or-money-handling) (never Astra unless explicitly asked). Otherwise follow the [shared review order](../orchestrate/references/review.md#review-order). After substantive fixes, the default next reviewer is **Gemini 4 Neon** at `high`.
 
 ## Caller only
 

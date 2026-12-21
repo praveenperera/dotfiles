@@ -280,7 +280,7 @@ mod tests {
                 r#"{
                     "cwd": "/Users/me/code/dotfiles",
                     "workspace": {"current_dir": "/Users/me/code/dotfiles/cmd"},
-                    "model": {"id": "claude-opus-5-5", "display_name": "Opus 5.5"},
+                    "model": {"id": "claude-opus-5-6", "display_name": "Opus 5.6"},
                     "context_window": {"used_percentage": 22.5},
                     "rate_limits": {
                         "five_hour": {"used_percentage": 13.4, "resets_at": 1},
@@ -290,7 +290,7 @@ mod tests {
                     "vim": {"mode": "NORMAL"},
                     "agent": {"name": "rev"}
                 }"#,
-                "\x1b[1m\x1b[36m~/code/dotfiles/cmd\x1b[0m \x1b[33m[master]\x1b[0m \x1b[1m•\x1b[0m \x1b[34mOpus 5.5\x1b[0m \x1b[1m•\x1b[0m \x1b[32mctx: 22%\x1b[0m \x1b[1m•\x1b[0m usage: \x1b[32m13%\x1b[0m|\x1b[31m85%\x1b[0m \x1b[1m•\x1b[0m \x1b[35mExplanatory\x1b[0m \x1b[1m•\x1b[0m \x1b[38;5;141mNORMAL\x1b[0m \x1b[1m•\x1b[0m \x1b[96mrev\x1b[0m",
+                "\x1b[1m\x1b[36m~/code/dotfiles/cmd\x1b[0m \x1b[33m[master]\x1b[0m \x1b[1m•\x1b[0m \x1b[34mOpus 5.6\x1b[0m \x1b[1m•\x1b[0m \x1b[32mctx: 22%\x1b[0m \x1b[1m•\x1b[0m usage: \x1b[32m13%\x1b[0m|\x1b[31m85%\x1b[0m \x1b[1m•\x1b[0m \x1b[35mExplanatory\x1b[0m \x1b[1m•\x1b[0m \x1b[38;5;141mNORMAL\x1b[0m \x1b[1m•\x1b[0m \x1b[96mrev\x1b[0m",
             ),
             (
                 "session start, before the first response",
@@ -322,12 +322,12 @@ mod tests {
                 "fields of the wrong type",
                 r#"{
                     "cwd": 5,
-                    "model": {"display_name": 7, "id": "claude-opus-5-5"},
+                    "model": {"display_name": 7, "id": "claude-opus-5-6"},
                     "context_window": {"used_percentage": "50"},
                     "rate_limits": {"five_hour": {"used_percentage": -3}, "seven_day": 9},
                     "vim": {"mode": ""}
                 }"#,
-                "\x1b[1m\x1b[36m~/launch\x1b[0m \x1b[1m•\x1b[0m \x1b[34mclaude-opus-5-5\x1b[0m",
+                "\x1b[1m\x1b[36m~/launch\x1b[0m \x1b[1m•\x1b[0m \x1b[34mclaude-opus-5-6\x1b[0m",
             ),
             ("malformed JSON", "{\"cwd\": ", "\x1b[1m\x1b[36m~/launch\x1b[0m"),
             ("empty input", "", "\x1b[1m\x1b[36m~/launch\x1b[0m"),

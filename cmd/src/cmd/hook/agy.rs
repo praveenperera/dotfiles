@@ -587,7 +587,7 @@ mod tests {
                     "task": "audit",
                     "target": {
                         "providerInstanceId": "claude",
-                        "model": "claude-opus-5-5",
+                        "model": "claude-opus-5-6",
                         "options": {"effort": "max"}
                     }
                 }),
@@ -616,7 +616,7 @@ mod tests {
                     "task": "audit",
                     "target": {
                         "providerInstanceId": "claude",
-                        "model": "claude-opus-5-5",
+                        "model": "claude-opus-5-6",
                         "options": {"effort": "high"}
                     }
                 }),

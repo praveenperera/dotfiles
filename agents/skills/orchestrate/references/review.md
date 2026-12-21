@@ -57,7 +57,7 @@ Use one `delegate_task` with `role: "review"` per session. Use the provider inst
 
 | Model | Provider | Effort in `target.options` |
 | --- | --- | --- |
-| `claude-opus-5-5` | Claude | `effort` |
+| `claude-opus-5-6` | Claude | `effort` |
 | `gemini-4-neon` | Antigravity | `thought_level` |
 | Sol (or Astra only if explicitly requested) | Codex | `reasoningEffort` |
 

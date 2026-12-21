@@ -1,4 +1,4 @@
 interface:
   display_name: "Opus Review"
-  short_description: "Run an independent Opus 5.5 review and verify findings"
+  short_description: "Run an independent Opus 5.6 review and verify findings"
   default_prompt: "Use $opus-review to review this change and triage the findings."
