@@ -186,7 +186,7 @@
   "autoDreamEnabled": false,
   "skipDangerousModePermissionPrompt": true,
   "theme": "dark",
-  "switchModelsOnFlag": true,
+  "switchModelsOnFlag": false,
   "crossSessionInbound": "accept",
   "agentPushNotifEnabled": true,
   "voiceEnabled": true
