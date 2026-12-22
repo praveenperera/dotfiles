@@ -24,6 +24,7 @@ Save `message.deliver_at` and `message.request.message_id` from the waiting resp
 - Check the current availability on every wake, after compaction and before each decision. Honor the cutoff even if delivery is late. Ignore reminders for a superseded window or closed run.
 - Never ask the user questions or send progress alerts. Route agent questions to the root. Make routine decisions and [log](../../show-me-your-work/SKILL.md) the evidence, choices and blockers. Record anything that needs user input under `Deferred decisions`, with the affected step and recommendation.
 - Continue all authorized work. Defer steps that need new permission, including unresolved [ship](../../ship/SKILL.md) confirmations. If all remaining work needs input, preserve the checklist and reminder and end the turn.
+- A safety filter can stop a message. A headless run or subagent then fails, and an interactive thread waits for a choice. Log the stopped step under `Deferred decisions`, continue other work and report it on return. Never reword the request to get past the filter or switch models on your own.
 - Follow the usual [model selection](agents.md) and [wait rules](https://github.com/avencera/homebased/blob/master/.agents/skills/homebased/SKILL.md). For measurable improvements, use [hill climbing](hill-climb.md).
 
 ## Return or finish

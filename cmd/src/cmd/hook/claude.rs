@@ -147,6 +147,8 @@ pub mod recommend {
         r#"homebased --json task run --name "CI for #<n>" --timeout 12h -- cmd ship watch-pr <n>"#;
     pub const WATCH_RUN_TASK: &str = r#"homebased --json task run --name "<workflow> run" --timeout 2h -- cmd ship watch-run <workflow> <sha>"#;
     pub const WAIT: &str = "homebased wait --next <id>";
+    /// Sleeps on work expected to take over an hour
+    pub const WAIT_LONG: &str = "homebased wait --long <id>";
     pub const WAIT_MANY: &str = "homebased wait --next <id> [<id> ...]";
     pub const TASK_LOG: &str = "homebased task log <id> --tail 5";
     pub const SERVICE_START: &str =
@@ -156,8 +158,8 @@ pub mod recommend {
 
     /// Bash `timeout` for a background `homebased wait`, Claude Code's 2-hour
     /// maximum. The wait picks its own limit, 55 minutes with no event in a T3
-    /// Claude session, inside the hour-long prompt cache, or 115 with `--long`,
-    /// so the Bash timeout only has to stay out of its way
+    /// Claude session, inside the hour-long prompt cache, or 115 for `--long` in a
+    /// T3 subagent, so the Bash timeout only has to stay out of its way
     pub const WAIT_TIMEOUT_MS: u64 = 7_200_000;
 }
 
@@ -522,6 +524,7 @@ mod tests {
             recommend::WATCH_PR_TASK,
             recommend::WATCH_RUN_TASK,
             recommend::WAIT,
+            recommend::WAIT_LONG,
             recommend::WAIT_MANY,
             recommend::TASK_LOG,
             recommend::SERVICE_START,

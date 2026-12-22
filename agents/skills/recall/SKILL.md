@@ -1,6 +1,6 @@
 ---
 name: recall
-description: Catch up or resume a topic across chats using local Claude, Codex, T3/Antigravity history, repo state, and linked records.
+description: Catch up or resume a topic across chats using past Claude, Codex, T3/Antigravity conversations, repo state, and linked records.
 disable-model-invocation: true
 ---
 
@@ -12,9 +12,9 @@ Build a current-state brief from history. A transcript records what happened. Li
 
 Default to the active workspace and the last seven days. Use the topic, workspace, and time range that the user gives. Never search another workspace without a clear request.
 
-## Search local agent history
+## Search agent history
 
-Check the relevant sources for this workspace:
+Start with ClickHouse on forge, which holds past conversations (queries in `~/code/homelab/chat-history/README.md`). Use the local sources for this workspace only to fill gaps:
 
 1. `~/.claude/projects/` for Claude Code transcripts
 2. `~/.codex/history.jsonl` (index), `~/.codex/sessions/`, and `~/.codex/archived_sessions/` for Codex

@@ -5,14 +5,14 @@ Resolve [model and review selection](agents.md) before launch. Use the target ma
 ```sh
 # default implementation and fixes
 homebased t3 launch --child --project <project> --message-file <brief> \
-  --provider <codex-instance> --model gpt-6.3-astra --model-option reasoningEffort=medium
-
-# if the root selects Opus high
-homebased t3 launch --child --project <project> --message-file <brief> \
   --provider <claude-instance> --model claude-opus-5-6 --model-option effort=high
+
+# if the root switches to Astra high
+homebased t3 launch --child --project <project> --message-file <brief> \
+  --provider <codex-instance> --model gpt-6.3-astra --model-option reasoningEffort=high
 ```
 
-For a remote child, pass `--machine <machine>` to both `t3 projects` and `t3 launch`. Homebased appends parent coordinates and wait/report commands. For Astra, set `reasoningEffort` to the [selected effort](agents.md#default-routing). If you select `low`, give the exact expected result and checks in the brief. Honor user overrides.
+For a remote child, pass `--machine <machine>` to both `t3 projects` and `t3 launch`. Homebased appends parent coordinates and wait/report commands. Set the effort option to the [selected effort](agents.md#default-routing). If you select `low`, give the exact expected result and checks in the brief. Honor user overrides.
 
 ## Required for PR-producing briefs
 
@@ -31,12 +31,14 @@ Do not send a PR-producing brief missing any of these:
 Goal: <Goals row this moves, and how>
 Scope: <files, PR, branch, or worktree you own>
 Not yours: <other agents' scopes, parallel branches touching adjacent files, and excluded paths>
-Approach: <decided design choices>
+Constraints: <fixed design decisions and behavior that must stay unchanged. Leave other choices open, especially when there is a score, failing test or number to beat>
+Time: aim for about <minutes>. Report early if the work will not fit; never skip required checks to meet it.
 <keep one Rules line>
 Rules (same machine): read <abs path to TASKS.md> ("Rules") and follow it; it overrides conflicts here. Do not edit it.
 Rules (another machine): read "Rules" on <root ssh host> via `ssh <host> cat <abs path to TASKS.md>` (reread when told rules changed); it overrides conflicts here. Do not edit it.
 
 Verification: <commands and pass condition>
+Visual work only: <original drawings or screenshots>. List details that conflict between them. Inspect the rendered result at the target sizes. You may start one fresh read-only in-session critic (Opus 5.6 `high`) per round, two rounds max.
 Progress (child thread only): update <abs progress file path> with completed work, remaining work and commit SHAs. For long runs, include the first implementation time and correction count.
 
 <keep one Long work line>

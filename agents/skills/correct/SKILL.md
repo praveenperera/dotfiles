@@ -15,7 +15,7 @@ Assume every future contributor is an agent that sees only the files it opened, 
 Inspect the evidence before proposing fixes:
 
 - current conversation, artifacts, and recent commits, reverts, and review comments
-- local agent history for this workspace: Claude Code transcripts (`~/.claude/projects/`), Codex sessions (`~/.codex/sessions/`), and T3/Antigravity thread history (confirm the workspace matches before using a session)
+- agent history for this workspace: ClickHouse on forge first (queries in `~/code/homelab/chat-history/README.md`), then, to fill gaps, Claude Code transcripts (`~/.claude/projects/`), Codex sessions (`~/.codex/sessions/`), and T3/Antigravity thread history (confirm the workspace matches before using a session)
 - project `AGENTS.md`/`CLAUDE.md` and skill rules, especially rules the user had to restate after they were already written down
 - comments explaining workarounds
 

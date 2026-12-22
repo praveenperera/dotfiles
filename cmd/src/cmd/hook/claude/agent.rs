@@ -1,8 +1,7 @@
 //! Checks on Agent and T3's delegate_task: a call must name its model, because
 //! an unnamed subagent silently inherits the parent's model (usually Opus), and
-//! must not run Opus, Sonnet, or Haiku at max effort, which burns plan usage
-//! that a subagent rarely turns into correctness. Other models, such as Fable
-//! or another provider's, may run at max
+//! must not run any Claude model at max effort, which burns plan usage that a
+//! subagent rarely turns into correctness. Other providers' models may run at max
 
 use std::path::Path;
 
@@ -73,7 +72,7 @@ impl SubagentInput {
             .or_else(|| set(options.and_then(|options| options.get("reasoningEffort"))))
     }
 
-    /// Whether the subagent runs Opus, Sonnet, or Haiku. A call that names no
+    /// Whether the subagent runs a Claude model. A call that names no
     /// model inherits the parent's (Claude when `parent_is_claude` is true),
     /// unless `delegate_task` picks another provider
     fn runs_capped_model(&self, parent_is_claude: bool) -> bool {
@@ -87,7 +86,7 @@ impl SubagentInput {
         match model {
             Some(model) => {
                 let model = model.to_ascii_lowercase();
-                ["opus", "sonnet", "haiku"]
+                ["claude", "opus", "sonnet", "haiku", "fable"]
                     .iter()
                     .any(|family| model.contains(family))
             }
@@ -100,7 +99,7 @@ impl SubagentInput {
 }
 
 pub const MAX_EFFORT_REASON: &str =
-    "Run Opus, Sonnet, and Haiku subagents at xhigh effort or below, not max. If the user explicitly asked for max, tell them this hook blocks it.";
+    "Run Claude subagents at xhigh effort or below, not max. If the user explicitly asked for max, tell them this hook blocks it.";
 
 pub const MODEL_REASON: &str = "Name the model on this Agent call (haiku, sonnet, opus, or fable), chosen for what the task needs. Leaving it out inherits the parent model.";
 
@@ -278,7 +277,7 @@ mod tests {
                 ),
                 (
                     json!({"prompt": "y", "model": "fable", "effort": "max"}),
-                    None,
+                    max,
                 ),
                 (json!({"prompt": "y", "subagent_type": "fork"}), None),
                 (
@@ -360,8 +359,8 @@ mod tests {
                     max,
                 ),
                 (
-                    json!({"task": "y", "target": {"model": "claude-fable-5-1", "options": {"effort": "max"}}}),
-                    None,
+                    json!({"task": "y", "target": {"model": "claude-fable-5-2", "options": {"effort": "max"}}}),
+                    max,
                 ),
                 (
                     json!({"task": "y", "target": {"providerInstanceId": "codex", "model": "gpt-6.1-terra", "options": [{"id": "reasoningEffort", "value": "max"}]}}),

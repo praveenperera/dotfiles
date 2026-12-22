@@ -21,9 +21,9 @@ Start with source control, because it connects rationale to the change that ship
 - current code, tests, and comments
 - `git log`, `git blame`, commits, pull requests, and review threads through `gh`
 
-Then search the records that can change the answer. Much of this user's rationale lives in agent conversations rather than in pull requests, so check local agent history when the change was made with an agent:
+Then search the records that can change the answer. Much of this user's rationale lives in agent conversations rather than in pull requests, so check agent history when the change was made with an agent:
 
-- Claude Code transcripts (`~/.claude/projects/`), Codex sessions (`~/.codex/sessions/`), and T3/Antigravity history; match by workspace and commit date range, and confirm the session's working directory matches before using it
+- ClickHouse on forge first (queries in `~/code/homelab/chat-history/README.md`), then Claude Code transcripts (`~/.claude/projects/`), Codex sessions (`~/.codex/sessions/`), and T3/Antigravity history to fill gaps; match by workspace and commit date range, and confirm the session's working directory matches before using it
 - plans and specs under the repository `_plans/` directory, notes in `~/code/research`, and ops notes in `~/code/private-workbench`
 - issues and project trackers for product or operational pressure
 - observability, error tracking, or analytics when the code reacts to a runtime signal or a number

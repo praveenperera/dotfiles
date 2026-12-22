@@ -62,9 +62,10 @@ pub fn background_reason() -> String {
 
 pub fn wait_timeout_reason() -> String {
     format!(
-        "Give a background `{}` `timeout: {}`, Claude Code's maximum. The wait picks its own limit: with no event it exits after 55 minutes, inside the hour-long prompt cache, and prints the command that starts it again. A shorter Bash timeout kills it before then, and leaving it out gives the 30-minute default. For work expected to take over 4 hours, add `--long` to the wait, which compacts this thread once the turn ends and waits up to 115 minutes.",
+        "Give a background `{}` `timeout: {}`, Claude Code's maximum. The wait picks its own limit: with no event it exits after 55 minutes, inside the hour-long prompt cache, and prints the command that starts it again. A shorter Bash timeout kills it before then, and leaving it out gives the 30-minute default. For work expected to take over an hour, run `{}` as an ordinary foreground command instead and end the turn: it exits at once, and the thread wakes on the final event. A T3 subagent cannot sleep that way, so long work belongs in a child thread.",
         recommend::WAIT,
         recommend::WAIT_TIMEOUT_MS,
+        recommend::WAIT_LONG,
     )
 }
 
@@ -88,8 +89,7 @@ pub fn background_wait(input: &HookInput) -> Decision {
 }
 
 /// `homebased wait --next` exits on its own limit, chosen so each wake-up of
-/// a T3 Claude session lands inside its hour-long prompt cache, or later after
-/// `--long` compacted the thread. A Bash timeout below that, including Claude
+/// a T3 Claude session lands inside its hour-long prompt cache. A Bash timeout below that, including Claude
 /// Code's 30-minute default, kills the wait first and leaves the agent to
 /// guess how to start it again
 pub fn wait_timeout(input: &HookInput) -> Decision {

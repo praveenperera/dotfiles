@@ -65,7 +65,7 @@ If a required reviewer is unavailable, report the missing review and stop. Never
 
 ## Decide and stop
 
-On [implementer replacement](agents.md#when-progress-stalls), preserve the review position unless the implementation model changes. For example, after Neon reviews Astra's work, raising Astra's effort still leaves Opus next.
+On [implementer replacement](agents.md#when-progress-stalls), preserve the review position unless the implementation model changes. For example, after Sol reviews Opus's work, moving the work to a fresh Opus session still leaves the Sol delta next.
 
 1. Check each finding against the code. Merge duplicates. Judge impact, reachability, likelihood and cost. Fix confirmed, realistic failures with a proportionate change. Write a failing test first where practical and check the nearest case that must still work. For a read-only request, report and stop.
 2. Record rare or disproportionate cases as known limits, including in the PR body when authorized. Ask before accepting a limit that risks keys, funds or user data. Drop false positives and speculation with a reason. Keep unresolved claims explicit.
