@@ -1,0 +1,4 @@
+interface:
+  display_name: "Blood"
+  short_description: "Build and test Blood tools and track compile time"
+  default_prompt: "Use $blood to build and test a standalone Blood utility."
