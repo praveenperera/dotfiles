@@ -47,7 +47,7 @@ composited children) · `ripple` (px - landing bump, captions only) · `loom` / 
 3. Else pick by content register: poetic/warm → **cream** · introspective/luxe →
    **editorial** · product/tech → **keynote** · serious/interview → **documentary** ·
    hype/social → **loud**.
-4. State the pick + why in one line; the user decides (SKILL.md Step 0 still applies).
+4. State the pick + why in one line; the user decides ([identity selection](../references/identity-selection.md) still applies).
 
 ## Authoring
 

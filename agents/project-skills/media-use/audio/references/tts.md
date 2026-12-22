@@ -12,7 +12,7 @@
 
 `npx hyperframes tts` auto-detects a provider from env vars; explicit override via `--provider`.
 
-> **Run the setup check first - no credential is not a green light to silently use the local voice.** Before generating a voiceover, follow [the skill setup](../../SKILL.md#start-here): check auth, recommend signing in, and stop for the user's choice between HeyGen voices and local Kokoro. This applies to a one-off voiceover request as well as a full workflow.
+> **Run the setup check first - no credential is not a green light to silently use the local voice.** Before generating a voiceover, follow [the skill setup](../../references/setup.md): check auth, recommend signing in, and stop for the user's choice between HeyGen voices and local Kokoro. This applies to a one-off voiceover request as well as a full workflow.
 
 ## Provider chain
 

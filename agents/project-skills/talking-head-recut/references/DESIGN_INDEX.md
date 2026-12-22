@@ -102,7 +102,7 @@ root: `container-type: inline-size` + `font-size: clamp(64px, 8.5cqi, 132px)`.
 ## Source aspect ratio independence
 
 Output canvas is independent of source video aspect. Three supported
-output ratios (selected by the user in Step 7.0 of SKILL.md):
+output ratios (selected by the user in Step 7, [visual-direction.md](visual-direction.md)):
 
 | ratio  | canvas    | `storyboard.layout`                                    | best for                                                   |
 | ------ | --------- | ------------------------------------------------------ | ---------------------------------------------------------- |

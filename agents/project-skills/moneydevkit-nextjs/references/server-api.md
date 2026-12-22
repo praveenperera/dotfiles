@@ -129,8 +129,8 @@ must not be reusable for a differently priced or different endpoint.
 Do not assume the server module exports `getCheckout`, `confirmCheckout`, or a generic
 `mdkPost`. Current upstream does not. If fulfillment needs server checkout verification, prefer
 a documented webhook or public API available to the installed version. A direct call to the
-exported route with a synthetic `Request` is version-sensitive; load the custom-checkout
-reference directly from `SKILL.md`, follow its gated procedure, and obtain user agreement before
+exported route with a synthetic `Request` is version-sensitive; load the
+[custom-checkout reference](custom-checkout.md), follow its gated procedure, and obtain user agreement before
 depending on internals.
 
 ## Error handling

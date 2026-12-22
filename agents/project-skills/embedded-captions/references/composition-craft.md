@@ -9,13 +9,13 @@ Cinematic `plan.json` or Standard `index.html`).
 Topics: phrase grouping, planes & clean-zone anchoring, zone coherence, climax pop,
 readability, edge breathing, the occlusion 3-step judgement, accumulation, and persistence.
 
-> **Two-track model (SKILL.md § Caption model).** Render states are `drop` / `rail` / `embed`.
+> **Two-track model ([caption-model.md](caption-model.md)).** Render states are `drop` / `rail` / `embed`.
 > The `bg / fg / hybrid` axis used throughout the text below is **superseded**: read **"bg" as
 > embed** (behind subject / in-scene), **"fg" as rail or promote-out** (in front), and "hybrid"
 > as simply rail + embed coexisting. Everything here applies to the **embed** track - don't
 > apply this craft to the rail.
 
-(Granular sub-topics also have their own files - see SKILL.md § Shared knowledge.)
+(Granular sub-topics also have their own files - see [knowledge-index.md](knowledge-index.md).)
 
 ---
 
@@ -127,7 +127,7 @@ Common mistakes (debugged in real cases):
 
 Before writing a single caption group, do a **pre-plan agentic pass** over the transcript. Read every word and grade it. This is judgment, not a lookup - context decides (e.g. "like" is content in "like this", filler in "like, um, yeah"). No hardcoded word lists; agent decides per token.
 
-**The grade is the SELECTION INPUT - it picks the render state** (`drop` / `rail` / `embed`); it is not itself a typography class (see SKILL.md § Caption model):
+**The grade is the SELECTION INPUT - it picks the render state** (`drop` / `rail` / `embed`); it is not itself a typography class (see [caption-model.md](caption-model.md)):
 
 | Grade        | What it is                                                                                                                                               | → render state                                                                                    |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |

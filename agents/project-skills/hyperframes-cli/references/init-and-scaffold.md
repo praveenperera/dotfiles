@@ -1,5 +1,7 @@
 # init, capture, skills
 
+For dotfiles skill packs, set `HYPERFRAMES_SKIP_SKILLS=1` before initialization. Use [pack instructions](../../hyperframes/references/install-and-update.md) for missing skills. Run upstream skill updates only for unmanaged installations.
+
 Scaffolding commands. Use these instead of creating files by hand - they set up the right file structure, copy media, run transcription, and install AI coding skills.
 
 ## init

@@ -23,7 +23,7 @@ Cinematic remains a separate compiler; do not re-implement it as a theme yet.
 
 ## Unification roadmap (strangler fig - interface first, engines later)
 
-The user-facing model is already unified (SKILL.md Step 0): one catalog of
+The user-facing model is already unified ([identity selection](../references/identity-selection.md)): one catalog of
 LOOKS; classic looks pick a DELIVERY (rail | column), themed looks bind their
 own. "Standard/Cinematic" are delivery/compiler names, not modes. Remaining
 phases, each gated on need - never rewrite for tidiness alone:

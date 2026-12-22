@@ -125,5 +125,5 @@ ingress:
 ## See Also
 
 - [workers](../workers/) - Workers with Tunnel integration
-- [access](../access/) - Zero Trust access policies
-- [warp](../warp/) - WARP client for private networks
+- [access](https://developers.cloudflare.com/cloudflare-one/access-controls/) - Zero Trust access policies
+- [warp](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/) - WARP client for private networks

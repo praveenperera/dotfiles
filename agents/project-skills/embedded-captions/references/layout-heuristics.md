@@ -193,7 +193,7 @@ Before calling `render-and-composite.sh`, sanity check:
 - Does the plane exit the frame anywhere? If yes, shrink.
 - Is the font too big for the plane width? Calculate: longest word in words[] × 0.55 × font_size < plane_width - padding\*2.
 - For `corner-column-crown`, did you set `crown_position.top` so the crown actually crosses the body (not above the head, not below the torso)?
-- **Pillarbox / letterbox hard check.** If the source has black bars (see pre-flight probe in SKILL.md), compute `leftmost_text_x` using the correct formula for the text alignment:
+- **Pillarbox / letterbox hard check.** If the source has black bars (see pre-flight probe in [decision-gate.md](decision-gate.md)), compute `leftmost_text_x` using the correct formula for the text alignment:
 
   | Alignment                   | Formula                                            |
   | --------------------------- | -------------------------------------------------- |

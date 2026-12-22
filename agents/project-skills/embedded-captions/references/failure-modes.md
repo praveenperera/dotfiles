@@ -110,7 +110,7 @@ Template defaults (66/78/92/140) assume a ~560px column. Expanding the plane to 
 
 The matte is temporally smoothed (EMA in matte.cjs) but moderate motion only. Fast camera pans (vlog selfie) still produce frame-to-frame alpha jitter that shows as flickering caption edges.
 
-**Fix**: SKILL.md decision gate lists handheld vlog as `⚠️` - degrade or refuse. Production version would add `vidstabdetect` compensation; v1 does not.
+**Fix**: the [decision gate](decision-gate.md) lists handheld vlog as `⚠️` - degrade or refuse. Production version would add `vidstabdetect` compensation; v1 does not.
 
 ### Multi-person scenes → matte is ambiguous
 

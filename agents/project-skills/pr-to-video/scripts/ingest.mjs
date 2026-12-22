@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Step 1 - PR ingest (deterministic; no subagent; NO network).
 //
-// Pure transform. The orchestrator (SKILL.md Step 1) runs `gh` itself so auth /
+// Pure transform. The orchestrator (references/workflow-setup.md Step 1) runs `gh` itself so auth /
 // not-found / private-repo errors surface with gh's own stderr; THIS script never
 // touches the network. It only folds the two gh artifacts into the synthetic
 // capture package the shared Gen-B backend (build-frame / captions / assemble-index)

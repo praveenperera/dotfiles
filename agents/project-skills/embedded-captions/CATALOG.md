@@ -7,7 +7,7 @@ Those are backend names; a product has one UX even when it has several engines.
 
 Routing procedure (replaces any mode decision):
 
-1. Probe the clip (decision gate + pre-flight probes as in SKILL.md).
+1. Probe the clip (decision gate + pre-flight probes as in [decision-gate.md](references/decision-gate.md)).
 2. Shortlist 2–3 identities from this table by **content register + the user's
    own words + scene constraints**.
 3. Recommend ONE with a one-line why; the user picks.

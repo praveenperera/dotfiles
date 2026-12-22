@@ -177,7 +177,7 @@ You'll read this file alone and feel covered. These anti-patterns reference conc
 
 **Order of reading for a new video**:
 
-1. SKILL.md (decision gate + pipeline + pre-flight probes)
+1. [Decision gate](decision-gate.md) (with pre-flight probes) and [pipeline](operational-flow.md)
 2. bespoke-vs-presets.md (**first check if a canonical example fits - clone if so**)
 3. scene-types.md (template selection - all 4 wall conditions)
 4. layout-heuristics.md (positions, sides, crown, font scale, pillarbox formula)

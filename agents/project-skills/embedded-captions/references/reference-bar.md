@@ -42,6 +42,6 @@ does the hero frame make you want to replay it?
 
 ## How to use with fresh-eyes review
 
-Give the sub-agent the preview sheet + the 5 failure checks (SKILL.md § Visual QA) +
+Give the sub-agent the preview sheet + the 5 failure checks ([visual-qa.md](visual-qa.md)) +
 these 5 positive checks, and ask for verdicts on both lists. A render ships when it
 passes the failure checks AND at least 4/5 positive checks with specific evidence.

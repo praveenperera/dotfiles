@@ -3,46 +3,20 @@ name: svelte
 description: Build or review Svelte 5 and SvelteKit pages, layouts, reactive stores, and component libraries. Use for .svelte or .svelte.ts files, runes ($state, $derived, $effect, $props, $bindable), or runed utilities (Debounced, PersistedState, onClickOutside, watch, resource).
 ---
 
-# Svelte 5 + SvelteKit
+# Svelte 5 and SvelteKit
 
-**Stack:** SvelteKit 2 + Svelte 5 (runes) + TypeScript + Tailwind CSS
+Stack: SvelteKit 2, Svelte 5 runes, TypeScript and Tailwind CSS.
 
-## Quick Reference
+- Use `onclick={handler}` and `{@render children?.()}`, not `on:click` or `<slot />`.
+- Compute with `$derived`. Keep `$effect` for side effects.
+- Prefer callback props over `$bindable`, except for form inputs.
+- Put shared state in class-based `.svelte.ts` stores and shareable state in URL params.
+- Check `runed` before writing a custom reactive utility.
 
-| Need | Use |
-|---|---|
-| Local component state | `$state` |
-| Computed from other state | `$derived` / `$derived.by()` |
-| Side effects, data fetching | `$effect` |
-| Component props | `$props()` with `interface Props` |
-| Two-way binding (sparingly) | `$bindable` |
-| Global state across pages | Class-based rune store (`.svelte.ts`) |
-| Shareable/bookmarkable state | URL params via `$app/state` |
-| Debounced input | `Debounced` from runed |
-| Persistent preferences | `PersistedState` from runed |
-| Click outside detection | `onClickOutside` from runed |
-| Reactive async data | `resource` from runed |
-| Explicit watch with deps | `watch` from runed |
-| Schema-validated URL params | `useSearchParams` from runed |
+Read by task:
 
-## Key Conventions
-
-- **Callback props over `$bindable`**: Use `onchange`, `onsubmit` for child-to-parent communication. Reserve `$bindable` for form inputs where two-way binding genuinely simplifies code
-- **Class-based stores**: Prefer class with `$state` fields over function-based (V8 optimizes classes). File must be `.svelte.ts`
-- **URL state**: Shareable data (search query, filters, pagination) in URL params. Local-only data (loading, dropdowns) in `$state`
-- **Icons**: `@lucide/svelte` - import from `@lucide/svelte/icons/icon-name`
-- **Styling**: `cn()` helper (clsx + tailwind-merge) for class merging. Semantic color tokens (`bg-background`, `text-foreground`, `bg-primary`)
-- **Variants**: `tailwind-variants` (`tv()`) for component variant definitions
-- **Headless UI**: `bits-ui` for accessible components (Command, Dialog, etc.)
-- **Children**: `{@render children?.()}` not `<slot />`
-- **Event syntax**: `onclick={handler}` not `on:click`
-- **Check runed first**: Before writing custom utilities for debouncing, persistence, element tracking, click-outside, etc., check if runed already provides it
-
-## Reference Files
-
-Read these based on what you're working on:
-
-- **[svelte5-runes.md](references/svelte5-runes.md)** - Read when working with `$state`, `$derived`, `$effect`, `$props`, stores, or any runes patterns
-- **[runed-utilities.md](references/runed-utilities.md)** - Read when you need reactive utilities (debounce, persistence, element tracking, observers, keyboard, geolocation, etc.) or before writing custom utility code
-- **[component-patterns.md](references/component-patterns.md)** - Read when creating or modifying Svelte components (props, events, styling, icons, variants)
-- **[gotchas.md](references/gotchas.md)** - Read when debugging effect loops, SSR issues, race conditions, or when using `$effect` with state updates
+- [Quick reference and conventions](references/conventions.md): what to use for each need, icons, styling, variants, headless UI
+- [Runes](references/svelte5-runes.md): state, derived values, effects, props, stores
+- [Runed utilities](references/runed-utilities.md): debounce, persistence, observers, keyboard and more
+- [Component patterns](references/component-patterns.md): creating or changing components
+- [Gotchas](references/gotchas.md): effect loops, SSR and race conditions

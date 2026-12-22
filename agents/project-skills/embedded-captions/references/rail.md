@@ -64,5 +64,5 @@ leave the rail. Anything that wants to leave the rail is an `embed`, not an emph
 
 Rail + embed coexist in one render: the rail runs the whole clip; an embedded peak appears over
 it at its moment (the rail can briefly clear or dim under the embed if they'd collide). Decide
-which phrases promote via the role read in SKILL.md § Caption model; author the promoted ones
+which phrases promote via the role read in [caption-model.md](caption-model.md); author the promoted ones
 with [composition-craft.md](composition-craft.md).

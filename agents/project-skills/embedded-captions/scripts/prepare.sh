@@ -36,4 +36,4 @@ if (( TRC != 0 )); then echo "[prepare] transcribe FAILED (rc=$TRC) - see $TLOG"
 echo "[prepare] safe-zones …"
 node "$SD/safe-zones.cjs" "$PROJECT"
 
-echo "[prepare] ✅ ready: frames_fg/ transcript.json safe-zones.json - author next (see SKILL.md step 4)"
+echo "[prepare] ✅ ready: frames_fg/ transcript.json safe-zones.json - author next (see references/operational-flow.md step 3)"

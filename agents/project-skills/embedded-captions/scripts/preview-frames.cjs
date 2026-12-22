@@ -14,7 +14,7 @@
  *
  * Use it BEFORE rendering: eyeball placement, occlusion, washout, text-on-text -
  * the failure classes the geometric gates can't judge. The QA checklist lives in
- * SKILL.md § Visual QA. (Video elements show poster/first-frame in the screenshot;
+ * references/visual-qa.md. (Video elements show poster/first-frame in the screenshot;
  * the REAL a-roll pixels come from frames_bg, so previews stay accurate.)
  *
  * Sample-time default: climax/groups midpoints from standard.json or plan.json,
