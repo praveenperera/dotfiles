@@ -17,5 +17,32 @@ nvim-check:
     ./nvim/scripts/check
 
 # Check client settings and run Codex skill validation on the shared fields
-skills-check:
+skills-check: skill-size
     cd cmd && cargo run --quiet --example check_skills
+
+# Keep the entry small even when a skill includes a large manual
+skill-size:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    failed=0
+    for entry in agents/{skills,project-skills}/*/SKILL.md; do
+        [[ -f "$entry" && ! -L "${entry%/*}" && ! -L "$entry" ]] || continue
+        words=$(wc -w < "$entry")
+        if (( words > 375 )); then
+            echo "$entry has $words words (limit 375). Move details into task-specific guides." >&2
+            failed=1
+        elif (( words > 220 )); then
+            found=0
+            while IFS= read -r guide; do
+                if [[ -f "${entry%/*}/$guide" && ! "${entry%/*}/$guide" -ef "$entry" ]]; then
+                    found=1
+                    break
+                fi
+            done < <(grep -Eo '\]\([.a-zA-Z0-9_/-]+\.md(#[^)]*)?\)' "$entry" | cut -c3- | cut -d "#" -f1 | cut -d ")" -f1)
+            if (( ! found )); then
+                echo "$entry has $words words. Above 220 words, link a local Markdown guide or shorten the entry." >&2
+                failed=1
+            fi
+        fi
+    done
+    exit "$failed"

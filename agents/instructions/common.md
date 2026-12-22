@@ -86,3 +86,4 @@
 # Skills
 
 - Reuse skill instructions already in context across turns. Open references only when needed.
+- When creating or updating skills, keep `SKILL.md` short (aim for 80–180 words including frontmatter). Keep triggers, essential steps and safety rules visible. Link detailed guides by task and say when to open each. Skip extra files for simple skills. In dotfiles, run `just skills-check` before committing.
