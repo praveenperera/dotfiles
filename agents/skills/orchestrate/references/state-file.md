@@ -1,6 +1,6 @@
 # State file
 
-Keep `TASKS.md` under ~150 lines and rewrite sections in place (never append). Move done items and history to `JOURNAL.md` in the same directory (append-only, never read back), and long detail to linked per-agent files.
+Keep `TASKS.md` under ~150 lines and rewrite sections in place (never append). Move done items and history to `JOURNAL.md` in the same directory (append-only, never read back), and long detail to linked per-agent files. When trimming `TASKS.md`, **never trim, delete, or summarize away `## Rules (do not trim)`**.
 
 ## Run directory
 
@@ -8,7 +8,8 @@ Put each run in its own `_scratch/<short-task>/` (pick another name if taken): `
 
 ## Rules
 
-- Write each goal in the user's words; put standing rules in `Rules` once so briefs link to it.
+- Write each goal in the user's words; put standing user directives and run rules in `## Rules (do not trim)` once so briefs link to it.
+- Treat `## Rules (do not trim)` as append/update-only during task trimming: when pruning completed tasks or milestones from `TASKS.md`, leave every standing rule in `## Rules (do not trim)` intact unless the user explicitly rescinds or replaces it (log any rescission or change in `JOURNAL.md`).
 - One line per settled decision; when overriding an earlier decision, delete the old line and log the change in `JOURNAL.md`.
 - Record every id when created: T3 subagent task and thread ids, child thread ids with machine and parent, homebased task/job/wait/watch ids (with limits), scheduled task ids, and PR numbers.
 - Record commands in the exact form that worked.
@@ -39,8 +40,8 @@ Deferred decisions: none
 | Item | Owner (T3 subagent task id, or child thread id and machine) | Model and effort | State |
 |---|---|---|---|
 
-## Rules
-<!-- Standing user and run rules: safety limits, resource owners, review/CI bar, commit rules. Briefs link here -->
+## Rules (do not trim)
+<!-- Non-trimmable: never delete, drop, or shorten standing user directives or run rules here when trimming completed work from TASKS.md. Only remove a rule if the user explicitly rescinds it (log the change in JOURNAL.md). Briefs link here. -->
 
 ## Corrections already made
 <!-- One line each: wrong, right, affected agent(s) -->
