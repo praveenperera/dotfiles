@@ -175,7 +175,8 @@
       "autoCompactWindow": 375000
     },
     "claude-sonnet-5-6": {
-      "effortLevel": "high",
+      "effortLevel": "medium",
+      "maxEffortLevel": "medium",
       "autoCompactWindow": 256000
     },
     "claude-fable-5-2": {
