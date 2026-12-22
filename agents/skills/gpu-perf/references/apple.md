@@ -1,6 +1,6 @@
 # Apple silicon
 
-Metal backends and native runtimes on Apple GPUs, and Core ML or Neural Engine offload. SKILL.md "Be ambitious" and "Every project" apply, as do Tracks A and C; this file replaces the CUDA-only parts (cuda-oxide, PTX, nsys, ncu, compute-sanitizer). Shorthands as in SKILL.md.
+Metal backends and native runtimes on Apple GPUs, and Core ML or Neural Engine offload. [Be ambitious](ambition.md) and [Every project](every-project.md) apply, as do Tracks A and C; this file replaces the CUDA-only parts (cuda-oxide, PTX, nsys, ncu, compute-sanitizer). Shorthands as in SKILL.md.
 
 Metal 4 tensor ops and `setMathMode:` need macOS 26; check the OS version and GPU family before the first Metal call, since `setMathMode:` raises an Objective-C exception on older macOS. Exercised on an M4 Pro only. Expect unlisted traps on M5 matrix units, other M generations, iOS, Metal's API and shader validation layers, atomics and indirect command buffers.
 

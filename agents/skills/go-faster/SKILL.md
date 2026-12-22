@@ -6,36 +6,17 @@ disable-model-invocation: true
 
 # Go faster
 
-Long runs with many subagents pile up rules the agents made up for themselves. A few prevent real mistakes. Most slow down every later agent, which has to read and obey them, and copies drift until they contradict each other. This pass removes them.
+Long runs pile up rules that agents made up. Most slow every later agent down, and copies drift until they contradict each other. This pass only removes or merges rules.
 
-## Find the rules
+1. List every rule with its file and commit from instruction files, run state and scheduled prompts: [find](references/find.md).
+2. Decide each one, using [sort](references/sort.md) for details, copies, contradictions, audits and gates:
+   - the user asked for it: keep it once
+   - code enforces it: replace it with a one-line pointer
+   - an incident backs it: keep one scoped copy
+   - anything else: delete it
+3. Keep rules that guard secrets, account safety or data loss even without a found request, and list them under "needs the user". Never remove a scheduled audit's mandate or checks.
+4. Edit in place, preserve unrelated changes, and commit by each repository's rules (`cmd git commit-paths` where its `CLAUDE.md` says so).
+5. Send the run's orchestrator thread one short message naming removed rules and where kept ones live.
+6. Report a table of each rule, its location, verdict (kept, pointer, merged, deleted) and reason, with "needs the user" first.
 
-1. Instruction files the run changed: in each repository the run writes to, `git log --since=<run start> --format='%h %ad %s' -- '*CLAUDE.md' '*AGENTS.md' '*GEMINI.md'`, then read the current files.
-2. The run's state files: `_scratch/<task>/TASKS.md`, its area files, and any rules section in them.
-3. Prompts of scheduled tasks bound to the run's project (`list_scheduled_tasks`), and standing briefs that child threads reread.
-
-List every rule with its file and the commit that added it.
-
-## Sort each rule
-
-1. **The user asked for it.** A user message, or the user's own edit, asks for it. Keep it and word it once. If you can't find the request, it doesn't count, unless it guards secrets, account safety, or data loss. Then keep it and list it under "needs the user".
-2. **Code enforces it.** A guard, test, type, lint, or hard failure already blocks the mistake. Replace the prose with a one-line pointer to that code.
-3. **An incident backs it.** A note or commit records a real bug or loss that the rule would have stopped. Keep one copy, scoped to the case that went wrong rather than to every edit.
-4. **Everything else:** speculative, process-only, session-scoped, or a copy. Delete it.
-
-Also fix these:
-
-- **Copies.** Keep one canonical copy, in the repository that owns the code or ops. Elsewhere, leave a one-line pointer only where readers would not otherwise load the canonical file.
-- **Rules that contradict each other, or read as if they do.** Reword them into one.
-- **Scheduled audits.** Never remove an audit's mandate or checks; the user sets those up. Only trim the rules an audit prompt copies from elsewhere, and replace them with a pointer.
-- **Gates that fire on every edit** when the incident behind them needed one check per change set.
-
-## Apply
-
-- Edit in place and preserve unrelated changes. Commit with each repository's own rules (`cmd git commit-paths` where its `CLAUDE.md` says so).
-- Send one short message to the orchestrator thread that owns the run. Name the rules you removed and where the kept ones live, so it doesn't add them back.
-- Report a table of each rule: where it lived, the verdict (kept, pointer, merged, deleted) and the reason. Put "needs the user" items first.
-
-## Don't add rules
-
-This pass only removes or merges rules. If a mistake keeps happening, propose a test, guard, or type that blocks it, and leave the prose out.
+If a mistake keeps happening, propose a test, guard or type instead of prose.

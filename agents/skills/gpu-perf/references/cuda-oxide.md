@@ -6,7 +6,7 @@ Traps that cost correctness or speed in cuda-oxide kernels, with their fixes and
 
 ## Setup
 
-The pin and crate layout are in SKILL.md "Kernels".
+The pin and crate layout are in [Kernels](kernels.md).
 
 - **Moving the pin is a codegen change, even with no source change.** Rebuild at both pins, run `sass_mix.sh` over every kernel, and time any kernel whose registers moved. Explain any speed move over a few percent before accepting it, and diff outputs per layer when they drift: the fork-to-upstream move changed inkrs maps by up to 1/255 with every gate passing, and moved tla kernels by −41% to +35%, all unexplained. Tag every results file with the pin it ran at, and keep the old pin reachable (a tag) until every consumer has moved. Budget about half a day per project plus queue time.
 - The backend cache in `$CARGO_HOME/cuda-oxide/` has one slot, rebuilt whenever a project's `cuda-device` resolves to another commit, hence the project-owned `CARGO_HOME`.

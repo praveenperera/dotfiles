@@ -2,7 +2,7 @@
 
 Making kernels or a pipeline faster: a contest (OKC) or a hill climb on our runtimes. Shorthands as in SKILL.md.
 
-- SKILL.md "Be ambitious" applies in full. Get a rewrite's ablation ceiling within an hour, skip experiments whose expected gain is below the noise, and rewrite the largest share first.
+- [Be ambitious](ambition.md) applies in full. Get a rewrite's ablation ceiling within an hour, skip experiments whose expected gain is below the noise, and rewrite the largest share first.
 - **Measure floors and rates rather than trusting specs.** Cold-L2 bandwidth falls well short of spec. Every m16n8 FP16 shape issues at the same instruction rate (62.6 G/s on the 5090), so k16 does twice k8's work: pairing conv taps into k16 cut a stage 9.1%. A "pipe saturated" verdict is relative to the instructions issued.
 - **Sample power and clock-event reasons during the timed run** (`nvidia-smi --query-gpu=power.draw,clocks.sm,clocks_event_reasons.active -lms 20`) before counting idle issue slots as headroom. At the power cap, only fewer joules per FLOP buys speed. ncu locks clocks and hides this.
 - **When kernels overlap on the GPU, end-to-end wins need less total SM occupancy**, not a faster kernel in isolation; a faster kernel on one stream can starve another. Count registers x resident CTAs against the SM: a 2-CTA-cluster LSTM ran 1.45x faster alone and 4.1% slower end to end because it pinned 128 CTAs x 49.6K registers.

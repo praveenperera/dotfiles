@@ -3,25 +3,13 @@ name: gh-address-comments
 description: Use prc to inspect unresolved GitHub PR review comments and requested changes, then apply selected fixes.
 ---
 
-# GitHub PR Comment Handler
+# GitHub PR comment handler
 
-Inspect GitHub pull request review threads with `prc` and implement selected fixes locally.
+1. Resolve the PR from a number, URL or `owner/repo <number>`. For the current branch, use `gh pr view --json number,url`. If `gh` auth fails, ask the user to run `gh auth login`, and never pass a token flag.
+2. Fetch active code threads with `prc <url-or-number> --compact --code-only --unresolved-only` (`prc OWNER/REPO <number> ...` for another repository). Drop `--unresolved-only` for all code threads, and `--code-only` too for the conversation and reviews. Triage unresolved outdated threads instead of discarding them.
+3. Group threads by file or behavior. Separate change requests from informational comments, approvals, resolved threads and duplicates.
+4. For an inspect-only request, stop and report numbered threads with state, author and `path:line`. If asked to fix without "fix everything", show that list and ask which to address.
+5. Surface conflicting comments or behavioral regressions before editing. Fix locally, keep each edit traceable to its thread, and run relevant checks. When a comment asks for explanation, draft the reply instead of changing code.
+6. List addressed threads, open or ambiguous ones, and check results.
 
-## Workflow
-
-1. **Resolve the PR:** Use the given PR number, URL, or `owner/repo <number>`. For the current branch, resolve it with `gh pr view --json number,url`. If `gh` auth fails, ask the user to run `gh auth login`.
-2. **Fetch thread-aware review context with `prc`:**
-   - Full compact summary (conversation + reviews + inline threads): `prc <url-or-number> --compact`
-   - Code threads only: `prc <url-or-number> --compact --code-only`
-   - Active unresolved code threads (default for fixing): `prc <url-or-number> --compact --code-only --unresolved-only`
-   - Separate repo scope: `prc OWNER/REPO <number> --compact --code-only --unresolved-only`
-   - Rely on configured `gh` auth (never pass a token flag). Treat unresolved outdated threads as needing triage rather than silently discarding them.
-3. **Cluster actionable threads:** Group by file or behavior area; separate actionable change requests from informational comments, approvals, resolved threads, and duplicates.
-4. **Confirm scope if needed:** If the user asked only to inspect, stop and report the numbered threads with state, author, and `path:line` anchors. If they asked to fix without saying "fix everything", present the numbered list and ask which to address.
-5. **Implement locally:** Keep each edit traceable to its thread. If a comment asks for explanation rather than code, draft the reply instead of forcing a code change. Run relevant checks.
-6. **Summarize:** List addressed threads, intentionally open/ambiguous threads, and verification results.
-
-## Write Safety
-
-- `prc` is read-only. Do not reply on GitHub, resolve review threads, or submit a review unless explicitly asked.
-- Surface conflicting comments or behavioral regressions before editing.
+`prc` is read-only. Do not reply on GitHub, resolve threads or submit a review unless explicitly asked.

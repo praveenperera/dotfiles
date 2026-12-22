@@ -1,0 +1,10 @@
+# Be ambitious
+
+Small, safe tuning (parameter sweeps, launch configs, small fusions) is the second pass, not the plan.
+
+- **Build the gap-and-floor table on day 0.** Per case: the measured hardware floor (bandwidth or FLOPs), our time, the target, and the achievable ceiling from ncu (the vendor's best kernel's tensor-pipe or DRAM active %). Build floors from dense peaks and sustained rates: the RTX 5090's BF16 dense peak is about 209.5 TFLOPS (419 is the sparse figure), and an H200 sustained 3.6-3.9 of its 4.8 TB/s spec. A floor built from spec sheets makes every case look further from the floor than it is.
+- **In a compute-bound stage, fusion saves traffic that is already hidden.** Compare the memory and compute floors before fusing: with a 13 ms memory floor under a 63 ms compute floor, a perfect direct conv could gain only 13%, and the open headroom was algorithmic (Winograd).
+- **Rewrite what is far from its floor.** More than ~1.3x from target or under ~70% of floor means rewrite; tune only within ~15% of floor. Spend about 70% of the budget on one or two rewrites.
+- **Judge a rewrite by its ablation ceiling** (drop compute, reductions or secondary loads and re-time), not its first end-to-end number, and drop it only for a proven blocker. A native runtime is a go when its measured ceiling beats the best existing configuration by ~1.3x.
+- **Discount small ceilings.** What gets built lands well under the ablation: ceilings of x1.012-1.029 built to x0.96-1.00, so a sub-step's ceiling needs 2-3x the acceptance gate before a build is worth starting. Large ceilings (a 1.3-1.6x main loop) hold up better.
+- **Don't stop a climb because the remaining ideas take hours, and don't pick the cheapest experiment that can clear the gate.** That selects exactly the changes the noise hides. One climb stopped twice on "multi-hour, poor priors" when only those rewrites could matter. Give a rewrite at least a day of runway, and rank next steps by whether they are on the rewrite path.

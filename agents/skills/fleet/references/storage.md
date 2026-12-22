@@ -32,3 +32,10 @@ Write-triggered TRIM (`hostctl-trim.timer`) trims `/` and every managed mount af
 - Use `docker builder prune` and remove only superseded image tags. Never run `docker system prune --volumes`.
 - Never clean `/build/keep` if present.
 - Delete from `/shared` or `/build` only data that is backed up or reproducible. `/build` also holds venvs, downloads, and experiment runs that agents put there, not only build output.
+
+## Reuse checkouts and caches
+
+- Reuse the project's established checkout pattern and keep one writer per checkout. For long-lived agent slots such as `cove-wk1` through `cove-wk4`, use independent clones with private build and scratch directories. Use worktrees only where the project already prefers them.
+- On `forge`, `/shared` and `/build` are XFS, so `cp -a --reflink=always -- SOURCE NEW_DESTINATION` works within one drive for large independent writable copies of fixtures, datasets, models, checkpoints, or SDKs.
+- On `forge`, use the configured Cargo build directory and `kache` (`/build/kache`). Use a separate target directory for isolated concurrent work instead of cleaning a shared target directory while another build may run.
+- Keep pnpm `packageImportMethod: auto`; it tries a CoW clone, then a hard link, and then a full copy. Use `kache` for Rust compilation when the project configures it.

@@ -80,3 +80,12 @@ Separate bibliographic facts from your synthesis. Cite primary papers for techni
 surveys for landscape framing. Include identifiers or links the user can resolve. When metadata
 or citation counts disagree, prefer the publisher/DOI record for publication facts and label
 provider-specific metrics rather than silently merging them.
+
+## Research integrity
+
+- Treat search results as leads, not evidence that a paper supports a claim.
+- Open details or full text before summarizing methods, results, or limitations.
+- Preserve DOI/provider IDs when deduplicating and cite the paper, not the search result.
+- Distinguish no result from source failure, authentication failure, or rate limiting.
+- Never invent metadata when providers disagree; report the disagreement or verify it.
+- For absence claims, search synonyms and adjacent terminology, then qualify the conclusion.

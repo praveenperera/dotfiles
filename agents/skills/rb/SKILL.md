@@ -3,76 +3,18 @@ name: rb
 description: Route container image builds between local Docker and rb on macOS, and manage rb builders (only when building/pushing images or operating rb).
 ---
 
-# rb - Container image builds
+# rb - container image builds
 
-Choose the build location before choosing the command:
+Choose the build location first. Running an existing image is outside this workflow.
 
-- On `forge` or another intended Linux build machine with Docker,
-  use its local Docker daemon
-- On the Mac, default to a CPU homebased task on `forge`
-  (`homebased task run --machine forge`), including for GPU training images:
-  build the image before asking for GPU time. Read the `fleet` skill for
-  checkout handling
-- Use AWS through `rb build` only when the task needs parallel builds beyond the
-  available local builder, or when the user explicitly requests AWS
+- On `forge` or another Linux build machine, use its [local Docker daemon](references/local.md).
+- On the Mac, default to a CPU task on `forge` (`homebased task run --machine forge`), including GPU training images. Build before asking for GPU time. See [fleet](../fleet/SKILL.md) for checkouts.
+- Use [AWS through `rb build`](references/aws.md) only for parallel builds beyond the local builder, or when the user asks for AWS.
 
-Running an existing image is outside this workflow.
-
-## Local build
-
-Use Buildx and forward the required BuildKit flags directly:
-
-```bash
-docker buildx build -t example/app:dev --load .
-docker buildx build -t example/app:latest --push .
-```
-
-Do not send a single build to AWS only because the current shell is on the Mac.
-Move the work to `forge` first. Keep public image publishing on Docker Hub.
-
-On `forge`, keep BuildKit garbage collection enabled with a 50 GB cache limit.
-Inspect `docker system df` after an unusually large build batch. For immediate
-cleanup, remove only old unused build cache and dangling images:
-
-```bash
-docker builder prune --force --filter until=168h --reserved-space 50GB
-docker image prune --force --filter until=168h
-```
-
-Do not run `docker system prune --volumes` or `docker image prune --all` without
-a clear request because unused volumes and tagged images can contain work that
-must be retained.
-
-## Parallel AWS build
-
-Forward the intended Buildx flags after `--`; do not run bare Buildx against an
-rb tunnel. Prefer installed `rb <command> --help` if flags differ from this skill.
-
-```bash
-rb build -- -t example/app:dev --load .
-rb build -- -t example/app:latest --push .
-```
-
-Pass `--project` only when the user names one. Otherwise use rb's project
-resolution. A build creates a missing project with default policy; use
-`rb project init` only for requested custom policy. Do not assume ARM or
-multi-architecture defaults; pass the required platform in the Buildx arguments.
-The first build after idle can take longer while remote compute starts.
-
-## Read when needed
-
-- [Project management](references/project-management.md): authentication, project
-  selection, custom policy, SSH keys, status, or compute/cache lifecycle
-- [Registry and cache](references/registry-cache.md): choosing a push registry,
-  registry credentials, or configuring managed or manual BuildKit caches
-- [Troubleshooting](references/troubleshooting.md): readiness failures, occupied
-  lanes, queueing, or recovery
+Read [project management](references/project-management.md) for authentication, projects, SSH keys, status or lifecycle, [registry and cache](references/registry-cache.md) for push targets and caches, and [troubleshooting](references/troubleshooting.md) for readiness, queueing or recovery.
 
 ## Constraints
 
-- Keep `RB_TOKEN` in the environment, not shell history. Never print tokens,
-  credential files, or project SSH private keys, and do not hand-edit secrets
-- Do not invent control-plane URLs or tokens
+- Keep `RB_TOKEN` in the environment. Never print tokens, credential files or SSH private keys, hand-edit secrets, or invent control-plane URLs or tokens
 - Publish public images to Docker Hub
-- Prefer `rb stop` to release compute while retaining cache. `rb cache delete`
-  destroys both compute and cache; it and `--rotate-key` require a clear request
+- Prefer `rb stop`, which keeps the cache. `rb cache delete` (destroys compute and cache), `--rotate-key`, `docker system prune --volumes` and `docker image prune --all` need a clear request

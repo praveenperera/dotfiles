@@ -1,6 +1,6 @@
 # Track D: ship CUDA code
 
-PTX tiers, shared CUDA crates, crates.io, Python wheels. The build layout is in SKILL.md "Kernels"; the PTX `.version` check is in [cuda-oxide.md](cuda-oxide.md) "Setup". Shorthands as in SKILL.md.
+PTX tiers, shared CUDA crates, crates.io, Python wheels. The build layout is in [Kernels](kernels.md); the PTX `.version` check is in [cuda-oxide.md](cuda-oxide.md) "Setup". Shorthands as in SKILL.md.
 
 - The PTX ISA version sets the driver floor (nvcc 13.0 emits ISA 9.0, which r580 drivers JIT; CUDA 13.x needs driver 580 or newer, though a CUDA 13 compiler still builds offline). Pin the toolchain that writes the PTX. On a new platform test cubin loading and forced PTX JIT separately; they fail separately.
 - Ship an sm75 baseline tier; a low PTX tier JITs forward with a few percent loss. Add architecture-specific tiers only where they unlock math the portable tier can't use: sm80 over sm75 PTX gave 1.00-1.05x on Ada, and 1.29x on an A100 only for the TF32 stage that gained tensor-core `mma`.
