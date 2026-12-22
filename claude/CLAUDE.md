@@ -33,7 +33,7 @@
   - **Go** (stdlib first) for throwaways involving secrets, authentication, sensitive data, destructive writes or network input that needs security guarantees. Fall back to Go for one-offs if Blood is unavailable, lacks a library or still fails after one focused fix.
   - **Rust** for other maintained or reused tools, production, services, shared libraries, security or money handling and heavy custom Parquet/Arrow/PDF pipelines. Use Rust if a kept research tool cannot meet the Blood checks.
   - **Python** only when I explicitly ask or a Python-only library is strictly required (such as PyTorch/vLLM behind a minimal Rust `torchkit` boundary).
-- Use the **blood** skill (`~/.agents/skills/blood/SKILL.md`) before writing, editing, running or reviewing Blood, including one-offs. Pass this rule to agents doing Blood work. For Blood trials and Go fallbacks, follow its `references/timing.md`. Log the first build and next real rebuild separately from execution. **Tell me whenever a Blood build takes more than 1 second**, with the elapsed time and build type. After two slow edited builds, compare Go on the same host and switch for the one-off if faster. Report fallback reasons.
+- Use [blood](~/.agents/skills/blood/SKILL.md) for Blood work, including one-offs. Pass this rule to agents. Follow its timing reference for trial builds and Go fallbacks. Report any Blood build over 1 s.
 - Comment why, not what: start inline comments lowercase and doc comments capitalized, with no trailing periods and no conversation-dependent context. Document every public library API.
 - Prefer ReScript for new JavaScript-targeting application logic when practical. When TypeScript is required, use Effect to model expected errors and dependencies explicitly, and validate external data with Effect Schema instead of unchecked assertions.
 - Remove deprecated code instead of leaving it in place unless asked to preserve the old path.
@@ -90,3 +90,7 @@
 - CH/sh - ClickHouse (db on forge)
 - pw/PW - private workbench (`~/code/private-workbench`)
 - CL - cloudlease
+
+# Skills
+
+- Reuse skill instructions already in context across turns. Open references only when needed.

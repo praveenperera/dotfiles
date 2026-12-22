@@ -13,4 +13,3 @@
 # Skills
 
 - When a rule names a skill missing from your skills list, read `~/.agents/skills/<name>/SKILL.md`.
-- Reuse skill instructions already in the active conversation context across turns; do not reread the same `SKILL.md` or references just because a new user turn started.
