@@ -26,10 +26,13 @@
 
 # Code
 
-- Do not write Python unless a Python-only library is strictly required (such as PyTorch/vLLM tensor math behind a minimal Rust `torchkit` boundary) or explicitly asked to work in Python:
-  - **Anything reused more than once or twice** (CLIs, services, libraries, anything kept in a repo or `private-workbench/tools`, and heavy custom Parquet/Arrow/PDF pipelines): **Rust**.
-  - **True throwaway one-off scripts** (API probes, concurrent HTTP fetchers, log/JSON/XML/CSV glue run once or twice and discarded): **Go** (prefer stdlib-only so builds stay sub-second and low-RAM).
-  - **Quick read-only queries & ad-hoc CSV/JSON/Parquet filtering:** shell tools (`jq`, `rg`, `duckdb`).
+- For new programs, follow my explicit choice first. Keep existing projects in their language. For new standalone work, use these defaults:
+  - **Shell** for quick read-only queries and filters (`jq`, `rg`, `duckdb`).
+  - **Blood** first on trial for low-risk throwaways (log parsing, JSON/XML/CSV conversion, local experiments, public API probes and downloads). Prefer the standard library. Also use Blood for self-contained research tools kept in a repo when known answers, a reference or an independent checker can verify the result. Run that check and document the compiler version. Look on PATH, then in `~/.local/opt/blood-0.0.19/`. Use `blood guide` for syntax.
+  - **Go** (stdlib first) for throwaways involving secrets, authentication, sensitive data, destructive writes or network input that needs security guarantees. Fall back to Go for one-offs if Blood is unavailable, lacks a library or still fails after one focused fix.
+  - **Rust** for other maintained or reused tools, production, services, shared libraries, security or money handling and heavy custom Parquet/Arrow/PDF pipelines. Use Rust if a kept research tool cannot meet the Blood checks.
+  - **Python** only when I explicitly ask or a Python-only library is strictly required (such as PyTorch/vLLM behind a minimal Rust `torchkit` boundary).
+- During the Blood trial, time the first successful development build and the next rebuild after a real edit (`time blood build --dev` or `time go build`). Exclude execution. Append one tab-separated row to `~/.local/state/blood-trial/builds.tsv` (create the directory as needed): date CT, host, task category, compiler/version, first seconds, edit seconds, fallback reason. Use `-` for missing fields. Never log inputs or secrets. If two edited builds each exceed 1 s, compare a similar Go build on the same host and use Go for the one-off if faster. Report repeated slow builds or fallbacks so we can reconsider the default. Do not make artificial edits or port a working tool just to measure it.
 - Comment why, not what: start inline comments lowercase and doc comments capitalized, with no trailing periods and no conversation-dependent context. Document every public library API.
 - Prefer ReScript for new JavaScript-targeting application logic when practical. When TypeScript is required, use Effect to model expected errors and dependencies explicitly, and validate external data with Effect Schema instead of unchecked assertions.
 - Remove deprecated code instead of leaving it in place unless asked to preserve the old path.
