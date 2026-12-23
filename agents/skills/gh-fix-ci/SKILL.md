@@ -11,4 +11,4 @@ A request to fix CI authorizes diagnosis, scoped local repairs and relevant loca
 2. Report failing checks, run URLs, short log snippets, external checks and missing logs. For `external` checks, report `detailsUrl` only and do not attempt repairs. Say so before editing if a failure is clearly unrelated to the diff.
 3. When authorized, apply a focused fix that preserves unrelated changes and run relevant local checks. Report which revision each result covers and what stays unverified until hosted CI runs.
 
-Before the next Actions job, or before increasing a runner's size, find the slow step in each shard and read [runner size](references/runner-size.md).
+When a job times out or runs out of memory or disk, or before changing a runner's size, find the slow step in each shard and read [runner size](references/runner-size.md).
