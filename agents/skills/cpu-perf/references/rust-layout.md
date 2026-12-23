@@ -6,4 +6,4 @@
 - When counting repeated keys, compare borrowed lookup followed by allocation on misses with an owned entry per row. Measure key cardinality and hit rate. Keep randomized hashing for attacker-controlled keys. Consider FxHashMap only for trusted data where hashing is hot.
 - Inspect element size and padding with size_of. Separate hot fields when a loop reads only a few fields per item. Use contiguous storage and indices where identity stays stable. Recheck order, deletion and stale-index behavior.
 
-See [memory measurements](../../cpu-perf/references/memory.md) when allocation counts, RSS and runtime disagree.
+See [memory measurements](memory.md) when allocation counts, RSS and runtime disagree.

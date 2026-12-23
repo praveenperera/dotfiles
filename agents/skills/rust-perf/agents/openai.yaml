@@ -1,4 +1,0 @@
-interface:
-  display_name: "Rust Performance"
-  short_description: "Choose Rust data structures and measure build and runtime costs"
-  default_prompt: "Use $rust-perf to identify and verify improvements in this Rust project."

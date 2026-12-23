@@ -68,7 +68,7 @@
 
 # Rust
 
-- Use [rust-perf](~/.agents/skills/rust-perf/SKILL.md) when writing Rust or tuning Rust builds and runtime performance. Use it with `cpu-perf` for CPU optimization. Pass this guidance to agents working on Rust.
+- Use [cpu-perf](~/.agents/skills/cpu-perf/SKILL.md) when writing Rust or tuning Rust builds and runtime performance. Pass this guidance to agents working on Rust.
 - Default to `mimalloc` as the global allocator for new Rust executables on supported targets. Preserve existing allocator choices. Libraries leave global allocation to the final executable.
 - Rust 1.100 stabilized `std::alloc::Allocator` for per-collection allocation, including `Vec` and `Box`. Consider it for measured hot paths with known lifetimes. Check support for the specific collection and toolchain.
 - New projects use edition 2024 and stable Rust; set no MSRV unless asked. Use the 2018+ module layout instead of `mod.rs`.
