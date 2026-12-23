@@ -21,3 +21,11 @@ Time real edits with `blood build --release` when the goal is runtime. A fast de
 In the Zeckendorf solver, processing groups of positions together and precomputing repeated moves cut more CPU time than small loop changes. Look for repeated work across adjacent items before expanding a hot loop by hand. For one worker, measure the cost of splitting tasks. If a job owns whole words in a packed array, distinguish those from boundary words shared with other jobs before changing atomic operations.
 
 Recheck the full output on a size you did not tune for and with multiple workers. On a busy host, alternate runs on the same core and report process CPU time alongside elapsed time.
+
+## When another implementation is faster
+
+Compare the work done before blaming code generation. In the solver, the Rust version reused unchanged prefixes, processed four bits together and used plain words with one worker. Porting these choices helped Blood. Grouping alone initially saved no time because setup built too many plans. Measure setup separately and include it in the final time. Try building only what the run needs. Tune batch sizes locally.
+
+Separate two questions. Equal time with independent agents measures what each produced under that budget. Giving one agent the faster source and extra time tests how much of the gap it can close. Report both results separately.
+
+Check the installed version's [runtime defaults](https://github.com/anomalyco/blood/blob/v0.0.19/docs/blood-defaults.md). Blood 0.0.19 stores strings up to 23 bytes inline, caches small allocations per thread and targets AVX2 on x86-64 by default. For a fair explanation of a speed difference, check string ownership, allocator, CPU target and map hashing. Use SecureMap for untrusted keys. Report default settings first and vary one choice at a time when investigating a gap.
