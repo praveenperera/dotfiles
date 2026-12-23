@@ -2,3 +2,5 @@ interface:
   display_name: "Neon Review"
   short_description: "Run an independent Gemini 4 Neon review and verify findings"
   default_prompt: "Use $neon-review to review this change and triage the findings."
+policy:
+  allow_implicit_invocation: false
