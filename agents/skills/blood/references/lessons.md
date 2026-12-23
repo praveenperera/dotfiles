@@ -13,3 +13,11 @@ Use `needs` for services and `fails` for expected errors. Propagate failures wit
 - [Research index](https://github.com/praveenperera/bloodground/tree/master/blood-research-index/src). Test writes in a temporary Git repository. Check that a read-only run leaves files unchanged. Include Unicode and unusual paths.
 
 For a kept research tool, record the compiler version and check output against a reference, known answers or an independent checker. For performance work follow the relevant performance skill. Compare the same input, output and worker count. Measure an optimized binary separately from compilation.
+
+## Optimizing a solver
+
+Time real edits with `blood build --release` when the goal is runtime. A fast development build or an unchanged rebuild does not tell you how many optimized variants you can test. Count distinct candidates that pass the output check. Exclude builds with profiling code.
+
+In the Zeckendorf solver, processing groups of positions together and precomputing repeated moves cut more CPU time than small loop changes. Look for repeated work across adjacent items before expanding a hot loop by hand. For one worker, measure the cost of splitting tasks. If a job owns whole words in a packed array, distinguish those from boundary words shared with other jobs before changing atomic operations.
+
+Recheck the full output on a size you did not tune for and with multiple workers. On a busy host, alternate runs on the same core and report process CPU time alongside elapsed time.
