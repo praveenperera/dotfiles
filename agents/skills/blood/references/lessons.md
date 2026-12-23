@@ -29,3 +29,12 @@ Compare the work done before blaming code generation. In the solver, the Rust ve
 Separate two questions. Equal time with independent agents measures what each produced under that budget. Giving one agent the faster source and extra time tests how much of the gap it can close. Report both results separately.
 
 Check the installed version's [runtime defaults](https://github.com/anomalyco/blood/blob/v0.0.19/docs/blood-defaults.md). Blood 0.0.19 stores strings up to 23 bytes inline, caches small allocations per thread and targets AVX2 on x86-64 by default. For a fair explanation of a speed difference, check string ownership, allocator, CPU target and map hashing. Use SecureMap for untrusted keys. Report default settings first and vary one choice at a time when investigating a gap.
+
+## Text, buffers and arithmetic
+
+- When the program needs owned strings, start with standard strings and measure the actual byte lengths. In Blood 0.0.19, storing two million 16-byte lines took three allocations total. At 48 bytes each, it took two million string allocations. Check with `blood profile --alloc --release`. If the input stays alive, compare borrowed keys before copying each row.
+- For fixed, unquoted rows, try `std.bytes.find_byte` and parse borrowed slices. Blood's `split` creates a vector per row. Use a CSV parser when fields can contain quoted delimiters or line breaks.
+- For many small temporary buffers, measure reuse against fresh allocation. Tuned Rust beat Blood in every round of the zeroed-buffer test despite Blood's thread cache.
+- For numeric loops, check whether release overflow checks prevent vectorization. Preserve the required overflow behavior. Compare equivalent arithmetic before attributing a gap to the compiler.
+
+See the [paired runs](https://github.com/praveenperera/research/blob/master/dev-infra/blood-vs-rust/defaults-2026-12-23.md) for inputs, CPU time, memory and limits.
