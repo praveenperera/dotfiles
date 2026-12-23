@@ -1,5 +1,7 @@
 # Build timing during the trial
 
+For backend comparisons, verify that the requested backend produced the executable. On Linux x86-64 with Blood 0.0.19, use `BLOOD_DEV_BACKEND=x64 BLOOD_DEV_STRICT=1 BLOOD_DEV_STATS=dev.stats blood build --dev` to prevent silent LLVM fallback. BloodCAD hit an unsupported CRC32 operation. Record a rejected build as unsupported and keep the default backend for normal work.
+
 Time actual builds. Run `time blood build --dev -o NAME` and execute the binary separately. Use `time go build -o NAME .` for a comparable Go package. Record elapsed wall time. Keep the existing cache. The first build of a task may already have cached dependencies. Exclude setup, tests and execution. Do not infer compile time from `blood run`.
 
 Record the first successful development build and the next rebuild after a real edit. Keep timing subsequent edits if the rebuild was slow. Never add dummy edits or rewrite a working tool to get a measurement.
