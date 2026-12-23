@@ -1,0 +1,9 @@
+# Data layout and collections
+
+- If records refer to an input that stays alive, try borrowed slices or offsets. Check whether retaining a large input for a few slices costs more than copying survivors.
+- Reserve from a reliable bound. Cap estimates derived from untrusted input. Reuse capacity with clear and resize. Watch for a single large request that leaves every worker holding excess memory.
+- For many owned short strings, measure the byte-length distribution and compare String with CompactString. Check inline capacity on the actual target. Test both short and long inputs, including the cost of moving the collection.
+- When counting repeated keys, compare borrowed lookup followed by allocation on misses with an owned entry per row. Measure key cardinality and hit rate. Keep randomized hashing for attacker-controlled keys. Consider FxHashMap only for trusted data where hashing is hot.
+- Inspect element size and padding with size_of. Separate hot fields when a loop reads only a few fields per item. Use contiguous storage and indices where identity stays stable. Recheck order, deletion and stale-index behavior.
+
+See [memory measurements](../../cpu-perf/references/memory.md) when allocation counts, RSS and runtime disagree.
