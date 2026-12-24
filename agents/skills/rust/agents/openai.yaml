@@ -1,0 +1,4 @@
+interface:
+  display_name: "Rust"
+  short_description: "Build, test and verify Rust projects"
+  default_prompt: "Use $rust to implement and test this change in the Rust project."

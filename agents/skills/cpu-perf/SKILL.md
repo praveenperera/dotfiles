@@ -1,13 +1,13 @@
 ---
 name: cpu-perf
-description: "Write efficient Rust, tune Cargo builds, and profile CPU performance on Linux and macOS. Use for latency, throughput, memory, SIMD, scaling, regressions and I/O stalls."
+description: "Profile and improve CPU performance on Linux and macOS. Use for slow Cargo builds, latency, throughput, memory use, SIMD, scaling, regressions and I/O stalls."
 ---
 
 # CPU performance
 
 For CPU tuning, follow the [measurement workflow](references/workflow.md). Fix an input and check outputs. Measure the full workload before profiling. Use paired runs to verify gains against noise. Report the baseline, result, uncertainty and remaining bottleneck.
 
-For new Rust code, borrow inputs, reserve predictable capacity and follow the project's allocator policy. Open only the guide you need.
+Open only the guide you need.
 
 - [Allocators](references/rust-allocators.md) for mimalloc, per-collection allocation and object lifetimes.
 - [Data layout](references/rust-layout.md) for copies, strings, hashing and buffer reuse.
