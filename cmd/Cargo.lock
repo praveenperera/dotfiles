@@ -703,6 +703,7 @@ dependencies = [
  "reqwest",
  "rusqlite",
  "rust_decimal",
+ "rustls",
  "semver",
  "serde",
  "serde_json",

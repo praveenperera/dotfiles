@@ -68,6 +68,7 @@ http-body-util = "0.1"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "tokio"] }
 hyper-rustls = { version = "0.27", default-features = false, features = ["aws-lc-rs", "http1", "rustls-platform-verifier", "tls12"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
 tower-service = "0.3"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "http2"] }
 tokio = { version = "1.0", features = ["full"] }

@@ -13,6 +13,7 @@ use http_body_util::{BodyExt, Full};
 use hyper::{body::Bytes, client::conn::http1, Request};
 use hyper_rustls::{HttpsConnector, HttpsConnectorBuilder};
 use hyper_util::client::legacy::connect::HttpConnector;
+use rustls::crypto::aws_lc_rs;
 use serde::{de::DeserializeOwned, Deserialize};
 use tower_service::Service;
 use url::form_urlencoded;
@@ -81,7 +82,7 @@ impl Ec2 {
         // avoid waiting another round trip after the TLS handshake
         http.set_nodelay(true);
         let connector = HttpsConnectorBuilder::new()
-            .try_with_platform_verifier()?
+            .with_provider_and_platform_verifier(aws_lc_rs::default_provider())?
             .https_only()
             .enable_http1()
             .wrap_connector(http);

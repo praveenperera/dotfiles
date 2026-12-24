@@ -57,8 +57,9 @@ jobs:
           # update version in Cargo.toml
           sed -i 's/^version = .*/version = "${{ steps.tag.outputs.version }}"/' Cargo.toml
 
-          # update Cargo.lock with new version
-          cargo update || cargo check
+          # record only the new version in Cargo.lock; upgrading dependencies here
+          # would ship versions nobody built or tested
+          cargo update --workspace
 
       - name: Commit version bump
         run: |
@@ -105,11 +106,14 @@ jobs:
         with:
           toolchain: stable
           target: aarch64-apple-darwin
+          # the action denies warnings by default, so a new lint in stable Rust
+          # would block a release
+          rustflags: ""
 
       - name: Build
         run: |
           cd cmd
-          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --locked --target aarch64-apple-darwin
 
       - name: Package
         run: |
@@ -154,11 +158,14 @@ jobs:
         with:
           toolchain: stable
           target: x86_64-unknown-linux-musl
+          # the action denies warnings by default, so a new lint in stable Rust
+          # would block a release
+          rustflags: ""
 
       - name: Build
         run: |
           cd cmd
-          cargo build --release --target x86_64-unknown-linux-musl
+          cargo build --release --locked --target x86_64-unknown-linux-musl
 
       - name: Package
         run: |
