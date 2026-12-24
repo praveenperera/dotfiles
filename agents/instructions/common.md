@@ -82,6 +82,7 @@
 # Glossary
 
 - CSD/csd - Compaction Safe Docs
+- FV - formal verification. We use WarpSpec, Lean, Kani, and Verus.
 - CH/sh - ClickHouse (db on forge)
 - pw/PW - private workbench (`~/code/private-workbench`)
 - CL - cloudlease
