@@ -24,10 +24,13 @@ Check symbols and stack quality before a long recording. If needed, append `-C f
 
 Start with the standard library or a tuned implementation and inspect autovectorization. Try explicit SIMD only when the loop still matters. Compare the actual x86 or Arm path with the portable implementation. A local `target-cpu=native` build can estimate headroom. It can also emit unsupported instructions on other hosts. Preserve the shipping target and runtime dispatch where required.
 
+On Rust 1.101 or later, you can combine `#[inline(always)]` and `#[target_feature]`. Keep the runtime check at the dispatch boundary. Inspect the specialized caller to see whether the helper call disappeared.
+
 Test zero length, lengths just below, at and above vector width, odd offsets, large arrays and the scalar tail. Check overflow, rounding, fused operations, NaNs and signed zero where the contract requires them. Parallel reductions can change order. Verify the worst item and final output. Time both short calls and sustained runs because dispatch overhead and clock changes can reverse the result.
 
 ## Compiler experiments
 
+- On Rust 1.101 or later, try `#[optimize(speed)]` for a hot function in a size-optimized build or `#[optimize(size)]` for cold code in a speed-optimized build. These hints have no effect at `opt-level = 0` in 1.101. Compare executable size and end-to-end time. Use `#[optimize(none)]` to debug one function in an optimized build.
 - Compare the deployed optimization level with one alternative at a time. Try thin LTO when hot calls cross crate boundaries. Try fewer codegen units when inspection shows missed optimization. Measure binary size, build cost, startup and steady state as relevant. Check any effect on instruction cache behavior.
 - For profile-guided optimization (PGO), use a representative training mix separate from the evaluation inputs. Build with `-C profile-generate=<absolute-directory>`, run the instrumented program on that mix, and merge fresh raw profiles with the matching LLVM toolchain's `llvm-profdata merge`. Rebuild the same sources and features with `-C profile-use=<absolute-file>`. Inspect missing or stale profile warnings. Time the final build on held-out cases, including rare paths. Discard results from the instrumented build.
 - Retain the simplest configuration that meets the target. Record hardware and deployment constraints with the result. Check another target before claiming a general win.

@@ -25,7 +25,9 @@ scratch.resize(4096, 0);
 let result = Box::new_in(42_u64, System);
 ```
 
-On 1.100.1, use `Vec::new_in`, `Vec::with_capacity_in` or `Box::new_in`. Check newer releases for other types. The probes for allocator constructors on HashMap, VecDeque, BTreeMap, Arc and Rc failed on 1.100.1. String has no allocator parameter there. Pass slices to readers so they can accept any vector allocator. Use explicit construction and extend when collect cannot infer a custom allocator.
+Use `Vec::new_in`, `Vec::with_capacity_in` or `Box::new_in` on Rust 1.100 or later. Check support for each collection. On stable 1.101, `HashMap`, `VecDeque`, `BTreeMap`, `Arc`, `Rc` and `String` still lack stable `new_in` constructors. Pass slices to readers so they can accept any vector allocator. Use explicit construction and `extend` when `collect` cannot infer a custom allocator.
+
+Rust 1.101 lets you name `std::vec::IntoIter<T, A>` and borrow its allocator with `allocator()`. It also guarantees that [`Vec::into_boxed_slice`](https://doc.rust-lang.org/std/vec/struct.Vec.html#method.into_boxed_slice) keeps the allocation when `len() == capacity()`. With spare capacity, include the cost of shrinking the buffer in the measurement.
 
 Try clearing reusable buffers before introducing a pool. A region cannot be recycled while any allocation in it lives. Measure live bytes, peak RSS, retained memory per worker and long-lived outliers. Keep escaping results on the ordinary heap or measure copying them out. Test mixed lifetimes, thread exit and cross-thread frees.
 

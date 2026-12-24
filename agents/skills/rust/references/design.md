@@ -20,4 +20,6 @@ For restricted actions, require a permit with a private constructor and check it
 
 Borrow for the operation. Copy a small result if keeping a view would retain a large buffer. Reserve capacity from a trusted bound. Use shared ownership when multiple owners actually need the same lifetime. Keep a lock guard inside the smallest practical scope. Before holding one across an await, check which other task must make progress. For contention, see [locks and actors](../../cpu-perf/references/parallelism.md).
 
+On Rust 1.101 or later, consider [`SyncView<T>`](https://doc.rust-lang.org/std/sync/struct.SyncView.html) when a shared struct has a field that is not `Sync` and only the owner needs to use it. For example, threads can read an inbox name through `&Inbox`, while receiving a message requires `&mut Inbox`. If shared readers also need the field, use a different design.
+
 Give spawned work an owner. Use scoped threads for borrowed work. For async tasks, state who cancels them and who waits for completion after an error. Dropping a Tokio join handle detaches the task. If flushing or committing can fail, expose a fallible finish operation. Keep cleanup on early returns.

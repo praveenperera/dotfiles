@@ -14,6 +14,8 @@ For a new virtual workspace set `resolver = "3"`. Put profiles and common lints 
 
 Keep host linker paths, cache wrappers and CPU flags out of portable templates. Preserve target settings such as Android page alignment. Start with Cargo's default profiles. Validate the shipping profile separately when overflow checks, panic behavior or target features matter.
 
+For distributed binaries built with Cargo 1.101 or later, consider [`trim-paths = "object"`](https://doc.rust-lang.org/cargo/reference/profiles.html#trim-paths) in `[profile.release]` to remove local paths from compiler output. Check that crash reports and profilers still resolve source lines. Paths the application embeds explicitly can remain.
+
 For slow builds, follow the [cpu-perf Cargo guide](../../cpu-perf/references/rust-builds.md).
 
 ## Recurring checks
