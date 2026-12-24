@@ -468,11 +468,11 @@ pub(crate) enum ShutdownSignal {
 
 impl ShutdownSignal {
     #[cfg(unix)]
-    fn kill_argument(self) -> &'static str {
+    fn number(self) -> libc::c_int {
         match self {
-            Self::Interrupt => "INT",
-            Self::Hangup => "HUP",
-            Self::Terminate => "TERM",
+            Self::Interrupt => libc::SIGINT,
+            Self::Hangup => libc::SIGHUP,
+            Self::Terminate => libc::SIGTERM,
         }
     }
 
@@ -575,13 +575,13 @@ impl ManagedShutdown {
             return Ok(status);
         }
 
-        signal_process(child.id(), signal.kill_argument()).ok();
+        signal_process(child.id(), signal.number()).ok();
         if let Some(status) = wait_for_child_exit(child, TUI_STOP_TIMEOUT)? {
             return Ok(status);
         }
 
         if signal != ShutdownSignal::Terminate {
-            signal_process(child.id(), "TERM").ok();
+            signal_process(child.id(), libc::SIGTERM).ok();
             if let Some(status) = wait_for_child_exit(child, TUI_STOP_TIMEOUT)? {
                 return Ok(status);
             }
@@ -875,12 +875,12 @@ impl ManagedProcess {
 
     #[cfg(unix)]
     fn stop(&mut self) {
-        signal_process_group(self.process_group_id, "TERM").ok();
+        signal_process_group(self.process_group_id, libc::SIGTERM).ok();
         if self.wait_for_group_exit(APP_SERVER_STOP_TIMEOUT) {
             return;
         }
 
-        signal_process_group(self.process_group_id, "KILL").ok();
+        signal_process_group(self.process_group_id, libc::SIGKILL).ok();
         if self.wait_for_group_exit(APP_SERVER_STOP_TIMEOUT) {
             return;
         }
@@ -910,30 +910,29 @@ impl ManagedProcess {
     }
 }
 
+/// Send `signal` to every process in a group
+///
+/// The system call, not the `kill` program: procps `kill` reads a group's
+/// leading `-` as an option, so on Linux it never reached the group
 #[cfg(unix)]
-fn signal_process_group(process_group_id: u32, signal: &str) -> std::io::Result<()> {
-    signal_process_target(format!("-{process_group_id}"), signal)
+fn signal_process_group(process_group_id: u32, signal: libc::c_int) -> std::io::Result<()> {
+    // SAFETY: `killpg` only sends a signal
+    signal_result(unsafe { libc::killpg(process_group_id as libc::pid_t, signal) })
 }
 
 #[cfg(unix)]
-fn signal_process(process_id: u32, signal: &str) -> std::io::Result<()> {
-    signal_process_target(process_id.to_string(), signal)
+fn signal_process(process_id: u32, signal: libc::c_int) -> std::io::Result<()> {
+    // SAFETY: `kill` only sends a signal
+    signal_result(unsafe { libc::kill(process_id as libc::pid_t, signal) })
 }
 
 #[cfg(unix)]
-fn signal_process_target(target: String, signal: &str) -> std::io::Result<()> {
-    let status = Command::new("kill")
-        .args([format!("-{signal}"), target.clone()])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()?;
-    if status.success() {
-        return Ok(());
+fn signal_result(result: libc::c_int) -> std::io::Result<()> {
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
     }
-
-    Err(std::io::Error::other(format!(
-        "failed to send {signal} to process target {target}"
-    )))
 }
 
 #[cfg(unix)]
@@ -955,12 +954,8 @@ fn wait_for_child_exit(
 
 #[cfg(unix)]
 fn process_group_is_running(process_group_id: u32) -> bool {
-    Command::new("kill")
-        .args(["-0", &format!("-{process_group_id}")])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success())
+    // signal 0 only checks that the group exists
+    signal_process_group(process_group_id, 0).is_ok()
 }
 
 #[cfg(unix)]
@@ -1635,10 +1630,10 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(5);
         wait_for_test_phase(dir.path(), "protected", deadline);
 
-        signal_process(helper.id(), "INT").unwrap();
+        signal_process(helper.id(), libc::SIGINT).unwrap();
         wait_for_test_phase(dir.path(), "cleanup", deadline);
         for _ in 0..3 {
-            signal_process(helper.id(), "INT").unwrap();
+            signal_process(helper.id(), libc::SIGINT).unwrap();
         }
 
         let status = wait_for_test_child(&mut helper, deadline).unwrap_or_else(|| {
