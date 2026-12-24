@@ -12,7 +12,7 @@ For new Rust code, borrow inputs, reserve predictable capacity and follow the pr
 - [Allocators](references/rust-allocators.md) for mimalloc, per-collection allocation and object lifetimes.
 - [Data layout](references/rust-layout.md) for copies, strings, hashing and buffer reuse.
 - [Compute](references/rust-compute.md) for vectorization, parallelism and contention.
-- [Builds](references/rust-builds.md) for slow edits, profiles and linking.
+- [Builds](references/rust-builds.md) for Cargo workspaces, crate boundaries, slow edits, profiles and linking.
 - [Experiments](references/rust-experiments.md) for measured tradeoffs and failure cases.
 
 Require a measured end-to-end gain before adding custom allocators, unsafe code or handwritten SIMD. Preserve arithmetic, ownership and security guarantees.
