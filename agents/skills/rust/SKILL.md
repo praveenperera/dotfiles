@@ -5,14 +5,16 @@ description: "Use for all Rust work. Design, build, debug, test and review Rust 
 
 # Rust
 
-Read the project rules, Cargo manifest and nearby code. Preserve existing conventions. Identify the owner of each state transition and the result the caller needs.
+Read the project rules, Cargo manifest and nearby code. Preserve existing conventions. Put each transition on the type that owns it.
 
-Parse input once. Keep outcomes typed while a caller can act on them. Pass values or narrow capabilities into core logic. Borrow inputs and own retained data.
+Parse input once. Keep outcomes typed while a caller can act on them. Pass only what a function needs, such as a timestamp for an expiry check. Borrow inputs and own retained data.
+
+Open only the guide you need.
 
 - [Design](references/design.md) for errors, service boundaries, ownership and tasks.
 - [Projects](references/projects.md) for new packages, crate boundaries, build settings and recurring checks.
-- [Verification](references/verification.md) for Kani on bounded decisions, Miri on unsafe host memory and Verus on invariants over supported Rust.
+- [Verification](references/verification.md) for debugging, tests, review, Kani, Miri and Verus.
 
 Use [cpu-perf](../cpu-perf/SKILL.md) when build time, runtime or memory matters. Measure before tuning.
 
-After edits, run a focused test and confirm it ran. Finish with the project's required tests, formatting and Clippy checks. Report any gaps.
+Test changed behavior and confirm the test ran. Skip trivial configuration edits unless they affect selection, parsing, fallback or migration. Finish with the project's required tests, formatting and Clippy checks. Report any gaps.

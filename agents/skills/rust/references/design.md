@@ -8,7 +8,7 @@ Choose the return type by looking at the next caller.
 
 - Give ordinary alternatives a name. A missing object and a forbidden read can require different responses. Preserve the distinction through the adapter. Never recover it by searching a message.
 - Return `Result<T, E>` for expected failures. Reuse a specific error type or use a small enum. Derive `thiserror::Error` when it saves boilerplate. Preserve the source. Use `#[from]` only when all failures of that type mean the same thing here. Map at the call site when opening the input and writing the output need different handling.
-- Add context once the caller has decided whether to retry, refuse or recover. Prefer `eyre` for new application reports and `color-eyre` for CLIs. Keep an existing `anyhow` reporting path. Keep typed errors available to library callers.
+- Add context once the caller has decided whether to retry, refuse or recover. Follow the [shared reporting defaults](../../../instructions/common.md#rust). Keep an existing `anyhow` reporting path. Keep typed errors available to library callers.
 
 ## Keep I/O at the boundary
 
@@ -18,6 +18,6 @@ For restricted actions, require a permit with a private constructor and check it
 
 ## Own the lifetime
 
-Borrow for the operation. Copy a small result if keeping a view would retain a large buffer. Reserve capacity from a trusted bound. Use shared ownership when multiple owners actually need the same lifetime. Keep a lock guard inside the smallest practical scope. Before holding one across an await, check which other task must make progress.
+Borrow for the operation. Copy a small result if keeping a view would retain a large buffer. Reserve capacity from a trusted bound. Use shared ownership when multiple owners actually need the same lifetime. Keep a lock guard inside the smallest practical scope. Before holding one across an await, check which other task must make progress. For contention, see [locks and actors](../../cpu-perf/references/parallelism.md).
 
 Give spawned work an owner. Use scoped threads for borrowed work. For async tasks, state who cancels them and who waits for completion after an error. Dropping a Tokio join handle detaches the task. If flushing or committing can fail, expose a fallible finish operation. Keep cleanup on early returns.

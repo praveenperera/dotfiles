@@ -2,17 +2,27 @@
 
 Start with the failure that matters. Use the project's existing tools, pinned versions and commands. Keep a normal regression test for each real failure. Skip new proof machinery for straightforward glue or risks ordinary tests already cover.
 
+## Debugging, tests and review
+
+Reproduce the failure with the same features and target. Prefer an integration test for visible behavior and a unit test for a private invariant. For parsers, try property tests or fuzzing. For concurrency, force the failing order without sleeps.
+
+Review public API compatibility and error paths. At each unsafe operation, check that the `SAFETY` comment explains how the caller meets every precondition.
+
 ## Kani for bounded decisions
 
-Use Kani for arithmetic, offsets, limits and state transitions where a missed case has a high cost. Separate the decision from storage or I/O. Call the same function from production and a `#[kani::proof]` harness behind `cfg(kani)`.
+Use Kani for arithmetic, offsets, limits and state transitions where a missed case has a high cost. Separate the decision from storage or I/O. Call the same function from production and a `#[kani::proof]` harness behind `cfg(kani)`. Register it under `[lints.rust]` (or inherited `[workspace.lints.rust]`) so strict Clippy accepts it. Preserve other registered names and the existing lint level.
+
+```toml
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+```
 
 Choose symbolic inputs. Bound loops and collection sizes explicitly. Keep unwind checks enabled. Cover success, refusal, exact fits and overflow. Make the expected result independent. For example, compare a payment plus its fee in `u128` against a `u64` balance. A saturating sum in both the check and the application can hide a one-unit shortfall.
 
-Run `cargo kani -p <package> --harness <name>` after project setup. Check the named harness, assumptions, reachability and coverage. Replay a counterexample in a normal test.
+Run `cargo kani -p <package> --harness <name>` after project setup. Check the named harness, assumptions and reachability. Add `--coverage` when you need a coverage report. Replay a counterexample in a normal test.
 
 ## Miri for unsafe host memory
 
-Use Miri when changing unsafe Rust, allocation, initialization, aliasing, FFI buffers or destruction. Run a focused test with the project's Miri toolchain, for example `cargo +nightly miri test -p <package> --test <target>` if there is no pin.
+Use Miri when changing unsafe Rust, allocation, initialization, aliasing, FFI buffers or destruction. Check `rustup toolchain list` for the project pin or an installed nightly with Miri. Use `cargo +<toolchain> miri test -p <package> --lib` for library unit tests or replace `--lib` with `--test <target>` for integration tests.
 
 Exercise the real ownership code through growth, failure, cancellation and cleanup. If a foreign driver cannot run under Miri, use real heap storage and replace only the driver. Keep the integration test with the real driver. List skipped paths and substitutions. Miri checks the executions it observes.
 
