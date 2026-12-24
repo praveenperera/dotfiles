@@ -93,6 +93,7 @@
 - CH/sh - ClickHouse (db on forge)
 - pw/PW - private workbench (`~/code/private-workbench`)
 - CL - cloudlease
+- storm - second RTX 5090 host. I haven't received it as of Dec 23, 2026, so it has never been set up. Its homelab config is only preparation. Don't try to reach or deploy to it, report it as offline or list it as a follow-up. Remove this line once I say it is set up
 
 # Skills
 
