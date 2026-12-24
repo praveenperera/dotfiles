@@ -11,4 +11,4 @@
 | `misc.local` | `192.168.1.14`, `root` | General services; currently a Docker registry |
 | `lookout.local` | `192.168.1.15`, `root` | Dashboards and watchers: freezerwatch (freezer temperature alerts) |
 
-These are configured roles and addresses, not proof that a machine is online. Confirm the current machine; do not assume the shell is on the Mac mini. (`storm` in `~/code/homelab/hostctl/hosts/storm.toml` is only preparation: the machine has not been received as of Dec 23, 2026 and has never been set up.)
+These are configured roles and addresses, not proof that a machine is online. Confirm the current machine; do not assume the shell is on the Mac mini. (`storm` in `~/code/homelab/hostctl/hosts/storm.toml` is only preparation: the machine has not been received, is not expected before January 2027 and has never been set up.)
