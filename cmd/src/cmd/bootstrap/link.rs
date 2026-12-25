@@ -14,7 +14,7 @@ use xshell::{cmd, Shell};
 use crate::{fsutil, util::has_tool, CMD_TOOLS};
 
 use super::{
-    ManagedDirEntry, Os, OsxDefaults, SyncSymlinkOutcome, Zshrc, ANTIGRAVITY_HOOKS,
+    zed_extensions, ManagedDirEntry, Os, OsxDefaults, SyncSymlinkOutcome, Zshrc, ANTIGRAVITY_HOOKS,
     ANTIGRAVITY_RULES, CONFIG_FILE_OR_DIR, CUSTOM_CONFIG_DIR_ENTRIES, CUSTOM_CONFIG_OR_DIR,
     DOTFILES, MAC_ONLY_CUSTOM_CONFIG_OR_DIR, T3_ANTIGRAVITY_PROVIDERS_DIR,
 };
@@ -24,9 +24,9 @@ const DOTFILES_GIT_TOOLS_EXTENSION: &str = "dotfiles.dotfiles-git-tools-0.0.1";
 /// Tool names that used to be hardlinked to `cmd`. `file` shadowed /usr/bin/file
 const RETIRED_CMD_TOOLS: &[&str] = &["file"];
 
-struct LinkSpec {
-    source: PathBuf,
-    target: PathBuf,
+pub(super) struct LinkSpec {
+    pub(super) source: PathBuf,
+    pub(super) target: PathBuf,
 }
 
 pub(crate) fn config(sh: &Shell) -> Result<()> {
@@ -44,6 +44,7 @@ pub(crate) fn config(sh: &Shell) -> Result<()> {
     }
 
     setup_config_and_dotfiles(sh)?;
+    zed_extensions::sync_grammars(sh);
     install_vscode_extensions(sh)?;
     create_gitconfig_local(sh)?;
     configure_cargo_dev_profile(sh)?;
@@ -267,6 +268,11 @@ fn build_link_specs(home: &Path, dotfiles_dir: &Path) -> Result<Vec<LinkSpec>> {
         source: dotfiles_dir.join("zed/debug.json"),
         target: zed_debug_target,
     });
+    specs.extend(zed_extensions::link_specs(
+        home,
+        dotfiles_dir,
+        Os::current(),
+    )?);
 
     let vscode_user_dir = vscode_user_dir(home);
     specs.push(LinkSpec {
@@ -911,6 +917,12 @@ mod tests {
         fs::write(dotfiles_dir.join("zed/keymap.json"), "[]").unwrap();
         fs::write(dotfiles_dir.join("zed/tasks.json"), "[]").unwrap();
         fs::write(dotfiles_dir.join("zed/debug.json"), "[]").unwrap();
+        fs::create_dir_all(dotfiles_dir.join("zed/extensions/feruscad")).unwrap();
+        fs::write(
+            dotfiles_dir.join("zed/extensions/feruscad/extension.toml"),
+            "id = \"feruscad\"\n",
+        )
+        .unwrap();
 
         let specs = build_link_specs(&home, &dotfiles_dir).unwrap();
 
@@ -942,6 +954,15 @@ mod tests {
         assert!(specs.iter().any(|spec| {
             spec.source == dotfiles_dir.join("zed/debug.json")
                 && spec.target == expected_debug_target
+        }));
+
+        let expected_feruscad_target = match Os::current() {
+            Os::MacOS => home.join("Library/Application Support/Zed/extensions/installed/feruscad"),
+            Os::Linux => home.join(".local/share/zed/extensions/installed/feruscad"),
+        };
+        assert!(specs.iter().any(|spec| {
+            spec.source == dotfiles_dir.join("zed/extensions/feruscad")
+                && spec.target == expected_feruscad_target
         }));
     }
 

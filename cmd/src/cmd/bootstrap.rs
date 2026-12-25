@@ -5,6 +5,7 @@ mod listen_queue;
 mod release;
 #[cfg(any(target_os = "macos", test))]
 mod spotlight;
+mod zed_extensions;
 
 use askama::Template;
 use clap::{Parser, ValueEnum};

@@ -74,3 +74,6 @@ claude/daemon.status.json
 claude/policy-limits.json*
 claude/remote-settings.json*
 /claude/session-env/
+
+# Compiled Tree-sitter grammars and checkouts built inside local Zed extensions
+/zed/extensions/*/grammars/

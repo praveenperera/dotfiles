@@ -1,0 +1,12 @@
+id = "feruscad"
+name = "FerusCAD"
+description = "FerusCAD language support for Zed"
+version = "0.1.0"
+schema_version = 1
+authors = ["Praveen Perera <me@praveenperera.com>"]
+repository = "https://github.com/praveenperera/feruscad"
+
+[grammars.feruscad]
+repository = "https://github.com/praveenperera/feruscad"
+rev = "3ce536ef6224aeb25755c9865708e11d3f1a27df"
+path = "editors/tree-sitter-feruscad"

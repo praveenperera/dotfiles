@@ -1,0 +1,15 @@
+name = "FerusCAD"
+grammar = "feruscad"
+path_suffixes = ["fcad", "bcad"]
+line_comments = ["// ", "/// ", "//! "]
+block_comment = ["/*", "*/"]
+word_characters = ["_"]
+tab_size = 4
+hard_tabs = false
+autoclose_before = ";:.,=}])>"
+brackets = [
+  { start = "{", end = "}", close = true, newline = true },
+  { start = "[", end = "]", close = true, newline = true },
+  { start = "(", end = ")", close = true, newline = true },
+  { start = "\"", end = "\"", close = true, newline = false },
+]
