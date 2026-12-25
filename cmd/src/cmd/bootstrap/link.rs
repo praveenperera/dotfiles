@@ -43,8 +43,8 @@ pub(crate) fn config(sh: &Shell) -> Result<()> {
         setup_ghostty_terminfo(sh)?;
     }
 
-    setup_config_and_dotfiles(sh)?;
     zed_extensions::sync_grammars(sh);
+    setup_config_and_dotfiles(sh)?;
     install_vscode_extensions(sh)?;
     create_gitconfig_local(sh)?;
     configure_cargo_dev_profile(sh)?;

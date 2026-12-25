@@ -8,5 +8,5 @@ repository = "https://github.com/praveenperera/feruscad"
 
 [grammars.feruscad]
 repository = "https://github.com/praveenperera/feruscad"
-rev = "3ce536ef6224aeb25755c9865708e11d3f1a27df"
+rev = "9ede4bda96be5cadb33ddff90a74e7bb2048531e"
 path = "editors/tree-sitter-feruscad"

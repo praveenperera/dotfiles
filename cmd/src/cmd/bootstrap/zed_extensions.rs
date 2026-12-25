@@ -326,17 +326,27 @@ fn checkout_grammar_repo(sh: &Shell, directory: &Path, url: &str, rev: &str) -> 
     let git_dir = directory.join(".git");
 
     if directory.exists() {
-        let origin = cmd!(sh, "git --git-dir {git_dir} remote get-url origin")
-            .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .quiet()
-            .read()
-            .wrap_err_with(|| format!("reading origin remote in {}", directory.display()))?;
-        if origin.trim() != url {
-            return Err(eyre!(
-                "grammar directory {} already exists with remote `{}` instead of `{url}`",
-                directory.display(),
-                origin.trim()
-            ));
+        if !git_dir.exists() {
+            run_quiet(cmd!(sh, "git init {directory}"))?;
+            run_quiet(cmd!(sh, "git --git-dir {git_dir} remote add origin {url}"))?;
+        } else {
+            let origin = cmd!(sh, "git --git-dir {git_dir} remote get-url origin")
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .quiet()
+                .read();
+            match origin {
+                Ok(existing) if existing.trim() == url => {}
+                Ok(existing) => {
+                    return Err(eyre!(
+                        "grammar directory {} already exists with remote `{}` instead of `{url}`",
+                        directory.display(),
+                        existing.trim()
+                    ));
+                }
+                Err(_) => {
+                    run_quiet(cmd!(sh, "git --git-dir {git_dir} remote add origin {url}"))?;
+                }
+            }
         }
     } else {
         fs::create_dir_all(directory)?;
@@ -416,6 +426,7 @@ mod tests {
         run_quiet(cmd!(sh, "git init {dir}")).unwrap();
         run_quiet(cmd!(sh, "git -C {dir} config user.name Test")).unwrap();
         run_quiet(cmd!(sh, "git -C {dir} config user.email test@example.com")).unwrap();
+        run_quiet(cmd!(sh, "git -C {dir} config commit.gpgsign false")).unwrap();
         run_quiet(cmd!(sh, "git -C {dir} add .")).unwrap();
         run_quiet(cmd!(sh, "git -C {dir} commit -m initial")).unwrap();
         cmd!(sh, "git -C {dir} rev-parse HEAD")
@@ -494,7 +505,7 @@ mod tests {
             grammar.repository,
             "https://github.com/praveenperera/feruscad"
         );
-        assert_eq!(grammar.rev, "3ce536ef6224aeb25755c9865708e11d3f1a27df");
+        assert_eq!(grammar.rev, "9ede4bda96be5cadb33ddff90a74e7bb2048531e");
         assert_eq!(
             grammar.path.as_deref(),
             Some(Path::new("editors/tree-sitter-feruscad"))
