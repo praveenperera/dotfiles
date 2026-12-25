@@ -16,9 +16,14 @@ update:
 nvim-check:
     ./nvim/scripts/check
 
-# Check client settings and run Codex skill validation on the shared fields
+# Check client settings and validate all shared skills (pure Rust, no Python subprocesses)
 skills-check: skill-size
     cd cmd && cargo run --quiet --example check_skills
+
+# Run deterministic hook, config, and split eval harness (train + held-out validation)
+skills-eval *args="": skills-check
+    mkdir -p cmd/secrets
+    cd cmd && cargo build --quiet --bin cmd && cargo run --quiet --example eval_skills -- {{args}}
 
 # Keep the entry small even when a skill includes a large manual
 skill-size:
