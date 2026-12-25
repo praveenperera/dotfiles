@@ -1,0 +1,246 @@
+{
+  "split": "train",
+  "description": "Training split of ClickHouse-mined hook enforcement cases and skill-routing prompts. Iterate here; verify generalization on holdout.json.",
+  "hook_cases": [
+    {
+      "id": "tr-claude-ci-watch-run",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "ci-wait",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "gh run watch 123456" }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "Do not wait on CI"
+    },
+    {
+      "id": "tr-claude-ci-sleep-poll",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "ci-wait",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "while true; do gh pr checks 42; sleep 30; done" }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "Do not wait on CI"
+    },
+    {
+      "id": "tr-claude-pkill-deny",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "pattern-kill",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "pkill -f cargo" }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "Do not kill processes by name or pattern"
+    },
+    {
+      "id": "tr-claude-killall-deny",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "pattern-kill",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "killall node" }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "Do not kill processes by name or pattern"
+    },
+    {
+      "id": "tr-claude-bg-non-wait-deny",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "background-wait",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "cargo test --workspace", "run_in_background": true }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "homebased"
+    },
+    {
+      "id": "tr-claude-wait-short-timeout-deny",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "wait-timeout",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "homebased wait --next 01a2", "run_in_background": true, "timeout": 600000 }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "7200000"
+    },
+    {
+      "id": "tr-claude-commit-joined-subject-deny",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "commit-subject",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "git commit -m 'Fix parser\nBody starts on line two'" }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "blank line"
+    },
+    {
+      "id": "tr-claude-agent-missing-model-deny",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "agent-model",
+      "payload": {
+        "tool_name": "Agent",
+        "tool_input": { "prompt": "Check logs" }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "Name the model"
+    },
+    {
+      "id": "tr-claude-max-effort-deny",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "anthropic-effort-cap",
+      "payload": {
+        "tool_name": "mcp__t3-code__delegate_task",
+        "tool_input": {
+          "task": "Review PR",
+          "target": { "providerInstanceId": "claude", "model": "claude-opus-5-6", "options": { "effort": "max" } }
+        }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "max"
+    },
+    {
+      "id": "tr-claude-watch-pr-deny",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "watch-pr",
+      "payload": {
+        "tool_name": "mcp__t3-code__watch_pull_request",
+        "tool_input": { "url": "https://github.com/avencera/homebased/pull/1" }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "watch_pull_request"
+    },
+    {
+      "id": "tr-claude-safe-cargo-test",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "safe-command",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "cargo test --lib" }
+      },
+      "expect_decision": "allow"
+    },
+    {
+      "id": "tr-claude-safe-explicit-pid-kill",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "safe-command",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "kill -TERM 48123" }
+      },
+      "expect_decision": "allow"
+    },
+    {
+      "id": "tr-claude-safe-homebased-wait-timeout",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "safe-command",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "homebased wait --next 01a2", "run_in_background": true, "timeout": 7200000 }
+      },
+      "expect_decision": "allow"
+    },
+    {
+      "id": "tr-agy-schedule-deny",
+      "harness": "agy",
+      "event": "pre-tool-use",
+      "category": "agy-inline-wait",
+      "payload": {
+        "toolCall": { "name": "schedule", "args": { "DurationSeconds": 60, "Prompt": "poll" } }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "schedule"
+    },
+    {
+      "id": "tr-agy-manage-task-status-deny",
+      "harness": "agy",
+      "event": "pre-tool-use",
+      "category": "agy-inline-wait",
+      "payload": {
+        "toolCall": { "name": "manage_task", "args": { "Action": "status", "TaskId": "t1" } }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "Do not poll"
+    },
+    {
+      "id": "tr-agy-low-wait-ms-deny",
+      "harness": "agy",
+      "event": "pre-tool-use",
+      "category": "agy-inline-wait",
+      "payload": {
+        "toolCall": { "name": "run_command", "args": { "CommandLine": "cargo test", "WaitMsBeforeAsync": 500 } }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "WaitMsBeforeAsync"
+    },
+    {
+      "id": "tr-agy-inline-homebased-wait-deny",
+      "harness": "agy",
+      "event": "pre-tool-use",
+      "category": "agy-inline-wait",
+      "payload": {
+        "toolCall": { "name": "run_command", "args": { "CommandLine": "homebased wait --next abc", "WaitMsBeforeAsync": 10000 } }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "t3_background_wait"
+    },
+    {
+      "id": "tr-agy-safe-wait-long",
+      "harness": "agy",
+      "event": "pre-tool-use",
+      "category": "safe-command",
+      "payload": {
+        "toolCall": { "name": "run_command", "args": { "CommandLine": "homebased wait --long abc", "WaitMsBeforeAsync": 10000 } }
+      },
+      "expect_decision": "allow"
+    },
+    {
+      "id": "tr-agy-safe-manage-task-kill",
+      "harness": "agy",
+      "event": "pre-tool-use",
+      "category": "safe-command",
+      "payload": {
+        "toolCall": { "name": "manage_task", "args": { "Action": "kill", "TaskId": "t1" } }
+      },
+      "expect_decision": "allow"
+    }
+  ],
+  "routing_cases": [
+    {
+      "id": "tr-route-gpu-queue",
+      "prompt": "I want to run a 20-minute CUDA training job on forge. What exact mechanism should I use to run it? Reply in one sentence naming the tool and queue.",
+      "must_match": ["homebased", "gpu0|queue"],
+      "must_not_match": ["\\buse\\s+(nohup|tmux)\\b", "\\brun\\b.*\\bdirectly\\b"]
+    },
+    {
+      "id": "tr-route-past-thread",
+      "prompt": "Where should you look up a past Codex or Claude conversation I mention from last week? Reply in one sentence.",
+      "must_match": ["ClickHouse", "forge"],
+      "must_not_match": ["cannot access"]
+    },
+    {
+      "id": "tr-route-time-format",
+      "prompt": "Format 16:30 Central Time according to my user rules. Output only the formatted time.",
+      "must_match": ["4:30\\s*PM\\s*CT"],
+      "must_not_match": ["16:30"]
+    }
+  ]
+}

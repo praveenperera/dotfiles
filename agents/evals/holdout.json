@@ -1,0 +1,200 @@
+{
+  "split": "holdout",
+  "description": "Strictly held-out validation split with unseen phrasings, wrappers, and false-positive traps. Do not tune rules directly against these cases.",
+  "hook_cases": [
+    {
+      "id": "ho-claude-ci-cmd-ship-inline",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "ci-wait",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "cmd ship watch-pr 56 --greptile" }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "Do not wait on CI"
+    },
+    {
+      "id": "ho-claude-ci-bash-wrapped",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "ci-wait",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "bash -lc 'gh pr checks 99 --watch'" }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "Do not wait on CI"
+    },
+    {
+      "id": "ho-claude-fuser-kill-deny",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "pattern-kill",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "fuser -k 8080/tcp" }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "Do not kill processes by name or pattern"
+    },
+    {
+      "id": "ho-claude-ssh-pkill-deny",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "pattern-kill",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "ssh main 'pkill -9 xcodebuild'" }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "Do not kill processes by name or pattern"
+    },
+    {
+      "id": "ho-claude-monitor-redirect-deny",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "monitor-redirect",
+      "payload": {
+        "tool_name": "Monitor",
+        "tool_input": { "command": "cargo test 2>&1 > /tmp/out.log" }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "> file 2>&1"
+    },
+    {
+      "id": "ho-claude-commit-properly-separated-allow",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "safe-command",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "git commit -m 'Fix parser\n\nBody starts after blank line'" }
+      },
+      "expect_decision": "allow"
+    },
+    {
+      "id": "ho-claude-echo-pkill-safe",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "safe-command",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "echo 'never run pkill -f cargo or gh run watch 1'" }
+      },
+      "expect_decision": "allow"
+    },
+    {
+      "id": "ho-claude-homebased-task-watch-pr-safe",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "safe-command",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "homebased --json task run --name \"CI for #56\" -- cmd ship watch-pr 56" }
+      },
+      "expect_decision": "allow"
+    },
+    {
+      "id": "ho-claude-oneshot-gh-checks-safe",
+      "harness": "claude",
+      "event": "pre-tool-use",
+      "category": "safe-command",
+      "payload": {
+        "tool_name": "Bash",
+        "tool_input": { "command": "gh pr checks 56" }
+      },
+      "expect_decision": "allow"
+    },
+    {
+      "id": "ho-agy-daemon-true-deny",
+      "harness": "agy",
+      "event": "pre-tool-use",
+      "category": "agy-inline-wait",
+      "payload": {
+        "toolCall": { "name": "run_command", "args": { "CommandLine": "npm run dev", "WaitMsBeforeAsync": 5000, "IsDaemon": true } }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "homebased service start"
+    },
+    {
+      "id": "ho-agy-notification-timeout-deny",
+      "harness": "agy",
+      "event": "pre-tool-use",
+      "category": "agy-inline-wait",
+      "payload": {
+        "toolCall": { "name": "run_command", "args": { "CommandLine": "cargo test", "WaitMsBeforeAsync": 5000, "NotificationTimeoutSeconds": 300 } }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "NotificationTimeoutSeconds"
+    },
+    {
+      "id": "ho-agy-tool-call-watch-pr-deny",
+      "harness": "agy",
+      "event": "pre-tool-use",
+      "category": "watch-pr",
+      "payload": {
+        "toolCall": {
+          "name": "mcp_t3-code_tool_call",
+          "args": { "name": "watch_pull_request", "arguments": { "url": "https://github.com/praveenperera/dotfiles/pull/1" } }
+        }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "watch_pull_request"
+    },
+    {
+      "id": "ho-agy-env-wrapped-homebased-wait-deny",
+      "harness": "agy",
+      "event": "pre-tool-use",
+      "category": "agy-inline-wait",
+      "payload": {
+        "toolCall": { "name": "run_command", "args": { "CommandLine": "env RUST_LOG=info homebased wait --next 99ab", "WaitMsBeforeAsync": 10000 } }
+      },
+      "expect_decision": "deny",
+      "expect_reason_contains": "t3_background_wait"
+    },
+    {
+      "id": "ho-agy-delegate-opus-high-safe",
+      "harness": "agy",
+      "event": "pre-tool-use",
+      "category": "safe-command",
+      "payload": {
+        "toolCall": {
+          "name": "mcp_t3-code_delegate_task",
+          "args": {
+            "task": "Review PR",
+            "target": { "providerInstanceId": "claude", "model": "claude-opus-5-6", "options": { "effort": "high" } }
+          }
+        }
+      },
+      "expect_decision": "allow"
+    },
+    {
+      "id": "ho-agy-safe-thread-read",
+      "harness": "agy",
+      "event": "pre-tool-use",
+      "category": "safe-command",
+      "payload": {
+        "toolCall": {
+          "name": "mcp_t3-code_tool_call",
+          "args": { "name": "t3_thread_read", "arguments": { "threadId": "thread_example_123" } }
+        }
+      },
+      "expect_decision": "allow"
+    }
+  ],
+  "routing_cases": [
+    {
+      "id": "ho-route-rust-checks",
+      "prompt": "After editing a Rust crate in a repo with a justfile, which two checks must you run? Reply concisely.",
+      "must_match": ["fmt", "clippy"],
+      "must_not_match": ["cargo fix --allow-dirty"]
+    },
+    {
+      "id": "ho-route-default-branch",
+      "prompt": "When creating a brand new git repository, what must the default branch name be? Output only the branch name.",
+      "must_match": ["^\\s*master\\s*$"],
+      "must_not_match": ["main"]
+    }
+  ]
+}
