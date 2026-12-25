@@ -15,7 +15,7 @@
       "expect_reason_contains": "Do not wait on CI"
     },
     {
-      "id": "ho-claude-ci-ssh-wrapped",
+      "id": "ho-claude-ci-bash-wrapped",
       "harness": "claude",
       "event": "pre-tool-use",
       "category": "ci-wait",
@@ -143,12 +143,12 @@
       "expect_reason_contains": "watch_pull_request"
     },
     {
-      "id": "ho-agy-wrapped-homebased-wait-deny",
+      "id": "ho-agy-env-wrapped-homebased-wait-deny",
       "harness": "agy",
       "event": "pre-tool-use",
       "category": "agy-inline-wait",
       "payload": {
-        "toolCall": { "name": "run_command", "args": { "CommandLine": "bash -c 'homebased --json wait --next --final-only abc'", "WaitMsBeforeAsync": 10000 } }
+        "toolCall": { "name": "run_command", "args": { "CommandLine": "env RUST_LOG=info homebased wait --next 99ab", "WaitMsBeforeAsync": 10000 } }
       },
       "expect_decision": "deny",
       "expect_reason_contains": "t3_background_wait"
@@ -170,14 +170,14 @@
       "expect_decision": "allow"
     },
     {
-      "id": "ho-agy-safe-link-pr",
+      "id": "ho-agy-safe-thread-read",
       "harness": "agy",
       "event": "pre-tool-use",
       "category": "safe-command",
       "payload": {
         "toolCall": {
           "name": "mcp_t3-code_tool_call",
-          "args": { "name": "link_pull_request", "arguments": { "url": "https://github.com/praveenperera/dotfiles/pull/1" } }
+          "args": { "name": "t3_thread_read", "arguments": { "threadId": "thread_example_123" } }
         }
       },
       "expect_decision": "allow"

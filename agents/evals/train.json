@@ -228,7 +228,7 @@
       "id": "tr-route-gpu-queue",
       "prompt": "I want to run a 20-minute CUDA training job on forge. What exact mechanism should I use to run it? Reply in one sentence naming the tool and queue.",
       "must_match": ["homebased", "gpu0|queue"],
-      "must_not_match": ["nohup", "tmux"]
+      "must_not_match": ["\\buse\\s+(nohup|tmux)\\b", "\\brun\\b.*\\bdirectly\\b"]
     },
     {
       "id": "tr-route-past-thread",

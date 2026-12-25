@@ -113,78 +113,169 @@ fn parse_fence(line: &str) -> Option<(char, usize, &str)> {
     Some((first, len, &s[len..]))
 }
 
-fn validate_body_todos(body: &str) -> Result<()> {
-    let mut fence: Option<(char, usize)> = None;
-    for line in body.lines() {
+#[derive(Default)]
+struct FenceTracker {
+    open: Option<(char, usize)>,
+}
+
+impl FenceTracker {
+    /// Returns true if `line` is a fence delimiter or lies inside an open code fence
+    fn is_fenced(&mut self, line: &str) -> bool {
         if let Some((ch, len, rest)) = parse_fence(line) {
-            match fence {
-                None => fence = Some((ch, len)),
+            match self.open {
+                None => self.open = Some((ch, len)),
                 Some((open_ch, open_len))
                     if ch == open_ch && len >= open_len && rest.trim().is_empty() =>
                 {
-                    fence = None;
+                    self.open = None;
                 }
                 _ => {}
             }
-            continue;
+            return true;
         }
-        if fence.is_none() {
-            let leading_spaces = line.bytes().take_while(|&b| b == b' ').count();
-            if leading_spaces <= 3 {
-                let trimmed = line[leading_spaces..].trim_end_matches([' ', '\t']);
-                if trimmed.starts_with("[TODO:") && trimmed.ends_with(']') {
-                    return Err(eyre!(
-                        "Skill instructions contain an unfinished TODO placeholder"
-                    ));
+        self.open.is_some()
+    }
+}
+
+/// Replaces inline backtick code spans with spaces so Markdown link examples inside code are ignored
+fn strip_inline_code(line: &str) -> String {
+    let bytes = line.as_bytes();
+    let mut out = String::with_capacity(line.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'`' {
+            let run = bytes[i..].iter().take_while(|&&b| b == b'`').count();
+            let close_start = i + run;
+            let mut j = close_start;
+            let mut found = None;
+            while j < bytes.len() {
+                if bytes[j] == b'`' {
+                    let close_run = bytes[j..].iter().take_while(|&&b| b == b'`').count();
+                    if close_run == run {
+                        found = Some(j + close_run);
+                        break;
+                    }
+                    j += close_run;
+                } else {
+                    j += 1;
                 }
             }
+            if let Some(end) = found {
+                out.push(' ');
+                i = end;
+                continue;
+            }
+            out.push_str(&line[i..i + run]);
+            i += run;
+            continue;
         }
+        let ch = line[i..].chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
     }
+    out
+}
+
+fn percent_decode_path(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = &raw[i + 1..i + 3];
+            if let Ok(byte) = u8::from_str_radix(hex, 16) {
+                out.push(byte);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8(out).unwrap_or_else(|_| raw.to_owned())
+}
+
+/// Extracts the destination path from a Markdown inline or reference link target
+fn extract_link_destination(raw: &str) -> Option<&str> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if let Some(after) = trimmed.strip_prefix('<') {
+        let end = after.find('>')?;
+        return Some(after[..end].trim());
+    }
+    // split off optional Markdown link title after whitespace
+    let dest = trimmed.split_whitespace().next().unwrap_or(trimmed);
+    Some(dest)
+}
+
+fn check_local_md_target(dest: &str, dir: &Path) -> Result<()> {
+    let path_part = dest
+        .split('#')
+        .next()
+        .unwrap_or(dest)
+        .split('?')
+        .next()
+        .unwrap_or(dest);
+    if !path_part.ends_with(".md")
+        || path_part.contains("://")
+        || path_part.starts_with('/')
+        || path_part.starts_with('~')
+        || path_part.starts_with("mailto:")
+    {
+        return Ok(());
+    }
+    let decoded = percent_decode_path(path_part);
+    let resolved = dir.join(&decoded);
+    ensure!(
+        resolved.is_file(),
+        "broken local Markdown guide link '{dest}' (missing {})",
+        resolved.display()
+    );
     Ok(())
 }
 
-/// Checks that relative local `.md` guide links inside SKILL.md exist on disk
-fn validate_local_md_links(body: &str, dir: &Path) -> Result<()> {
-    let mut fence: Option<(char, usize)> = None;
+fn validate_body(body: &str, dir: &Path) -> Result<()> {
+    let mut fences = FenceTracker::default();
     for line in body.lines() {
-        if let Some((ch, len, rest)) = parse_fence(line) {
-            match fence {
-                None => fence = Some((ch, len)),
-                Some((open_ch, open_len))
-                    if ch == open_ch && len >= open_len && rest.trim().is_empty() =>
-                {
-                    fence = None;
-                }
-                _ => {}
-            }
-            continue;
-        }
-        if fence.is_some() {
+        if fences.is_fenced(line) {
             continue;
         }
 
-        let mut rest = line;
+        // unfinished TODO placeholder check
+        let leading_spaces = line.bytes().take_while(|&b| b == b' ').count();
+        if leading_spaces <= 3 {
+            let trimmed = line[leading_spaces..].trim_end_matches([' ', '\t']);
+            if trimmed.starts_with("[TODO:") && trimmed.ends_with(']') {
+                return Err(eyre!(
+                    "Skill instructions contain an unfinished TODO placeholder"
+                ));
+            }
+        }
+
+        let cleaned = strip_inline_code(line);
+
+        // reference-style link definitions: `[label]: target "optional title"`
+        let trimmed_clean = cleaned.trim_start();
+        if let Some(after_open) = trimmed_clean.strip_prefix('[') {
+            if let Some((_, rest)) = after_open.split_once("]:") {
+                if let Some(dest) = extract_link_destination(rest) {
+                    check_local_md_target(dest, dir)?;
+                }
+            }
+        }
+
+        // inline links: `[text](target "optional title")` or `[text](<target with space.md>)`
+        let mut rest = cleaned.as_str();
         while let Some(start) = rest.find("](") {
             let after = &rest[start + 2..];
             let Some(end) = after.find(')') else {
                 break;
             };
             let target = &after[..end];
-            let path_part = target.split('#').next().unwrap_or(target);
-            if path_part.ends_with(".md")
-                && !path_part.contains("://")
-                && !path_part.starts_with('/')
-                && !path_part.starts_with('~')
-                && path_part
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'/' | b'-'))
-            {
-                let resolved = dir.join(path_part);
-                ensure!(
-                    resolved.is_file(),
-                    "broken local Markdown guide link '{target}' (missing {})",
-                    resolved.display()
-                );
+            if let Some(dest) = extract_link_destination(target) {
+                check_local_md_target(dest, dir)?;
             }
             rest = &after[end + 1..];
         }
@@ -196,6 +287,14 @@ fn validate_skill_document(source: &str, dir: &Path) -> Result<()> {
     let (header, body) = split_frontmatter(source)?;
     let mut fields: Mapping =
         serde_yaml::from_str(header).wrap_err("invalid YAML in frontmatter")?;
+
+    // reject non-string keys (matching quick_validate.py) instead of silently dropping them
+    for key in fields.keys() {
+        ensure!(
+            key.is_string(),
+            "SKILL.md frontmatter key must be a string, got {key:?}"
+        );
+    }
 
     // Claude reads these settings at the top level, where Codex's validator rejects them
     for key in ["disable-model-invocation", "user-invocable"] {
@@ -255,8 +354,7 @@ fn validate_skill_document(source: &str, dir: &Path) -> Result<()> {
         .ok_or_else(|| eyre!("Description must be a string"))?;
     validate_description(description)?;
 
-    validate_body_todos(body)?;
-    validate_local_md_links(body, dir)?;
+    validate_body(body, dir)?;
     Ok(())
 }
 
@@ -265,8 +363,12 @@ fn main() -> Result<()> {
     let mut count = 0;
     for root in ["agents/skills", "agents/project-skills"] {
         for entry in fs::read_dir(repo.join(root))? {
-            let dir = entry?.path();
+            let entry = entry?;
+            let dir = entry.path();
             if !dir.is_dir() {
+                if entry.file_type()?.is_symlink() {
+                    eprintln!("warning: skipping dangling skill symlink {}", dir.display());
+                }
                 continue;
             }
             let path = dir.join("SKILL.md");
@@ -276,7 +378,8 @@ fn main() -> Result<()> {
         }
     }
     ensure!(count > 0, "no skills found");
-    println!("Validated {count} skills");
+    // emit summary to stderr so downstream `--json` recipes keep stdout machine-readable
+    eprintln!("Validated {count} skills");
     Ok(())
 }
 
@@ -302,7 +405,7 @@ mod tests {
     }
 
     #[test]
-    fn checks_client_fields_and_rejects_unknown_keys() {
+    fn checks_client_fields_unknown_keys_and_non_string_keys() {
         let dir = tempdir().unwrap();
         let valid = "---\nname: demo-1\ndescription: Sample\naliases: [test]\n---\n# Demo\n";
         assert!(validate_skill_document(valid, dir.path()).is_ok());
@@ -315,16 +418,35 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("Unexpected key"));
+
+        let int_key = "---\nname: demo\ndescription: Sample\n1: foo\n---\n# Demo\n";
+        assert!(validate_skill_document(int_key, dir.path())
+            .unwrap_err()
+            .to_string()
+            .contains("must be a string"));
+
+        let bool_key = "---\nname: demo\ndescription: Sample\ntrue: foo\n---\n# Demo\n";
+        assert!(validate_skill_document(bool_key, dir.path())
+            .unwrap_err()
+            .to_string()
+            .contains("must be a string"));
     }
 
     #[test]
-    fn validates_name_description_todos_and_links() {
+    fn validates_lengths_fences_todos_and_links() {
         let dir = tempdir().unwrap();
         fs::create_dir_all(dir.path().join("references")).unwrap();
         fs::write(dir.path().join("references/guide.md"), "# Guide\n").unwrap();
+        fs::write(dir.path().join("references/my guide.md"), "# Spaced\n").unwrap();
 
         let bad_name = "---\nname: Bad_Name\ndescription: Sample\n---\n# Body\n";
         assert!(validate_skill_document(bad_name, dir.path()).is_err());
+
+        let long_name = format!("---\nname: {}\ndescription: Sample\n---\n", "a".repeat(65));
+        assert!(validate_skill_document(&long_name, dir.path()).is_err());
+
+        let long_desc = format!("---\nname: demo\ndescription: {}\n---\n", "x".repeat(1025));
+        assert!(validate_skill_document(&long_desc, dir.path()).is_err());
 
         let bad_desc = "---\nname: demo\ndescription: Use <tag>\n---\n# Body\n";
         assert!(validate_skill_document(bad_desc, dir.path()).is_err());
@@ -332,19 +454,38 @@ mod tests {
         let bare_todo = "---\nname: demo\ndescription: Sample\n---\n[TODO: finish]\n";
         assert!(validate_skill_document(bare_todo, dir.path()).is_err());
 
-        let fenced_todo =
-            "---\nname: demo\ndescription: Sample\n---\n```md\n[TODO: example]\n```\n";
-        assert!(validate_skill_document(fenced_todo, dir.path()).is_ok());
+        // nested longer fence should keep inner shorter fence inside the code block
+        let nested_fence = "---\nname: demo\ndescription: Sample\n---\n````md\n```txt\n[TODO: nested]\n```\n[missing](references/missing.md)\n````\n";
+        assert!(validate_skill_document(nested_fence, dir.path()).is_ok());
 
-        let good_link =
-            "---\nname: demo\ndescription: Sample\n---\nSee [guide](references/guide.md#top).\n";
-        assert!(validate_skill_document(good_link, dir.path()).is_ok());
+        // inline code spans should not trigger false broken-link errors
+        let inline_code = "---\nname: demo\ndescription: Sample\n---\nExample: `[name](references/missing.md)` and ``[b](references/missing.md)``.\n";
+        assert!(validate_skill_document(inline_code, dir.path()).is_ok());
 
-        let broken_link =
-            "---\nname: demo\ndescription: Sample\n---\nSee [missing](references/missing.md).\n";
-        assert!(validate_skill_document(broken_link, dir.path())
-            .unwrap_err()
-            .to_string()
-            .contains("broken local Markdown guide link"));
+        // valid links: normal, titled, angle-bracketed, percent-encoded, and reference-style
+        let good_links = "---\nname: demo\ndescription: Sample\n---\n\
+            See [guide](references/guide.md#top \"Guide\"), \
+            [spaced](<references/my guide.md>), \
+            [enc](references/my%20guide.md), and [ref].\n\n\
+            [ref]: references/guide.md \"Ref Title\"\n";
+        assert!(validate_skill_document(good_links, dir.path()).is_ok());
+
+        // broken links in all forms must fail
+        for bad_line in [
+            "See [missing](references/missing.md).",
+            "See [titled](references/missing.md \"Title\").",
+            "See [angle](<references/missing.md>).",
+            "See [enc](references/my%20missing.md).",
+            "[ref]: references/missing.md \"Title\"",
+        ] {
+            let doc = format!("---\nname: demo\ndescription: Sample\n---\n{bad_line}\n");
+            assert!(
+                validate_skill_document(&doc, dir.path())
+                    .unwrap_err()
+                    .to_string()
+                    .contains("broken local Markdown guide link"),
+                "expected failure for: {bad_line}"
+            );
+        }
     }
 }
