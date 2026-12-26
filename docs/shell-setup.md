@@ -15,7 +15,8 @@ Use the hostctl shell setup for these links. Full dotfiles bootstrap also
 installs tools and updates unrelated settings. It is unnecessary for SSH.
 
 Hostctl supplies `~/.config/hostctl/environment.sh`. Bash and Zsh read
-this quiet POSIX file before interactive setup. It sets the tool order and
+this quiet POSIX file before interactive setup. Zsh uses POSIX rules
+only while it reads the fragment. The fragment sets the tool order and
 temporary directories. Put explicit project overrides after startup.
 Aliases such as `sht` and `showtime`, completion scripts, Zsh plugins and
 `~/.secrets.zsh` are interactive only.

@@ -294,9 +294,9 @@ fi
 
 typeset -U -T PKG_CONFIG_PATH pkg_config_path
 if [[ $OSTYPE == darwin* ]]; then
-  pkg_config_path=(/Library/Frameworks/GStreamer.framework/Versions/Current/lib/pkgconfig "${pkg_config_path[@]}")
+  pkg_config_path=(/Library/Frameworks/GStreamer.framework/Versions/Current/lib/pkgconfig "${(@)pkg_config_path:#}")
 elif [[ $OSTYPE == linux* ]]; then
-  pkg_config_path=(/usr/lib/x86_64-linux-gnu/pkgconfig "${pkg_config_path[@]}")
+  pkg_config_path=(/usr/lib/x86_64-linux-gnu/pkgconfig "${(@)pkg_config_path:#}")
   if [[ -z $TMUX ]]; then export TERM=xterm-256color; fi
 fi
 export PKG_CONFIG_PATH

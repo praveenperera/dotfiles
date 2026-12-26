@@ -108,6 +108,24 @@ check darwin-bash bash -c 'OSTYPE=darwin; . ~/.bashrc; [[ -z $TMPDIR && $PATH !=
 check darwin-zsh zsh -fic 'OSTYPE=darwin; . ~/.zshenv; . ~/.zshrc
   [[ -z $TMPDIR && $PATH == *"/opt/homebrew/bin:"* && $PATH != *"$HOME/tools"* &&
      $ANDROID_HOME == "$HOME/Library/Android/sdk" && $PNPM_HOME == "$HOME/Library/pnpm" ]] && printf ok'
+check darwin-empty-path zsh -fc 'OSTYPE=darwin; PATH=""; . ~/.zshenv
+  [[ $PATH == "/opt/homebrew/bin:/opt/homebrew/sbin:$HOME/.local/bin:$HOME/.local/go/bin" ]] && printf ok'
+check empty-pkg-path PKG_CONFIG_PATH= zsh -ic '[[ $PKG_CONFIG_PATH == /usr/lib/x86_64-linux-gnu/pkgconfig ]] && printf ok'
+
+# a POSIX fragment can split PATH using IFS, including directories with spaces
+cat >"$fragment" <<'EOF'
+PATH=$(
+  IFS=:
+  set -f
+  printf '%s' "$HOME/tools"
+  for dir in $PATH; do
+    if [ -n "$dir" ]; then printf ':%s' "$dir"; fi
+  done
+)
+export PATH
+EOF
+check posix-zsh PATH="/usr/bin::$home/extra dir:" zsh -c \
+  '[[ $PATH == "$HOME/tools:/usr/bin:$HOME/extra dir" && ! -o shwordsplit ]] && printf ok'
 
 chmod 000 "$fragment"
 check unreadable-bash bash -c '. ~/.bashrc; [[ $PATH == *"$HOME/.local/go/bin"* && $PATH != *"$HOME/tools"* ]] && printf ok'
