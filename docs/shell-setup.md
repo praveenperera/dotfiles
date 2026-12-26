@@ -47,8 +47,10 @@ Apple SDK paths and Mac-specific shell helpers use the macOS branch.
 Edit [the template](../cmd/templates/zshrc.j2) and run
 `just generate-zshrc` in an isolated checkout. Commit the regenerated
 [zshrc](../zshrc) with the template. Bootstrap links the checked-in
-file directly. Before updating an older checkout, save any custom
-changes to the formerly ignored generated file.
+file directly. Before updating an older checkout, move its ignored
+`zshrc` to a backup outside the checkout. Git can overwrite that file
+on update. Keep the current shell open until the new file is in place.
+Compare the backup and restore any local settings separately.
 
 Run these checks from the repository root. The shell test needs an
 unprivileged Linux account with Bash, Zsh and util-linux `script`.

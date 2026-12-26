@@ -112,7 +112,7 @@ check darwin-zsh zsh -fic 'OSTYPE=darwin; . ~/.zshenv; . ~/.zshrc
 chmod 000 "$fragment"
 check unreadable-bash bash -c '. ~/.bashrc; [[ $PATH == *"$HOME/.local/go/bin"* && $PATH != *"$HOME/tools"* ]] && printf ok'
 check unreadable-zsh zsh -c '[[ $PATH == *"$HOME/.local/go/bin"* && $PATH != *"$HOME/tools"* ]] && printf ok'
-rm "$fragment"
+rm -f "$fragment"
 check unmanaged-bash bash -c '. ~/.bashrc; old=$PATH; . ~/.bashrc
   [[ $old == "$PATH" && $PATH == *"$HOME/.grok/bin"* && $PATH == *"$HOME/go/bin"* ]] && printf ok'
 check unmanaged-zsh zsh -ic 'old=$PATH; . ~/.zshrc
