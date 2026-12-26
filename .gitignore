@@ -2,7 +2,6 @@
 .#*
 zsh_plugins.sh
 .DS_Store
-zshrc
 /bashrc.bak.*
 /zshrc.bak.*
 nvim/lazy-lock.json

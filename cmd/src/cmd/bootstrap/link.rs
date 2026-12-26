@@ -14,9 +14,9 @@ use xshell::{cmd, Shell};
 use crate::{fsutil, util::has_tool, CMD_TOOLS};
 
 use super::{
-    zed_extensions, ManagedDirEntry, Os, OsxDefaults, SyncSymlinkOutcome, Zshrc, ANTIGRAVITY_HOOKS,
+    zed_extensions, ManagedDirEntry, Os, OsxDefaults, SyncSymlinkOutcome, ANTIGRAVITY_HOOKS,
     ANTIGRAVITY_RULES, CONFIG_FILE_OR_DIR, CUSTOM_CONFIG_DIR_ENTRIES, CUSTOM_CONFIG_OR_DIR,
-    DOTFILES, MAC_ONLY_CUSTOM_CONFIG_OR_DIR, T3_ANTIGRAVITY_PROVIDERS_DIR,
+    DOTFILES, MAC_ONLY_CUSTOM_CONFIG_OR_DIR, SHELL_STARTUP, T3_ANTIGRAVITY_PROVIDERS_DIR,
 };
 
 const DOTFILES_GIT_TOOLS_EXTENSION: &str = "dotfiles.dotfiles-git-tools-0.0.1";
@@ -30,12 +30,6 @@ pub(super) struct LinkSpec {
 }
 
 pub(crate) fn config(sh: &Shell) -> Result<()> {
-    let path = crate::dotfiles_dir()?.join("zshrc");
-    let zshrc = Zshrc { os: Os::current() };
-
-    println!("writing zshrc to {}", path.display().to_string().green());
-    sh.write_file(&path, zshrc.render()?)?;
-
     if let Os::MacOS = Os::current() {
         println!("{}", "installing osx defaults".green());
         let osx_defaults = OsxDefaults {}.render()?;
@@ -220,8 +214,9 @@ fn write_antigravity_skills_manifest(home: &Path, config_dir: &Path) -> Result<(
 }
 
 fn build_link_specs(home: &Path, dotfiles_dir: &Path) -> Result<Vec<LinkSpec>> {
-    let mut specs = DOTFILES
+    let mut specs = SHELL_STARTUP
         .iter()
+        .chain(DOTFILES)
         .map(|filename| LinkSpec {
             source: dotfiles_dir.join(filename),
             target: home.join(format!(".{filename}")),
@@ -656,6 +651,34 @@ mod tests {
         parse_vscode_extensions, prune_managed_dir_entry, write_antigravity_skills_manifest,
         ManagedDirEntry, Os,
     };
+
+    #[test]
+    fn links_checkout_shell_files_without_replacing_the_login_profile() {
+        let home = tempdir().unwrap();
+        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let specs = build_link_specs(home.path(), &repo).unwrap();
+        let sh = xshell::Shell::new().unwrap();
+
+        for file in ["bashrc", "zshenv", "zshrc"] {
+            let target = home.path().join(format!(".{file}"));
+            let spec = specs.iter().find(|spec| spec.target == target).unwrap();
+            assert_eq!(spec.source, repo.join(file));
+            assert!(spec.source.is_file());
+            for _ in 0..2 {
+                super::sync_symlink(&sh, &spec.source, &target).unwrap();
+                assert_eq!(fs::read_link(&target).unwrap(), spec.source);
+            }
+        }
+        for name in [
+            ".profile",
+            ".bash_profile",
+            ".config/hostctl/environment.sh",
+        ] {
+            assert!(!specs
+                .iter()
+                .any(|spec| spec.target == home.path().join(name)));
+        }
+    }
 
     #[test]
     fn relinking_retires_stale_file_link_but_keeps_unrelated_file() {
