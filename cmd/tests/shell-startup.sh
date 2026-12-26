@@ -135,3 +135,10 @@ check unmanaged-bash bash -c '. ~/.bashrc; old=$PATH; . ~/.bashrc
   [[ $old == "$PATH" && $PATH == *"$HOME/.grok/bin"* && $PATH == *"$HOME/go/bin"* ]] && printf ok'
 check unmanaged-zsh zsh -ic 'old=$PATH; . ~/.zshrc
   [[ $old == "$PATH" && $PATH == *"$HOME/.local/bin"* && $PATH != *homebrew* && -z $PNPM_HOME ]] && printf ok'
+
+# rustup can append a separator even when the incoming path is empty
+printf 'export PATH="$HOME/.cargo/bin:$PATH"\n' >"$home/.cargo/env"
+check unmanaged-bash-empty PATH= /bin/bash -c '. ~/.bashrc
+  [[ $PATH == "$HOME/.grok/bin:$HOME/.local/bin:$HOME/go/bin:$HOME/.cargo/bin:$HOME/.local/go/bin" ]] && printf ok'
+check darwin-bash-empty-fields PATH=":/usr/bin:::$home/extra dir::" /bin/bash -c 'OSTYPE=darwin; . ~/.bashrc
+  [[ $PATH == "$HOME/.grok/bin:$HOME/.local/bin:$HOME/go/bin:$HOME/.cargo/bin:/usr/bin:$HOME/extra dir:$HOME/.local/go/bin" ]] && printf ok'

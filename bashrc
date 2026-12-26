@@ -5,6 +5,11 @@ if [[ $OSTYPE == linux* && -f $HOME/.config/hostctl/environment.sh && -r $HOME/.
 else
   if [[ -r $HOME/.cargo/env ]]; then . "$HOME/.cargo/env"; fi
 
+  # empty entries make Bash search the current directory
+  while [[ $PATH == *::* ]]; do PATH=${PATH//::/:}; done
+  PATH=${PATH#:}
+  PATH=${PATH%:}
+
   # avoid duplicate entries in nested shells and provider snapshots
   if [[ -d $HOME/.local/go/bin && :$PATH: != *":$HOME/.local/go/bin:"* ]]; then
     PATH="${PATH:+$PATH:}$HOME/.local/go/bin"

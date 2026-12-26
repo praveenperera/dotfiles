@@ -40,7 +40,8 @@ together. Start new shells and check the tool paths again.
 ## Other hosts
 
 Without a readable Linux fragment, the shells use local tools and load
-the Cargo setup file if present. macOS ignores the fragment. Homebrew,
+the Cargo setup file if present. They remove empty search path entries
+after this step. macOS ignores the fragment. Homebrew,
 Apple SDK paths and Mac-specific shell helpers use the macOS branch.
 
 ## Editing and testing
