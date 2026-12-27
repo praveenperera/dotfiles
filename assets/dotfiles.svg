@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Dotfiles</title>
+  <defs>
+    <linearGradient id="folder" x2="0.6" y2="1">
+      <stop stop-color="#80ffda"/>
+      <stop offset="1" stop-color="#22c1cf"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#folder)" d="M2 14a7 7 0 0 1 7-7h14q3 0 5 2l5 5h22a7 7 0 0 1 7 7v29a7 7 0 0 1-7 7H9a7 7 0 0 1-7-7Z"/>
+  <g fill="#082338">
+    <circle cx="21" cy="42" r="6.5"/>
+    <path d="M32 49 43 21h9L41 49Z"/>
+  </g>
+</svg>
