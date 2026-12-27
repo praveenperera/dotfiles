@@ -6,6 +6,8 @@ Start with the failure that matters. Use the project's existing tools, pinned ve
 
 Reproduce the failure with the same features and target. Prefer an integration test for visible behavior and a unit test for a private invariant. For parsers, try property tests or fuzzing. For concurrency, force the failing order without sleeps.
 
+When a decision rule fails twice, test the underlying assumption with a failing example and a nearby passing example before changing the rule again. Keep both as regression tests. Compare outcomes, warnings and missing evidence across revisions. Check model assumptions independently of proofs about the code.
+
 Review public API compatibility and error paths. At each unsafe operation, check that the `SAFETY` comment explains how the caller meets every precondition.
 
 ## Kani for bounded decisions
