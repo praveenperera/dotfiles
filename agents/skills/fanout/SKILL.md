@@ -23,6 +23,6 @@ Write each prompt in the user's voice, as if they typed it themselves:
 Then stop. Don't monitor, poll, or message the threads. Reply with each thread's link
 and a one-line scope for each.
 
-These threads are hand-offs that the user takes over. When this thread must coordinate
-the items and integrate their results, use `orchestrate` with T3 subagents and child threads
-instead of fanout.
+The user takes over these threads. If this thread must coordinate the items and
+integrate their results, use T3 subagents and child threads. In Codex, use
+`orchestrate` only on explicit request. In other clients, use it for coordination.

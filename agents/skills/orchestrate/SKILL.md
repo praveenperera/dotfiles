@@ -1,28 +1,17 @@
 ---
 name: orchestrate
-description: "Coordinate 3+ agents, PRs, stacks, or queued jobs in T3 Code. Also use for explicit away mode requests (“I’m away”) and “I’m back” during a run."
+description: "Coordinate T3 work. Codex requires an explicit request to use the orchestrate skill. Other clients also use it for 3+ agents, PRs or jobs and away mode."
 ---
 
 # Orchestrate
 
-Work independently by default. On “I’m away for 8 hours” or “I’m back”, follow [away mode](references/away.md) in the same run. Check `Availability` in `TASKS.md` on resume. A solo task in away mode needs only that reference and the checklist.
+Work independently. On resume, read [TASKS.md](references/state-file.md) first and check availability. For “I’m away” or “I’m back”, follow [away mode](references/away.md). Solo away tasks need only that guide and the checklist.
 
-- Settle goals, done conditions, exclusions and ownership before starting agents.
-- Keep root context small and recovery state on disk. After compaction, reread the state file first.
-- Coordinate instead of implementing. Edit only run records and integration fixes of a few lines.
-- The root alone owns cleanup, queue order, locks, handoffs and cross-PR merges.
-- Never poll or relay an agent's work. Never mention context limits to an agent or replace it for them.
+- [Start or resume](references/coordination.md). Set scope, ownership and completion criteria before launch.
+- In T3, start one [review thread](references/review-thread.md) for questions unless the user opts out.
+- Edit only run records and small integration fixes. The root alone owns cleanup, queue order, locks, handoffs and cross-PR merges.
+- Never poll agents, relay their work, discuss their context limits or replace them for context.
 
-| Read | When |
-| --- | --- |
-| [coordination](references/coordination.md) | starting a run, or resuming as root |
-| [agents](references/agents.md) | choosing models and reviewers |
-| [state-file](references/state-file.md) | before the first agent |
-| [context-watches](references/context-watches.md) | at start, per agent, and after compaction |
-| [briefs](references/briefs.md) | before each brief |
-| [review](references/review.md) | reviewing a change |
-| [status](references/status.md) | before any status, ping or report page |
-| [ops](references/ops.md) | on a block or stall, or before replacing an agent, changing limits or compacting the root |
-| [results](references/results.md) | runs of an hour or more |
-| [hill-climb](references/hill-climb.md) | repeated experiments on a metric |
-| [stacks](references/stacks.md) | stacked PRs |
+Read [model selection](references/agents.md) and [briefs](references/briefs.md) before assignments. Set [watches](references/context-watches.md) at startup, per agent and after compaction.
+
+Read the relevant guide before [code review](references/review.md), [status updates or reports](references/status.md), [stacked PRs](references/stacks.md), [runs of an hour or more](references/results.md) or [repeated experiments](references/hill-climb.md). Use [operations](references/ops.md) for blocks, stalls, replacements, limit changes or root compaction.
