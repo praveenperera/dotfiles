@@ -4,7 +4,7 @@
 
 1. For a new run, rename the root thread to `ROOT: <short description>` via `t3_thread_update` (`action: "rename"`, omit `threadId`). Child threads that orchestrate keep a plain title.
 2. Settle scope before spawning any sweeps or implementers: goals, done conditions, out-of-scope items, and ownership. Defer unresolved questions in away mode.
-3. Create the run directory and state file per [state-file.md](state-file.md) before starting agents. Unless the user opts out, connect the top-level T3 root to one [review thread](review-thread.md) for questions.
+3. Create the run directory and state file per [state-file.md](state-file.md) before starting agents.
 4. If a brief relies on an old doc, note, or issue, verify its files and architecture with one quick read-only lookup (`Explore` or grep) before spawning.
 5. Set the watches in [Context watches](context-watches.md).
 
