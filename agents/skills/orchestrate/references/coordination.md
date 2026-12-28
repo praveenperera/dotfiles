@@ -8,6 +8,8 @@
 4. If a brief relies on an old doc, note, or issue, verify its files and architecture with one quick read-only lookup (`Explore` or grep) before spawning.
 5. Set the watches in [Context watches](context-watches.md).
 
+When parallel implementations share a domain, consider agreeing early on shared types and interfaces, who owns each shared implementation, and one concrete integration test that defines success. Match the effort to the overlap. Independent experiments and research can start immediately.
+
 ## Coordinate, don't implement
 
 - Read only agent final reports, the state file, and decision-relevant command output. Read an agent's full diff only for irreversible decisions (such as final acceptance); always check diffs of your own integration fixes.
