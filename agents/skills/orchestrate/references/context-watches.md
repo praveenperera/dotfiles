@@ -1,12 +1,12 @@
 # Context watches
 
-Compact limits: root `200k`, review thread `125k` (including Codex), Claude T3 subagents and child threads `250k`. Other Codex agents self-compact. Record limits and watch ids in the state file's Operations block:
+Compact limits: root `200k`, review thread `175k` (including Codex), Claude T3 subagents and child threads `250k`. Other Codex agents self-compact. Record limits and watch ids in the state file's Operations block:
 
 ```bash
 # root: at start and after any restart or manual /compact, at its recorded limit
 homebased --json thread watch --context-above <recorded-limit> --action compact
 # Run only from the root when it opens or reuses the review thread.
-homebased --json thread watch <review-thread-id> --context-above 125k --action compact
+homebased --json thread watch <review-thread-id> --context-above 175k --action compact
 # each Claude T3 subagent, by the thread id delegate_task returned
 homebased --json thread watch <thread-id> --context-above 250k --action compact
 # stalls for T3 subagents; rerun after starting more
