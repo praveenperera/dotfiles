@@ -1,6 +1,14 @@
 # Review thread
 
-Use one quiet T3 thread for questions and decisions. Treat “fix this” or “start the work” as instructions to tell the root to assign the work to child threads. The review thread never executes the work or starts child threads. It may start read-only research subagents only when the user explicitly asks it to do so. Keep [independent code reviews](review.md) separate.
+Use one quiet T3 thread for questions and decisions. Keep [independent code reviews](review.md) separate.
+
+## Review thread rules
+
+- Read this file first and again after every compaction.
+- Answer questions about the run briefly using the run's `TASKS.md` and `t3_thread_read` on the root thread.
+- Contact the root only via `t3_thread_send`, never `homebased message send` (which injects raw `HOMEBASED_MESSAGE` JSON).
+- Ask the root about gaps, pass user decisions back, and treat “fix this” or “start the work” as requests to forward to the root for assignment to child threads. When forwarding directives, tell the root no reply to the review thread is needed unless blocked.
+- Never execute the work yourself or start child threads. Start read-only research subagents only when the user explicitly asks you to do so.
 
 ## Connect the threads
 
@@ -11,7 +19,7 @@ The usual pair is **Gemini 4 Neon at high** for the root and **GPT-6.3 Astra at 
 ```sh
 homebased --json t3 launch --project "<project>" --title "REVIEW: <topic>" \
   --provider "<codex-instance>" --model gpt-6.3-astra --model-option reasoningEffort=low \
-  --message "Answer questions about <goal> briefly. Check <absolute TASKS.md path> and read relevant messages from T3 root $T3CODE_THREAD_ID with t3_thread_read. Use t3_thread_send (never homebased message send) to ask the root about gaps or pass user decisions back; when forwarding directives, tell the root no reply to the review thread is needed unless blocked. Forward requests to make changes or start work to the root for assignment to child threads. Never do the work yourself or start child threads. Start read-only research subagents only if the user explicitly asks you to use subagents for research."
+  --message "Read ~/.agents/skills/orchestrate/references/review-thread.md first and after every compaction, and follow its review thread rules. Goal: <goal>. State file: <absolute TASKS.md path>. Root thread: $T3CODE_THREAD_ID."
 ```
 
 When you open or reuse the review thread, record it in the Owners table and set its [175k context watch](context-watches.md) from the root. Record the watch ID and limit in Operations. The root must receive all Homebased watch notices. Only the compaction message should appear in the review thread.
