@@ -14,4 +14,6 @@ homebased --json t3 launch --project "<project>" --title "REVIEW: <topic>" \
   --message "Answer questions about <goal> briefly. Check <absolute TASKS.md path> and read relevant messages from T3 root $T3CODE_THREAD_ID with t3_thread_read. Ask the root about gaps and pass user decisions back. Forward requests to make changes or start work to the root for assignment to child threads. Never do the work yourself or start child threads. Start read-only research subagents only if the user explicitly asks you to use subagents for research."
 ```
 
+When you open or reuse the review thread, record it in the Owners table and set its [125k context watch](context-watches.md) from the root. Record the watch ID and limit in Operations. The root must receive all Homebased watch notices. Only the compaction message should appear in the review thread.
+
 Give the user the returned `thread.link`. If the user supplies a thread, send it the same brief with the root link. The root answers requests via `t3_thread_send` and records decisions in `TASKS.md`. Keep routine updates in the root.
