@@ -1,11 +1,11 @@
 ---
 name: sol-review
-description: Run a GPT-6.1 Sol review of one change and triage the findings. Use only when the user asks for a Sol or Codex review or the review plan selects sol-review.
+description: Run a GPT-6.2 Sol review of one change and triage the findings. Use only when the user asks for a Sol or Codex review or the review plan selects sol-review.
 ---
 
 # Sol review
 
-Use the [shared review procedure](../orchestrate/references/review.md) with GPT-6.1 Sol (`gpt-6.1-sol`). Use GPT-6.2 Sol (`gpt-6.2-sol`) only when explicitly requested. Finishing a change alone does not invoke this skill.
+Use the [shared review procedure](../orchestrate/references/review.md) with GPT-6.2 Sol (`gpt-6.2-sol`). Finishing a change alone does not invoke this skill.
 
 For standalone reviews outside T3, launch the [Codex CLI](../../references/codex-cli.md) through homebased. Report any unavailable round.
 

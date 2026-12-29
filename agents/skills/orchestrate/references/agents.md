@@ -19,7 +19,7 @@ Keep `high` when the child must decide what behavior is correct, assess public c
 
 Choose the first independent review by actual implementer. Keep required repository reviews and named overrides.
 
-- **Opus, Neon or other implementers** — [Sol 6.1](../../sol-review/SKILL.md) at `xhigh`.
+- **Opus, Neon or other implementers** — [Sol 6.2](../../sol-review/SKILL.md) at `xhigh`.
 - **Astra at any effort** — [Neon](../../neon-review/SKILL.md) at `high` first. If the user requests [Opus 5.6](../../opus-review/SKILL.md) first, start with Opus at `high`.
 
 Use the [review order and limits](review.md#review-order) for the selected skill. For direct security or money-handling changes, use [one paired cross-model review](review.md#security-or-money-handling) (do not use Astra for code reviews unless explicitly asked).

@@ -11,7 +11,7 @@ command -v codex
 codex --version
 codex login status
 codex exec --help
-codex debug models | rg 'gpt-6.1-sol|gpt-6.3-astra'
+codex debug models | rg 'gpt-6.2-sol|gpt-6.3-astra'
 ```
 
 Do not modify login or global configuration automatically. If authentication or the requested model is unavailable, report the exact failure.
@@ -21,7 +21,7 @@ Do not modify login or global configuration automatically. If authentication or 
 Use the run directory and postflight capture in [delegate-run.md](delegate-run.md). Use the model and effort for the current review round.
 
 ```sh
-delegate_model=gpt-6.1-sol   # or gpt-6.3-astra
+delegate_model=gpt-6.2-sol   # or gpt-6.3-astra
 delegate_effort=xhigh        # Astra: low or high
 codex --ask-for-approval never exec \
   --cd "$PWD" \
