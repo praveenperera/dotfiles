@@ -21,7 +21,8 @@
 - Never give local-only `127.0.0.1` links; use host mode so links work on LAN and Tailscale.
 - In public-facing copy, include only reader-visible content—omit implementation notes, source labels, workflow state, reasoning, and edit instructions, make sure the copy makes sense for the user of the particular product/site.
 - Run all GPU work through the homebased queue; never run work that needs GPU time directly.
-- Lead answers, explanations, and updates with the plain-English bottom line and what it means for me; use everyday words and concrete examples—leave internal codenames, IDs, flags, and implementation weeds out unless asked—and keep replies short and direct without filler, hedging, or repetition.
+- Lead replies and updates with the result and why it matters. Keep them concise and omit internal details unless relevant.
+- Use standard technical terms in documentation and explanations. Define unfamiliar terms when the audience needs it.
 - Fix the cause of what I asked for, even when that means reworking the design behind it. List unrelated work at the end and leave it alone.
 
 # Code

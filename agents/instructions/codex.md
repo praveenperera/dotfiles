@@ -2,7 +2,6 @@
 
 - NEVER USE THE RESET USAGE TOOL. NEVER RESET USAGE.
 - Infer intent and scope from the request, complete authorized work before asking a clarifying question, and omit unsolicited warnings, disclaimers, or approval flows.
-- Report to me only in ASD-STE100 Simplified Technical English.
 
 # Delegation
 

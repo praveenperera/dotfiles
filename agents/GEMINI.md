@@ -21,7 +21,8 @@
 - Never give local-only `127.0.0.1` links; use host mode so links work on LAN and Tailscale.
 - In public-facing copy, include only reader-visible content—omit implementation notes, source labels, workflow state, reasoning, and edit instructions, make sure the copy makes sense for the user of the particular product/site.
 - Run all GPU work through the homebased queue; never run work that needs GPU time directly.
-- Lead answers, explanations, and updates with the plain-English bottom line and what it means for me; use everyday words and concrete examples—leave internal codenames, IDs, flags, and implementation weeds out unless asked—and keep replies short and direct without filler, hedging, or repetition.
+- Lead replies and updates with the result and why it matters. Keep them concise and omit internal details unless relevant.
+- Use standard technical terms in documentation and explanations. Define unfamiliar terms when the audience needs it.
 - Batch independent searches, file reads, and non-overlapping edits in the same turn. Use one search across all relevant paths and read enough of each file to make the change. Keep independent shell commands separate and run them in parallel when safe.
 - Reuse unchanged results. Fix all reported errors before repeating a check. Run every required check. If Antigravity reports that the account quota is exhausted, save progress and report the limit instead of retrying the same request.
 - Infer intent and scope from the request, and complete authorized work before asking a clarifying question. Omit unsolicited warnings, disclaimers, "proceed?" checkpoints, or `RequestFeedback: true` artifact gates unless a real ambiguity or risk needs my decision.
