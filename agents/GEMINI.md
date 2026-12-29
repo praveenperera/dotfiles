@@ -37,7 +37,9 @@
   - **Rust** for other maintained or reused tools, production, services, shared libraries, security or money handling and heavy custom Parquet/Arrow/PDF pipelines. Use Rust if a kept research tool cannot meet the Blood checks.
   - **Python** only when I explicitly ask or a Python-only library is strictly required (such as PyTorch/vLLM behind a minimal Rust `torchkit` boundary).
 - Use [blood](~/.agents/skills/blood/SKILL.md) for Blood work, including one-offs. Pass this rule to agents. Follow its timing reference for trial builds and Go fallbacks. Report any Blood build over 1 s.
-- Comment why, not what: start inline comments lowercase and doc comments capitalized, with no trailing periods and no conversation-dependent context. Document every public library API.
+- Omit comments that narrate code, justify workarounds or repeat defaults. Clarify names and types, fix the cause, and enforce requirements with tests, lints or proofs. Use [no-comments](~/.agents/skills/no-comments/SKILL.md) to audit or clean up existing code comments.
+- Document every public library API. Keep concise contracts, CLI help, executable examples, safety arguments, mathematical reasoning and external constraints. Cite the source when available. Preserve licenses, tool directives and comments used as test inputs.
+- Start inline comments lowercase and doc comments capitalized. Omit trailing periods and conversation context. Preserve required syntax such as `SAFETY:`.
 - Prefer ReScript for new JavaScript-targeting application logic when practical. When TypeScript is required, use Effect to model expected errors and dependencies explicitly, and validate external data with Effect Schema instead of unchecked assertions.
 - Remove deprecated code instead of leaving it in place unless asked to preserve the old path.
 - For unfamiliar crates or libraries, inspect docs or source instead of guessing (`target/doc/`, `cargo doc -p <crate>`, `~/.cargo/registry/src`, or `btx`).

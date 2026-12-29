@@ -27,3 +27,7 @@ The Gemini workflow groups independent tool calls in one turn and stops retries 
 Use [Blood](../skills/blood/SKILL.md) as an example. Put the trigger in the description. Keep essential decisions and safety rules in the entry. Give each optional guide a specific reason to open it. A task that needs one recipe should not require reading the whole manual.
 
 Aim for 80–180 words including frontmatter. Run `just skills-check` before committing. It includes `just skill-size` for both shared and project skills. The size check requires a working relative Markdown link to a local guide above 220 words and rejects entries above 375 words. It skips symlinks to skills managed in other repositories. Check the linked guides from the skill directory when moving content.
+
+## Code comments
+
+Use [no-comments](../skills/no-comments/SKILL.md) for existing code. Run `$no-comments audit src/` for findings only or `$no-comments clean up src/` to edit. Omit the path to use the current changes.
