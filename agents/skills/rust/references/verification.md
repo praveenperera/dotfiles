@@ -2,9 +2,28 @@
 
 Start with the failure that matters. Use the project's existing tools, pinned versions and commands. Keep a normal regression test for each real failure. Skip new proof machinery for straightforward glue or risks ordinary tests already cover.
 
+## Choose a check
+
+| Failure | Start with |
+| --- | --- |
+| Invalid state or transition | Give the owning type control of construction and transitions. Test rejected inputs at the boundary. |
+| Parsing or serialization | Generate valid values for round trips and malformed inputs for rejection. Check independent fixtures for errors a matching encoder and decoder could hide. |
+| Implementations disagree | Run the same inputs against an independent reference. Compare results, errors and observable side effects. Preserve the smallest disagreement. |
+| Concurrent operations interfere | Force the event order in a deterministic simulation. Use TLA+ to explore alternative orders across actors. |
+| Arithmetic, offsets or bounded decisions | Use Kani on the production function with explicit bounds. |
+| An invariant must hold for arbitrary sizes or steps | Use Verus for Rust code or Lean for a mathematical specification. Identify how the proved statement applies to the executable. |
+
+## Concurrent state machines
+
+Check the supported behavior and the existing model's assumptions first. Distinguish an accepted product limit from a missing transition. Map model actions to production operations, especially where one modeled step spans multiple writes, awaits or restarts. Revisit that mapping when either side changes.
+
+For an in-scope counterexample, replay the shortest failing sequence against the real Rust handlers and store. Control time, delivery order and failures explicitly. Keep a regression that asserts the outcome and records enough input to replay it. If the trace cannot occur in production, correct the model or document the assumption that rules it out.
+
+When adding a model check, run a deliberately broken configuration alongside the passing one. Require the expected invariant violation. A timeout, parse error or unrelated failure must fail the check.
+
 ## Debugging, tests and review
 
-Reproduce the failure with the same features and target. Prefer an integration test for visible behavior and a unit test for a private invariant. For parsers, try property tests or fuzzing. For concurrency, force the failing order without sleeps.
+Reproduce the failure with the same features and target. Prefer an integration test for visible behavior and a unit test for a private invariant.
 
 When a decision rule fails twice, test the underlying assumption with a failing example and a nearby passing example before changing the rule again. Keep both as regression tests. Compare outcomes, warnings and missing evidence across revisions. Check model assumptions independently of proofs about the code.
 

@@ -15,7 +15,7 @@ Open only the relevant guide.
 
 - [Design](references/design.md) for errors, service boundaries, ownership and tasks.
 - [Projects](references/projects.md) for new packages, collections, allocators, crate boundaries, release builds and recurring checks.
-- [Verification](references/verification.md) for debugging, tests, review, Kani, Miri and Verus.
+- [Verification](references/verification.md) for debugging, test selection, review, TLA+ and deterministic replay, Kani, Miri, Verus and Lean.
 
 Use [cpu-perf](../cpu-perf/SKILL.md) when build time, runtime or memory matters. Measure before tuning.
 
