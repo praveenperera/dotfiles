@@ -30,5 +30,3 @@ Implement the redesign when asked to change the UI. For a critique or static ref
 ## Verify and hand off
 
 Compare the same task before and after at matching sizes. Check keyboard navigation, long content, and relevant state transitions. For each major change, pair the original friction with the change and its effect on the task. Include the final spacing, typography, icon specifications, and changed component tokens. Mark anything unverified.
-
-Adapted from [Sujay Raj's UI audit prompt](https://x.com/sujay__raj/status/2137911182065639748).
