@@ -1,0 +1,6 @@
+interface:
+  display_name: "Empirical Research"
+  short_description: "Test proposals against project principles and goals"
+  default_prompt: "Use $empirical-research to test the proposal against project principles and goals, compare it with the current approach, and recommend a decision."
+policy:
+  allow_implicit_invocation: false
