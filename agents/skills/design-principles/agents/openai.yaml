@@ -1,0 +1,4 @@
+interface:
+  display_name: "Design Principles"
+  short_description: "Create or maintain project decisions in DESIGN.md"
+  default_prompt: "Use $design-principles to create or refresh DESIGN.md from this project's established decisions and flag unresolved trade-offs."
