@@ -1,0 +1,7 @@
+interface:
+  display_name: "Unslop Design"
+  short_description: "Audit and redesign an existing product interface"
+  default_prompt: "Use $unslop-design to redesign this UI and show the major before-and-after changes and updated design specs."
+
+policy:
+  allow_implicit_invocation: false
