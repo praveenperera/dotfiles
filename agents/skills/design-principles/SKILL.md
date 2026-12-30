@@ -1,6 +1,7 @@
 ---
 name: design-principles
-description: Create, refine, or audit a project's DESIGN.md when asked to capture design principles, resolve recurring trade-offs, or turn a correction into lasting project guidance. Use for product and engineering decisions. Skip routine implementation and visual styling requests.
+description: Create, maintain, or audit project design decisions in DESIGN.md only when explicitly invoked.
+disable-model-invocation: true
 ---
 
 # Design principles
