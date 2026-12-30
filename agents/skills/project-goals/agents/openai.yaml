@@ -1,0 +1,7 @@
+interface:
+  display_name: "Project Goals"
+  short_description: "Define and audit measurable outcomes in GOALS.md"
+  default_prompt: "Use $project-goals to create or refresh GOALS.md with established project and subsystem goals, measurement methods and evidence gaps."
+
+policy:
+  allow_implicit_invocation: false
