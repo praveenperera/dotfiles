@@ -36,7 +36,6 @@
   - **Python** only when I explicitly ask or a Python-only library is strictly required (such as PyTorch/vLLM behind a minimal Rust `torchkit` boundary).
 - Omit comments that narrate code, justify workarounds or repeat defaults. Clarify names and types, fix the cause, and enforce requirements with tests, lints or proofs. Use [no-comments](~/.agents/skills/no-comments/SKILL.md) to audit or clean up existing code comments.
 - Prefer ReScript for new JavaScript-targeting application logic when practical. When TypeScript is required, use Effect to model expected errors and dependencies explicitly, and validate external data with Effect Schema instead of unchecked assertions.
-- Default to Oxlint and Oxfmt for new JavaScript and TypeScript projects. In existing Svelte projects, keep ESLint with local caching until a replacement catches the same framework-specific errors.
 - Remove deprecated code instead of leaving it in place unless asked to preserve the old path.
 
 # Git
