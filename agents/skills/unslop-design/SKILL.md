@@ -6,27 +6,19 @@ disable-model-invocation: true
 
 # Unslop design
 
-Start with the task someone came here to finish. Identify what they need to notice first, what they can do next, and how they'll know it worked. Preserve the product's visual identity and existing capabilities.
+Identify what someone came to do, what they need to notice first, and how they'll know they succeeded. Capture the starting view at representative sizes. Preserve the product's identity, facts, actions, and behavior. Flag unreadable or suspect content without guessing.
 
-## Audit the current screen
+## Choose a path
 
-Capture the starting view at the sizes people use. Trace the main task and inspect the components, tokens, and variants behind it. With only a screenshot, distinguish visible issues from states you can't verify.
+Read only the guidance that fits the main task. On mixed pages, follow the task across sections and combine paths where the user's goal changes. If none fits, use the checks below.
 
-- Compare repeated elements side by side. Check shared edges, text baselines, icon alignment, borders, gaps, color roles, and emphasis. Find where the same role looks different or different roles look identical.
-- Check default, hover, focus, pressed, selected, disabled, loading, empty, and error states where applicable. Look for layout shifts, missing feedback, and controls that only reveal themselves on hover.
-- Walk the task without relying on prior knowledge. Can someone tell what's interactive, predict which object a control affects, and recover from a mistake? Prevent invalid actions and explain how to proceed.
+- [Understand or decide](references/understand.md) for landing pages, articles, and documentation.
+- [Find or explore](references/find.md) for collections, search results, and navigation.
+- [Compare or monitor](references/compare.md) for reports, dashboards, and activity views.
+- [Act or edit](references/act.md) for workflows, settings, and workspaces.
 
-## Redesign the screen
+## Redesign and verify
 
-Fix repeated inconsistencies in the shared token or component that owns them. Check other consumers before changing a shared default.
+Check what stands out at a glance. Use alignment, spacing, type, and contrast to group related information and distinguish roles. Fix recurring inconsistencies at their shared source after checking other uses. Keep focus visible and meaning clear without color alone.
 
-- Use a 4/8-point spacing scale of 4, 8, 12, 16, 24, 32, and 48 for gaps, padding, and margins. Map these to platform units and named tokens. Use tighter spacing within a group and larger gaps between groups.
-- Assign each text role a size, weight, and line height. Use one coherent icon family with explicit sizes, stroke weights, and alignment. Keep controls easy to target even when the glyph is small.
-- Define concrete color, border, radius, elevation, shadow, and interaction tokens for the variants the screen needs. Make focus visible and status legible without color alone.
-- Remove redundant labels, competing actions, decorative containers, and separators where grouping already communicates the relationship. Keep accessible names, essential context, and cues that explain unfamiliar actions.
-
-Implement the redesign when asked to change the UI. For a critique or static reference, provide a concrete revised layout within the requested scope.
-
-## Verify and hand off
-
-Compare the same task before and after at matching sizes. Check keyboard navigation, long content, and relevant state transitions. For each major change, pair the original friction with the change and its effect on the task. Include the final spacing, typography, icon specifications, and changed component tokens. Mark anything unverified.
+Implement requested changes. For critiques or static references, describe a concrete revised layout. Compare the same task at matching sizes, including long content, keyboard use, and relevant states. Reconcile content and behavior with the original. Report major changes, their effect, changed design specs, intentional omissions, and anything unverified.
