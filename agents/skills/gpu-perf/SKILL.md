@@ -10,7 +10,7 @@ description: "Workflow and benchmarks for CUDA/Metal kernels, GPU pipeline speed
 1. Read [workflow](references/workflow.md) before planning or queuing. Workers with a brief skip its steps 1, 3 and 4.
 2. Start the [decision log](references/recording.md) before the first design choice.
 3. Read [Be ambitious](references/ambition.md) and [Every project](references/every-project.md) before choosing a design.
-4. For CUDA kernels, read [Kernels](references/kernels.md), then [cuda-oxide](references/cuda-oxide.md). Use the built-in `#[verify(...)]` wherever possible and [choose a formal verification tool](references/cuda-oxide.md#formal-verification) for uncovered properties. On Apple GPUs, read [apple](references/apple.md) instead.
+4. For CUDA kernels, read [Kernels](references/kernels.md), then [cuda-oxide](references/cuda-oxide.md). Always try `#[verify(...)]`. Prototypes may defer [external proofs](references/cuda-oxide.md#formal-verification). Before shipping, prove any significant correctness properties left uncovered and explain remaining gaps. On Apple GPUs, read [apple](references/apple.md) instead.
 
 Run all GPU work, including tests and profilers, through the homebased GPU queue. Build, stage data and score outside the lease. Gate accuracy against an audited reference and measure end-to-end payoff. Use [cpu-perf](../cpu-perf/SKILL.md) when host work is the limit and the [benchmark checklist](../benchmark-checklist/SKILL.md) to audit claims.
 

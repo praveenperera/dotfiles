@@ -65,7 +65,7 @@ The pin and crate layout are in [Kernels](kernels.md).
 - For stable host-visible symbols use `#[constant(export_name = "...")]` inside `#[cuda_module]` or `#[unsafe(export_name = "...")]` on a device global. Keep explicit names unique when comparing or linking modules.
 - A `&mut dyn FnMut` helper compiles to an indirect call. Use a macro.
 - `ThreadIndex32` is consumed by the output access. Take a fresh witness from `thread::index_1d_u32(lc)` for each `DisjointSlice`, or write one combined buffer.
-- For block-owned rows, try a [verified](#lean-verification-preview) `&mut [T]` with disjoint writes. If you need `DisjointSlice::get_unchecked_mut`, [prove row ownership separately](#formal-verification) and document the invariant at the access. Taking one buffer as both `&[T]` and `DisjointSlice<T>` is UB. For in-place kernels pass just the `DisjointSlice` and read through its raw pointer.
+- For block-owned rows, try a [verified](#lean-verification-preview) `&mut [T]` with disjoint writes. If you need `DisjointSlice::get_unchecked_mut`, document the invariant at the access and [prove row ownership before shipping](#formal-verification). Taking one buffer as both `&[T]` and `DisjointSlice<T>` is UB. For in-place kernels pass just the `DisjointSlice` and read through its raw pointer.
 - Wide loads and stores come from alignment, not asm: `vector::F32x4` (or a `repr(C, align(16))` type) in a slice, `DisjointSlice` or `SharedArray`, or `vector::as_vectors`. Reading only some lanes narrows the load.
 - Use `cuda_device::bf16::Bf16` and `cuda_device::bf16x2::Bf16x2` for typed BF16 slices. They wrap `u16` and `u32`. Packed `.fma()` needs sm_80+, while `.add()`, `.sub()` and `.mul()` need sm_90+. The `f16` and `f16x2` intrinsics still carry `u16` and `u32` bits.
 - No `static mut SharedArray` in generic fns (E0401): declare tiles per kernel and pass pointers, or use `DynamicSharedArray`. No `[T; D / 16]` in generics: pass the derived length as another const param.
@@ -78,7 +78,13 @@ The pin and crate layout are in [Kernels](kernels.md).
 
 ## Formal verification
 
-**Use cuda-oxide's built-in [`#[verify(...)]`](#lean-verification-preview) first** on new and modified kernels. Keep every supported check. If the kernel uses unsupported operations or a property falls outside the macro's scope, choose a tool for each remaining property. Investigate failed proofs before switching tools. A counterexample may reveal a kernel bug or a missing launch check.
+**Always try cuda-oxide's built-in [`#[verify(...)]`](#lean-verification-preview) on new and modified kernels.** Keep supported checks. Investigate failed proofs to distinguish a kernel bug or missing launch check from a verifier limitation.
+
+- **During exploration**, record uncovered risks. You can defer external proofs until benchmarks show the design is worth keeping. Fix known bugs before relying on results.
+- **Before shipping**, use external formal verification for significant correctness risks the built-in checks leave open. Prioritize unchecked indexing and pointer arithmetic, shared-memory reuse, barriers, atomic ordering and complex tile ownership. A simple elementwise kernel with proven bounds and disjoint writes usually needs no separate model.
+- **For floating-point accuracy**, compare against the audited reference across representative and extreme inputs. Always run parity tests and Compute Sanitizer through the GPU queue, even when all proofs pass.
+
+Choose the tool that matches the remaining risk.
 
 | What to establish | How to check it |
 | --- | --- |
@@ -87,7 +93,7 @@ The pin and crate layout are in [Kernels](kernels.md).
 | Rust loops preserve bounds, ownership and memory safety across iterations | Use **Verus** to prove the helper's preconditions, loop invariants and postconditions. |
 | An algorithm satisfies its mathematical specification for arbitrary sizes | Use **Lean** to prove the general result, such as a tiling covering each output exactly once. |
 
-Record the property, assumptions, bounds and result in the [decision log](recording.md). For a separate model, explain how its steps map to the implementation and mark any gaps. **Always run parity tests against the audited reference and Compute Sanitizer through the GPU queue**, including when every proof passes.
+Record each proof's property, assumptions, bounds and result in the [decision log](recording.md). For a separate model, explain how its steps map to the implementation. Report any remaining gaps, why they remain and what evidence covers them. Flag unresolved significant risks as release blockers.
 
 ### Lean verification (preview)
 
