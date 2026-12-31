@@ -65,7 +65,7 @@ The pin and crate layout are in [Kernels](kernels.md).
 - For stable host-visible symbols use `#[constant(export_name = "...")]` inside `#[cuda_module]` or `#[unsafe(export_name = "...")]` on a device global. Keep explicit names unique when comparing or linking modules.
 - A `&mut dyn FnMut` helper compiles to an indirect call. Use a macro.
 - `ThreadIndex32` is consumed by the output access. Take a fresh witness from `thread::index_1d_u32(lc)` for each `DisjointSlice`, or write one combined buffer.
-- For block-owned rows, try a [verified](#lean-verification-preview) `&mut [T]` with disjoint writes. Otherwise document the ownership proof at `DisjointSlice::get_unchecked_mut`. Taking one buffer as both `&[T]` and `DisjointSlice<T>` is UB. For in-place kernels pass just the `DisjointSlice` and read through its raw pointer.
+- For block-owned rows, try a [verified](#lean-verification-preview) `&mut [T]` with disjoint writes. If you need `DisjointSlice::get_unchecked_mut`, [prove row ownership separately](#formal-verification) and document the invariant at the access. Taking one buffer as both `&[T]` and `DisjointSlice<T>` is UB. For in-place kernels pass just the `DisjointSlice` and read through its raw pointer.
 - Wide loads and stores come from alignment, not asm: `vector::F32x4` (or a `repr(C, align(16))` type) in a slice, `DisjointSlice` or `SharedArray`, or `vector::as_vectors`. Reading only some lanes narrows the load.
 - Use `cuda_device::bf16::Bf16` and `cuda_device::bf16x2::Bf16x2` for typed BF16 slices. They wrap `u16` and `u32`. Packed `.fma()` needs sm_80+, while `.add()`, `.sub()` and `.mul()` need sm_90+. The `f16` and `f16x2` intrinsics still carry `u16` and `u32` bits.
 - No `static mut SharedArray` in generic fns (E0401): declare tiles per kernel and pass pointers, or use `DynamicSharedArray`. No `[T; D / 16]` in generics: pass the derived length as another const param.
@@ -76,9 +76,22 @@ The pin and crate layout are in [Kernels](kernels.md).
 - A host launching slice-ABI kernels should check its arguments against each `.entry` param list parsed from the loaded PTX, once per kernel. Don't probe `cuFuncGetParamInfo` past the last param (compute-sanitizer flags it); `cuFuncGetParamCount` needs CUDA 13.2.
 - `#[kernel] pub unsafe fn` with raw pointers and scalars exports a C-like entry, so hosts written for CUDA C++ kernels need no launch changes.
 
-## Lean verification (preview)
+## Formal verification
 
-Use `#[verify(...)]` on new kernels that fit the [supported subset](https://github.com/NVIDIA/cuda-rust/blob/8a1eb30c5709788223b739b84f68194a0924ca37/cuda-oxide/cuda-oxide-book/gpu-safety/verified-kernels.md). Lean proves the requested safety properties before loop unrolling. The compiler can erase proven bounds checks. Keep parity gates, racecheck and synccheck. Floating-point results, the host launch, translation to Lean and subsequent code generation remain outside the proof.
+**Use cuda-oxide's built-in [`#[verify(...)]`](#lean-verification-preview) first** on new and modified kernels. Keep every supported check. If the kernel uses unsupported operations or a property falls outside the macro's scope, choose a tool for each remaining property. Investigate failed proofs before switching tools. A counterexample may reveal a kernel bug or a missing launch check.
+
+| What to establish | How to check it |
+| --- | --- |
+| Threads agree on barriers, producers finish before consumers read, or a tile is safe to reuse | Model the protocol in TLA+ and use **WarpSpec** to explore interleavings. State the thread count, buffer sizes and memory-ordering assumptions. |
+| Index and stride arithmetic stays in bounds without overflow for a bounded input range | Run **Kani** on the Rust helper used by the kernel or launcher. Include tail tiles and maximum legal sizes. |
+| Rust loops preserve bounds, ownership and memory safety across iterations | Use **Verus** to prove the helper's preconditions, loop invariants and postconditions. |
+| An algorithm satisfies its mathematical specification for arbitrary sizes | Use **Lean** to prove the general result, such as a tiling covering each output exactly once. |
+
+Record the property, assumptions, bounds and result in the [decision log](recording.md). For a separate model, explain how its steps map to the implementation and mark any gaps. **Always run parity tests against the audited reference and Compute Sanitizer through the GPU queue**, including when every proof passes.
+
+### Lean verification (preview)
+
+Within the [supported subset](https://github.com/NVIDIA/cuda-rust/blob/8a1eb30c5709788223b739b84f68194a0924ca37/cuda-oxide/cuda-oxide-book/gpu-safety/verified-kernels.md), Lean proves the requested safety properties before loop unrolling. The compiler can erase proven bounds checks. Floating-point results, the host launch, translation to Lean and subsequent code generation remain outside the proof. Include racecheck and synccheck in the sanitizer runs.
 
 - Give `#[launch_contract]` an exact block and domain 1 or 2, with unused dimensions set to 1. All six comparisons over slice lengths, unsigned scalars, literals and `+`, `-`, `*` reach Lean. The host must enforce those assumptions on every launch.
 - **Prove the index you use.** Upstream's `examples/safe_vecadd` proves `x[4 * i + 3]` under `i < out.len()` and `requires = (x.len() >= 4 * out.len())`. For 1D launches, add `writes_all_elems(out)` to prove complete output coverage.
