@@ -65,7 +65,7 @@ The pin and crate layout are in [Kernels](kernels.md).
 - For stable host-visible symbols use `#[constant(export_name = "...")]` inside `#[cuda_module]` or `#[unsafe(export_name = "...")]` on a device global. Keep explicit names unique when comparing or linking modules.
 - A `&mut dyn FnMut` helper compiles to an indirect call. Use a macro.
 - `ThreadIndex32` is consumed by the output access. Take a fresh witness from `thread::index_1d_u32(lc)` for each `DisjointSlice`, or write one combined buffer.
-- For block-owned rows, try a [verified](#lean-verification-preview) `&mut [T]` with disjoint writes. If you need `DisjointSlice::get_unchecked_mut`, document the invariant at the access and [prove row ownership before shipping](#formal-verification). Taking one buffer as both `&[T]` and `DisjointSlice<T>` is UB. For in-place kernels pass just the `DisjointSlice` and read through its raw pointer.
+- For block-owned rows, try a [verified](#lean-verification-preview) `&mut [T]` with disjoint writes. If you need `DisjointSlice::get_unchecked_mut`, document the invariant at the access and [check row ownership before shipping](#formal-verification). Taking one buffer as both `&[T]` and `DisjointSlice<T>` is UB. For in-place kernels pass just the `DisjointSlice` and read through its raw pointer.
 - Wide loads and stores come from alignment, not asm: `vector::F32x4` (or a `repr(C, align(16))` type) in a slice, `DisjointSlice` or `SharedArray`, or `vector::as_vectors`. Reading only some lanes narrows the load.
 - Use `cuda_device::bf16::Bf16` and `cuda_device::bf16x2::Bf16x2` for typed BF16 slices. They wrap `u16` and `u32`. Packed `.fma()` needs sm_80+, while `.add()`, `.sub()` and `.mul()` need sm_90+. The `f16` and `f16x2` intrinsics still carry `u16` and `u32` bits.
 - No `static mut SharedArray` in generic fns (E0401): declare tiles per kernel and pass pointers, or use `DynamicSharedArray`. No `[T; D / 16]` in generics: pass the derived length as another const param.
@@ -78,11 +78,13 @@ The pin and crate layout are in [Kernels](kernels.md).
 
 ## Formal verification
 
-**Always try cuda-oxide's built-in [`#[verify(...)]`](#lean-verification-preview) on new and modified kernels.** Keep supported checks. Investigate failed proofs to distinguish a kernel bug or missing launch check from a verifier limitation.
+**Require [`#[verify(...)]`](#lean-verification-preview) where it fits the simplest correct kernel.** Direct indexing and shared tiles with uniform barriers often fit. Keep existing clean proofs. Investigate failures for real bugs or missing launch checks before attributing them to the verifier.
 
-- **During exploration**, record uncovered risks. You can defer external proofs until benchmarks show the design is worth keeping. Fix known bugs before relying on results.
-- **Before shipping**, use external formal verification for significant correctness risks the built-in checks leave open. Prioritize unchecked indexing and pointer arithmetic, shared-memory reuse, barriers, atomic ordering and complex tile ownership. A simple elementwise kernel with proven bounds and disjoint writes usually needs no separate model.
-- **For floating-point accuracy**, compare against the audited reference across representative and extreme inputs. Always run parity tests and Compute Sanitizer through the GPU queue, even when all proofs pass.
+- **Preserve the algorithm.** Never add artificial atomics, dummy stores, redundant guards or scalarized vector loads solely to satisfy the verifier. Atomic stores can still let two threads overwrite the same slot. A dummy write can hide a missing result. A bounds proof establishes neither unique ownership nor full output coverage.
+- **Reject a verification-only rewrite that costs more than 1% performance.** Compare against the simplest correct implementation on the same GPU and representative shapes using [paired `gpu-ab` runs and A/A noise](every-project.md). A 95% speedup interval wholly below 0.99× confirms the loss. If it crosses the cutoff, collect more pairs before drawing a conclusion. Preserve correctness fixes in both arms.
+- **Document exceptions in one line** in the existing verification record or [decision log](recording.md). Name the missing guarantee, the reason and the alternative check. For example, “Indirect scatter — Lean cannot prove unique destinations. The host rejects duplicate slots before launch.” No separate reproduction file is required per exception.
+- **Keep host-side proofs and launch checks.** During exploration, defer new external proofs until benchmarks justify keeping the design. Before shipping, address significant risks such as unchecked indexing, tile ownership and synchronization. Use a targeted external proof where it adds assurance. A missing macro alone does not require a separate model.
+- **Always test the shipping kernel.** Check numerical parity against the audited reference, including extreme inputs. Run Compute Sanitizer and paired performance benchmarks even when all proofs pass. Run GPU work through the queue.
 
 Choose the tool that matches the remaining risk.
 
@@ -93,7 +95,7 @@ Choose the tool that matches the remaining risk.
 | Rust loops preserve bounds, ownership and memory safety across iterations | Use **Verus** to prove the helper's preconditions, loop invariants and postconditions. |
 | An algorithm satisfies its mathematical specification for arbitrary sizes | Use **Lean** to prove the general result, such as a tiling covering each output exactly once. |
 
-Record each proof's property, assumptions, bounds and result in the [decision log](recording.md). For a separate model, explain how its steps map to the implementation. Report any remaining gaps, why they remain and what evidence covers them. Flag unresolved significant risks as release blockers.
+For a separate model, state its assumptions and bounds and explain how its steps map to the implementation. Block release on unresolved significant correctness risks.
 
 ### Lean verification (preview)
 
