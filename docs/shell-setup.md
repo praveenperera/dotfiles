@@ -1,13 +1,14 @@
 # Shell setup
 
-A fresh checkout includes all three startup files. The full dotfiles setup
-and the hostctl shell setup use the same links.
+Updating the checkout leaves existing links to the root startup files
+and the ignored root `zshrc` in place. To opt in, run the hostctl shell
+setup, `cmd config` or `cmd bootstrap`. All three install these links.
 
 | Home link | File in the checkout | When it runs |
 | --- | --- | --- |
-| `~/.bashrc` | `bashrc` | Interactive Bash, the Ubuntu profile and Bash remote commands from SSH |
-| `~/.zshenv` | `zshenv` | Zsh commands, logins and interactive sessions with startup files enabled |
-| `~/.zshrc` | `zshrc` | Interactive Zsh |
+| `~/.bashrc` | `managed-shell/bashrc` | Interactive Bash, the Ubuntu profile and Bash remote commands from SSH |
+| `~/.zshenv` | `managed-shell/zshenv` | Zsh commands, logins and interactive sessions with startup files enabled |
+| `~/.zshrc` | `managed-shell/zshrc` | Interactive Zsh |
 
 ## Managed Linux
 
@@ -47,12 +48,11 @@ Apple SDK paths and Mac-specific shell helpers use the macOS branch.
 ## Editing and testing
 
 Edit [the template](../cmd/templates/zshrc.j2) and run
-`just generate-zshrc` in an isolated checkout. Commit the regenerated
-[zshrc](../zshrc) with the template. Bootstrap links the checked-in
-file directly. Before updating an older checkout, move its ignored
-`zshrc` to a backup outside the checkout. Git can overwrite that file
-on update. Keep the current shell open until the new file is in place.
-Compare the backup and restore any local settings separately.
+`cargo run --manifest-path cmd/Cargo.toml --example zshrc` from the root
+of an isolated checkout. Commit the regenerated
+[managed-shell/zshrc](../managed-shell/zshrc) with the template.
+Bootstrap links the checked-in file directly. The generator leaves the
+ignored root `zshrc` alone.
 
 Run these checks from the repository root. The shell test needs an
 unprivileged Linux account with Bash, Zsh and util-linux `script`.

@@ -1,6 +1,6 @@
 # `cmd` secrets setup on a new computer
 
-See [shell setup](shell-setup.md) for the startup links. Interactive Zsh loads private values from `~/.secrets.zsh`. The dotfiles `zshrc` sources this file when a new interactive Zsh shell starts. Do not use `~/.secrets.sh`, and do not commit the secrets file to this repository.
+See [shell setup](shell-setup.md) for the startup links. In interactive Zsh sessions, `managed-shell/zshrc` loads private values from `~/.secrets.zsh`. Do not use `~/.secrets.sh`, and do not commit the secrets file to this repository.
 
 This is also the general shell secrets file. It currently contains API keys for CLIProxy, Cloudflare, Greptile, Groq, OpenAI, OpenAlex, and Semantic Scholar. Copy the complete file to preserve those services. If the file is not available, create replacement keys in each service dashboard.
 

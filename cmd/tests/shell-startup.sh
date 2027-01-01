@@ -10,7 +10,7 @@ trap 'rm -rf "$scratch"' EXIT
 home="$scratch/test user"
 mkdir -p "$home"/{.config/hostctl,.local/bin,.local/go/bin,.cargo,.grok/completions/bash,tools,project/bin,neutral}
 for file in bashrc zshenv zshrc; do
-  ln -s "$repo/$file" "$home/.$file"
+  ln -s "$repo/managed-shell/$file" "$home/.$file"
 done
 cd "$home/neutral"
 

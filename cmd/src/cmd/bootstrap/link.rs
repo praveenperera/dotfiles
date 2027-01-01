@@ -16,7 +16,7 @@ use crate::{fsutil, util::has_tool, CMD_TOOLS};
 use super::{
     zed_extensions, ManagedDirEntry, Os, OsxDefaults, SyncSymlinkOutcome, ANTIGRAVITY_HOOKS,
     ANTIGRAVITY_RULES, CONFIG_FILE_OR_DIR, CUSTOM_CONFIG_DIR_ENTRIES, CUSTOM_CONFIG_OR_DIR,
-    DOTFILES, MAC_ONLY_CUSTOM_CONFIG_OR_DIR, SHELL_STARTUP, T3_ANTIGRAVITY_PROVIDERS_DIR,
+    DOTFILES, MAC_ONLY_CUSTOM_CONFIG_OR_DIR, T3_ANTIGRAVITY_PROVIDERS_DIR,
 };
 
 const DOTFILES_GIT_TOOLS_EXTENSION: &str = "dotfiles.dotfiles-git-tools-0.0.1";
@@ -214,9 +214,8 @@ fn write_antigravity_skills_manifest(home: &Path, config_dir: &Path) -> Result<(
 }
 
 fn build_link_specs(home: &Path, dotfiles_dir: &Path) -> Result<Vec<LinkSpec>> {
-    let mut specs = SHELL_STARTUP
+    let mut specs = DOTFILES
         .iter()
-        .chain(DOTFILES)
         .map(|filename| LinkSpec {
             source: dotfiles_dir.join(filename),
             target: home.join(format!(".{filename}")),
@@ -661,8 +660,10 @@ mod tests {
 
         for file in ["bashrc", "zshenv", "zshrc"] {
             let target = home.path().join(format!(".{file}"));
-            let spec = specs.iter().find(|spec| spec.target == target).unwrap();
-            assert_eq!(spec.source, repo.join(file));
+            let mut links = specs.iter().filter(|spec| spec.target == target);
+            let spec = links.next().unwrap();
+            assert!(links.next().is_none());
+            assert_eq!(spec.source, repo.join("managed-shell").join(file));
             assert!(spec.source.is_file());
             for _ in 0..2 {
                 super::sync_symlink(&sh, &spec.source, &target).unwrap();

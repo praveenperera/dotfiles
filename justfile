@@ -46,6 +46,3 @@ skill-size:
         fi
     done
     exit "$failed"
-
-generate-zshrc:
-    cd cmd && cargo run --quiet --example zshrc

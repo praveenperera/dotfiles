@@ -11,7 +11,7 @@ use eyre::Result;
 struct Zshrc;
 
 fn main() -> Result<()> {
-    let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("../zshrc");
+    let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("../managed-shell/zshrc");
     fs::write(target, format!("{}\n", Zshrc.render()?))?;
     Ok(())
 }
@@ -23,9 +23,9 @@ mod tests {
     #[test]
     fn checked_in_zshrc_matches_template() {
         assert_eq!(
-            include_str!("../../zshrc"),
+            include_str!("../../managed-shell/zshrc"),
             format!("{}\n", Zshrc.render().unwrap()),
-            "run just generate-zshrc"
+            "run `cargo run --example zshrc` in cmd/"
         );
     }
 }

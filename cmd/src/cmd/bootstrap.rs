@@ -147,7 +147,6 @@ const CARGO_PKGS: &[&str] = &[
     "cargo-expand",
     "kache",
 ];
-const SHELL_STARTUP: &[&str] = &["bashrc", "zshenv", "zshrc"];
 const DOTFILES: &[&str] = &[
     "gitconfig",
     "zsh_plugins.zsh",
@@ -167,6 +166,9 @@ const CONFIG_FILE_OR_DIR: &[&str] = &[
 ];
 
 const CUSTOM_CONFIG_OR_DIR: &[(&str, &str)] = &[
+    ("managed-shell/bashrc", ".bashrc"),
+    ("managed-shell/zshenv", ".zshenv"),
+    ("managed-shell/zshrc", ".zshrc"),
     ("nvim", ".config/nvim"),
     ("zed/settings.json", ".config/zed/settings.json"),
     ("zed/keymap.json", ".config/zed/keymap.json"),
