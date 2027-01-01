@@ -28,12 +28,6 @@ pub struct Bootstrap {
 }
 
 #[derive(Template)]
-#[template(path = "zshrc.j2")]
-struct Zshrc {
-    os: Os,
-}
-
-#[derive(Template)]
 #[template(path = "osx_defaults.zsh.j2")]
 struct OsxDefaults {}
 
@@ -153,10 +147,8 @@ const CARGO_PKGS: &[&str] = &[
     "cargo-expand",
     "kache",
 ];
+const SHELL_STARTUP: &[&str] = &["bashrc", "zshenv", "zshrc"];
 const DOTFILES: &[&str] = &[
-    "zshrc",
-    "zshenv",
-    "bashrc",
     "gitconfig",
     "zsh_plugins.zsh",
     "gitignore",
