@@ -3,6 +3,7 @@ mod install;
 mod link;
 mod listen_queue;
 mod release;
+mod shell;
 #[cfg(any(target_os = "macos", test))]
 mod spotlight;
 mod zed_extensions;
@@ -166,9 +167,6 @@ const CONFIG_FILE_OR_DIR: &[&str] = &[
 ];
 
 const CUSTOM_CONFIG_OR_DIR: &[(&str, &str)] = &[
-    ("managed-shell/bashrc", ".bashrc"),
-    ("managed-shell/zshenv", ".zshenv"),
-    ("managed-shell/zshrc", ".zshrc"),
     ("nvim", ".config/nvim"),
     ("zed/settings.json", ".config/zed/settings.json"),
     ("zed/keymap.json", ".config/zed/keymap.json"),

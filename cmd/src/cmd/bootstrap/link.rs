@@ -14,7 +14,7 @@ use xshell::{cmd, Shell};
 use crate::{fsutil, util::has_tool, CMD_TOOLS};
 
 use super::{
-    zed_extensions, ManagedDirEntry, Os, OsxDefaults, SyncSymlinkOutcome, ANTIGRAVITY_HOOKS,
+    shell, zed_extensions, ManagedDirEntry, Os, OsxDefaults, SyncSymlinkOutcome, ANTIGRAVITY_HOOKS,
     ANTIGRAVITY_RULES, CONFIG_FILE_OR_DIR, CUSTOM_CONFIG_DIR_ENTRIES, CUSTOM_CONFIG_OR_DIR,
     DOTFILES, MAC_ONLY_CUSTOM_CONFIG_OR_DIR, T3_ANTIGRAVITY_PROVIDERS_DIR,
 };
@@ -142,9 +142,24 @@ fn setup_config_and_dotfiles(sh: &Shell) -> Result<()> {
         sh.create_dir(&config_dir)?;
     }
 
-    prune_managed_dir_entries(&home, &dotfiles_dir)?;
+    link_home(sh, &home, &dotfiles_dir)?;
 
-    for spec in build_link_specs(&home, &dotfiles_dir)? {
+    for config_dir in antigravity_config_dirs(&home)? {
+        write_antigravity_skills_manifest(&home, &config_dir)?;
+    }
+
+    if has_tool(sh, "tmux") {
+        install_tpm(sh, &home)?;
+    }
+
+    Ok(())
+}
+
+fn link_home(sh: &Shell, home: &Path, dotfiles_dir: &Path) -> Result<()> {
+    shell::sync(home, dotfiles_dir)?.report();
+    prune_managed_dir_entries(home, dotfiles_dir)?;
+
+    for spec in build_link_specs(home, dotfiles_dir)? {
         if sync_symlink(sh, &spec.source, &spec.target)? == SyncSymlinkOutcome::SkippedBrokenSource
         {
             println!(
@@ -153,14 +168,6 @@ fn setup_config_and_dotfiles(sh: &Shell) -> Result<()> {
                 spec.source.display().to_string().blue()
             );
         }
-    }
-
-    for config_dir in antigravity_config_dirs(&home)? {
-        write_antigravity_skills_manifest(&home, &config_dir)?;
-    }
-
-    if has_tool(sh, "tmux") {
-        install_tpm(sh, &home)?;
     }
 
     Ok(())
@@ -642,32 +649,57 @@ fn create_and_run_file(sh: &Shell, contents: &str, file: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::path::{Path, PathBuf};
 
     use tempfile::tempdir;
 
     use super::{
-        build_link_specs, create_hardlinks_in_bin_dir, merge_cargo_dev_profile,
+        build_link_specs, create_hardlinks_in_bin_dir, link_home, merge_cargo_dev_profile,
         parse_vscode_extensions, prune_managed_dir_entry, write_antigravity_skills_manifest,
         ManagedDirEntry, Os,
     };
 
-    #[test]
-    fn links_checkout_shell_files_without_replacing_the_login_profile() {
-        let home = tempdir().unwrap();
-        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let specs = build_link_specs(home.path(), &repo).unwrap();
-        let sh = xshell::Shell::new().unwrap();
+    /// Copies the checked-in shell files, because linking also writes through
+    /// `~/.claude` and `~/.config/opencode` into the checkout
+    fn disposable_checkout(root: &Path) -> PathBuf {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let checkout = root.join("dotfiles");
+        for dir in [
+            "managed-shell",
+            "agents/skills/example",
+            "claude",
+            "opencode",
+        ] {
+            fs::create_dir_all(checkout.join(dir)).unwrap();
+        }
+        for file in [
+            "managed-shell/bashrc",
+            "managed-shell/zshenv",
+            "managed-shell/zshrc",
+            "zshenv",
+            "gitconfig",
+        ] {
+            fs::copy(repo.join(file), checkout.join(file)).unwrap();
+        }
 
-        for file in ["bashrc", "zshenv", "zshrc"] {
-            let target = home.path().join(format!(".{file}"));
-            let mut links = specs.iter().filter(|spec| spec.target == target);
-            let spec = links.next().unwrap();
-            assert!(links.next().is_none());
-            assert_eq!(spec.source, repo.join("managed-shell").join(file));
-            assert!(spec.source.is_file());
-            for _ in 0..2 {
-                super::sync_symlink(&sh, &spec.source, &target).unwrap();
-                assert_eq!(fs::read_link(&target).unwrap(), spec.source);
+        checkout
+    }
+
+    #[test]
+    fn fresh_home_links_checkout_shell_files_without_the_login_profile() {
+        let dir = tempdir().unwrap();
+        let home = dir.path().join("home");
+        let checkout = disposable_checkout(dir.path());
+        let sh = xshell::Shell::new().unwrap();
+        fs::create_dir(&home).unwrap();
+
+        for _ in 0..2 {
+            link_home(&sh, &home, &checkout).unwrap();
+            for file in ["bashrc", "zshenv", "zshrc"] {
+                assert_eq!(
+                    fs::read_link(home.join(format!(".{file}"))).unwrap(),
+                    checkout.join("managed-shell").join(file)
+                );
             }
         }
         for name in [
@@ -675,9 +707,32 @@ mod tests {
             ".bash_profile",
             ".config/hostctl/environment.sh",
         ] {
-            assert!(!specs
-                .iter()
-                .any(|spec| spec.target == home.path().join(name)));
+            assert!(fs::symlink_metadata(home.join(name)).is_err());
+        }
+    }
+
+    #[test]
+    fn routine_linking_keeps_existing_shell_files_and_still_syncs_other_config() {
+        use std::os::unix::fs::symlink;
+
+        let dir = tempdir().unwrap();
+        let home = dir.path().join("home");
+        let checkout = disposable_checkout(dir.path());
+        let sh = xshell::Shell::new().unwrap();
+        fs::create_dir(&home).unwrap();
+        fs::write(home.join(".bashrc"), "local\n").unwrap();
+        symlink(checkout.join("zshenv"), home.join(".zshenv")).unwrap();
+        symlink(checkout.join("zshrc"), home.join(".zshrc")).unwrap();
+        symlink("stale", home.join(".gitconfig")).unwrap();
+
+        link_home(&sh, &home, &checkout).unwrap();
+
+        assert_eq!(fs::read_to_string(home.join(".bashrc")).unwrap(), "local\n");
+        for file in ["zshenv", "zshrc", "gitconfig"] {
+            assert_eq!(
+                fs::read_link(home.join(format!(".{file}"))).unwrap(),
+                checkout.join(file)
+            );
         }
     }
 

@@ -1,8 +1,8 @@
 # Shell setup
 
-Updating the checkout leaves existing links to the root startup files
-and the ignored root `zshrc` in place. To opt in, run the hostctl shell
-setup, `cmd config` or `cmd bootstrap`. All three install these links.
+The managed startup files live in `managed-shell/`. A home without
+startup files gets these links from `hostctl shell-links` on managed
+Linux, or from `cmd config` and `cmd bootstrap`.
 
 | Home link | File in the checkout | When it runs |
 | --- | --- | --- |
@@ -10,9 +10,51 @@ setup, `cmd config` or `cmd bootstrap`. All three install these links.
 | `~/.zshenv` | `managed-shell/zshenv` | Zsh commands, logins and interactive sessions with startup files enabled |
 | `~/.zshrc` | `managed-shell/zshrc` | Interactive Zsh |
 
+Existing startup files and links stay in place, including links to the
+root `bashrc`, `zshenv` and ignored `zshrc`. Updating the checkout and
+rerunning `cmd config` or `cmd bootstrap` never switch them. `cmd` checks
+Bash and Zsh separately and prints each file it keeps. It links a missing
+file only when that shell has no other startup file in the table. To
+switch Zsh with `cmd config`, move both `~/.zshenv` and `~/.zshrc`.
+
+`cmd` needs all three managed files in `~/code/dotfiles`. With an older
+or partial checkout it leaves every shell file alone and prints the
+missing sources. Update the checkout, then rerun `cmd config`.
+
+## Switch existing files
+
+Hostctl preserves old links too. `hostctl shell-links` reports
+`preserved ..., merge manually` and exits with an error until you move
+them. On managed Linux, follow
+[the hostctl steps](https://github.com/praveenperera/homelab/blob/master/hostctl/docs/provisioning.md#switch-existing-shell-links).
+They use the same backup as below.
+
+1. Keep a working session open. Check that all three managed files exist.
+   Inspect `~/.bashrc`, `~/.zshenv` and `~/.zshrc` with `ls -l` and
+   `readlink`. Move local customizations out of the old files first.
+2. Create a private backup directory outside the checkout and record its
+   path. Move only confirmed links to the old root files into it, for
+   example:
+
+   ```sh
+   backup=$(mktemp -d "$HOME/shell-links.XXXXXXXX")
+   mv -n "$HOME/.zshrc" "$backup/"
+   ```
+
+   Repeat for each confirmed old link. Resolve unrelated files and links
+   manually.
+3. On managed Linux, run `hostctl shell-links`, then
+   `hostctl shell-links --check`. On other hosts, run `cmd config`.
+   Confirm with `readlink` that the links point to `managed-shell/`. Keep
+   the backup until new logins pass.
+
+On a new Ubuntu home, `cmd` keeps the stock `~/.bashrc`.
+`hostctl shell-links` saves that file as `~/.bashrc.hostctl-backup` and
+links the managed one.
+
 ## Managed Linux
 
-Use the hostctl shell setup for these links. Full dotfiles bootstrap also
+Use `hostctl shell-links` for these links. Full dotfiles bootstrap also
 installs tools and updates unrelated settings. It is unnecessary for SSH.
 
 Hostctl supplies `~/.config/hostctl/environment.sh`. Bash and Zsh read
@@ -35,8 +77,10 @@ globally. For a check, compare `command -v go` and `command -v node`
 in a new terminal, in `bash -lc` and over SSH from a neutral directory.
 An SSH command that runs `true` should produce no shell output.
 
-To recover, restore the previous links, login file and environment
-together. Start new shells and check the tool paths again.
+To recover, move aside only links that still point to `managed-shell/`.
+Then restore the saved links, login file and environment together, for
+example with `mv -n "$backup/.zshrc" "$HOME/.zshrc"`. Start new shells
+and check the tool paths again.
 
 ## Other hosts
 
@@ -51,7 +95,7 @@ Edit [the template](../cmd/templates/zshrc.j2) and run
 `cargo run --manifest-path cmd/Cargo.toml --example zshrc` from the root
 of an isolated checkout. Commit the regenerated
 [managed-shell/zshrc](../managed-shell/zshrc) with the template.
-Bootstrap links the checked-in file directly. The generator leaves the
+New links point to the checked-in file directly. The generator leaves the
 ignored root `zshrc` alone.
 
 Run these checks from the repository root. The shell test needs an
@@ -62,5 +106,5 @@ It uses temporary homes and synthetic tools. It does not run bootstrap.
 bash cmd/tests/shell-startup.sh
 cd cmd
 cargo test --example zshrc
-cargo test --bin cmd cmd::bootstrap::link::tests
+cargo test --bin cmd cmd::bootstrap::
 ```
