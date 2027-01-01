@@ -4,6 +4,7 @@
 - Parse, don't validate: parse untrusted, serialized, or boundary input into strong domain types once at the edge, so downstream code cannot represent invalid states (fallbacks posing as real results, mixed judged and unjudged lists, unkeyed caches, metrics over partial denominators) and never re-checks raw strings or primitives.
 - Make impossible states, impossible.
 - Make implicit state machines explicit.
+- Optimize measured bottlenecks. Keep cold paths simple.
 
 # Workflow
 

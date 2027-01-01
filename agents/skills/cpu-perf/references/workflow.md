@@ -3,7 +3,8 @@
 
 1. Fix a representative input, a correctness check and the metric the user cares about. Record the best deployed configuration, host, build, worker count and cache state. Time it without a profiler. For a regression, reproduce both revisions on one host.
 2. Measure elapsed, user and system CPU over one interval for the whole process tree, and count completed items. Compare one worker with the deployed count. [Profile](profiling.md) a separate run to find what delays completion.
-3. Estimate the most a change could save. Remove work across functions before tuning one loop. Name the work that should disappear from the next profile, and prototype the most promising design.
+3. Estimate the most a change could save. Compare measured throughput with an estimate based on sustained bandwidth and bytes per item, or available cores, clock speed and cycles per item. Remove work across functions before tuning one loop. Name the work that should disappear from the next profile, and prototype the most promising design.
+4. If caching avoids repeated work, measure the miss path separately and verify the end-to-end gain at a realistic hit rate. Track timeouts and dropped work so doing less cannot pass for a speedup.
 
 Read only the guide that fits the evidence:
 

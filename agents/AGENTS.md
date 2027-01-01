@@ -4,6 +4,7 @@
 - Parse, don't validate: parse untrusted, serialized, or boundary input into strong domain types once at the edge, so downstream code cannot represent invalid states (fallbacks posing as real results, mixed judged and unjudged lists, unkeyed caches, metrics over partial denominators) and never re-checks raw strings or primitives.
 - Make impossible states, impossible.
 - Make implicit state machines explicit.
+- Optimize measured bottlenecks. Keep cold paths simple.
 
 # Workflow
 
@@ -57,11 +58,11 @@
 
 # Verification
 
-- Start with the cheapest check that can catch the specific failure. Run the required broader checks before finishing.
-- When a bug class recurs, identify the invariant and enforce it with types, a property test, a differential test or a formal model.
 - After edits, run the repo's formatter and linter (Rust: `just fmt` and `just clippy`, else `cargo fmt` and `cargo clippy`). Reuse reliable results for unchanged code.
 - Prefer integration tests over lots of small unit tests. Every test must assert a concrete result for a concrete input (it must fail if the called functions return nothing). Skip tests for trivial/static config edits unless selection, parsing, fallback, or migration logic needs coverage.
 - For new or redesigned visual work (pages, charts, UI), get a rough version working, compare the rendered result with any reference images at the sizes people will see, have a fresh subagent critique it, then fix the worst problems. Two rounds max.
+- Start with the cheapest check that can catch the specific failure. Run the required broader checks before finishing.
+- When a bug class recurs, identify the invariant and enforce it with types, a property test, a differential test or a formal model.
 
 # Rust
 
