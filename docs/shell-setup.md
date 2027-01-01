@@ -10,12 +10,55 @@ Linux, or from `cmd config` and `cmd bootstrap`.
 | `~/.zshenv` | `managed-shell/zshenv` | Zsh commands, logins and interactive sessions with startup files enabled |
 | `~/.zshrc` | `managed-shell/zshrc` | Interactive Zsh |
 
-Existing startup files and links stay in place, including links to the
-root `bashrc`, `zshenv` and ignored `zshrc`. Updating the checkout and
-rerunning `cmd config` or `cmd bootstrap` never switch them. `cmd` checks
-Bash and Zsh separately and prints each file it keeps. It links a missing
-file only when that shell has no other startup file in the table. To
-switch Zsh with `cmd config`, move both `~/.zshenv` and `~/.zshrc`.
+## Check `cmd` before running it
+
+Commit `4b93ba33` made `cmd config` and `cmd bootstrap` keep existing
+startup files. This guide describes a `cmd` binary built with that
+commit, used with a checkout that also contains it.
+
+**Older binaries replace your startup files without a backup.** Release
+`v0.0.358` overwrites the ignored root `zshrc`, deletes `~/.bashrc`,
+`~/.zshenv` and `~/.zshrc`, then links them to the root files. It also
+replaces links to `managed-shell/`. Updating the checkout does not update
+the installed binary. `cmd --version` cannot confirm the change, because
+source builds from before and after it can both report `0.0.358`.
+
+Before running either command, check the installed binary and the checkout:
+
+```sh
+grep -aq 'kept existing shell file' "$(command -v cmd)" &&
+  git -C ~/code/dotfiles merge-base --is-ancestor 4b93ba33 HEAD &&
+  echo "cmd keeps existing shell files"
+```
+
+If it does not print that line, do not run `cmd config` or
+`cmd bootstrap`. Update the checkout first. Then, with Rust installed,
+build and install `cmd` from it and repeat the check:
+
+```sh
+cd ~/code/dotfiles/cmd
+./release
+```
+
+This step leaves the startup files alone. Without Rust, wait for a
+release that contains the commit. After `git fetch --tags`,
+`git tag --contains 4b93ba33` lists the suitable release tags.
+
+`cmd update`, `cmd/release-minimal` and `cmd release` without Rust install
+the latest published release, which can be older than the checkout.
+`./bootstrap minimal` does the same, then runs `cmd bootstrap` at once.
+Do not use it on a home with startup files to keep until the latest
+release contains the commit.
+
+## What `cmd` keeps
+
+With a binary and checkout that pass the check, existing startup files
+and links stay in place, including links to the root `bashrc`, `zshenv`
+and ignored `zshrc`. Updating the checkout and rerunning `cmd config` or
+`cmd bootstrap` never switch them. `cmd` checks Bash and Zsh separately
+and prints each file it keeps. It links a missing file only when that
+shell has no other startup file in the table. To switch Zsh with
+`cmd config`, move both `~/.zshenv` and `~/.zshrc`.
 
 `cmd` needs all three managed files in `~/code/dotfiles`. With an older
 or partial checkout it leaves every shell file alone and prints the
@@ -44,13 +87,14 @@ They use the same backup as below.
    Repeat for each confirmed old link. Resolve unrelated files and links
    manually.
 3. On managed Linux, run `hostctl shell-links`, then
-   `hostctl shell-links --check`. On other hosts, run `cmd config`.
+   `hostctl shell-links --check`. On other hosts,
+   [check `cmd`](#check-cmd-before-running-it), then run `cmd config`.
    Confirm with `readlink` that the links point to `managed-shell/`. Keep
    the backup until new logins pass.
 
-On a new Ubuntu home, `cmd` keeps the stock `~/.bashrc`.
-`hostctl shell-links` saves that file as `~/.bashrc.hostctl-backup` and
-links the managed one.
+On a new Ubuntu home, a `cmd` that passes the check keeps the stock
+`~/.bashrc`. `hostctl shell-links` saves that file as
+`~/.bashrc.hostctl-backup` and links the managed one.
 
 ## Managed Linux
 
