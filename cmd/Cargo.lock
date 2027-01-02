@@ -700,6 +700,7 @@ dependencies = [
  "prost",
  "quick-xml",
  "rand 0.10.5",
+ "regex",
  "reqwest",
  "rusqlite",
  "rust_decimal",
